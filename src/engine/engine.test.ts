@@ -27,6 +27,7 @@ import {
 } from './hydraAttackSynthesizer';
 import {
   classifyKrakenAnatomy,
+  extractKrakenTentacleRibbons,
   type KrakenPartId,
 } from './krakenRig';
 import {
@@ -750,7 +751,7 @@ test('krakenRig classifies all 7 Kraken parts and synthesizes 4 articulated atta
   );
 });
 
-test('generateBossHtml compiles 64-frame Abyssal Kraken standalone HTML boss with live tentacles and exact lane telegraphs', () => {
+test('generateBossHtml compiles 64-frame Abyssal Kraken standalone HTML boss with frame-rigged whiplash tentacles, 2x mobile layout, and False Phoenix story HUD', () => {
   const raw = fs.readFileSync(KRAKEN_PATH, 'utf8');
   const parsed = parseGriffinTxt(raw);
   const theme =
@@ -765,6 +766,20 @@ test('generateBossHtml compiles 64-frame Abyssal Kraken standalone HTML boss wit
       flipX: false,
     })
   );
+
+  const ribbons = extractKrakenTentacleRibbons(allRebuilt[0], theme, 16);
+  assert.equal(ribbons.length, 4);
+  for (const r of ribbons) {
+    assert.equal(r.restSpine.length, 16);
+    assert.equal(r.slices.length, 16);
+    for (const slice of r.slices) {
+      assert.ok(slice.cells.length > 0, `${r.id} slice must contain real sampled glyphs`);
+      for (const [, ch, styleIdx] of slice.cells) {
+        assert.ok(ch && ch !== ' ');
+        assert.ok(styleIdx >= 0 && styleIdx <= 3);
+      }
+    }
+  }
 
   const html = generateBossHtml({
     creature: 'kraken',
@@ -789,7 +804,24 @@ test('generateBossHtml compiles 64-frame Abyssal Kraken standalone HTML boss wit
   assert.ok(html.includes('TIDAL_PILLARS'));
   assert.ok(html.includes('laneKinematics'));
   assert.ok(html.includes('spawnLaneTelegraph'));
-  assert.ok(html.includes('armTentacleForLane'));
+
+  assert.ok(!html.includes('TENTACLE_COUNT = 6'));
+  assert.ok(!html.includes('initTentacles'));
+  assert.ok(html.includes('initFrameTentacles'));
+  assert.ok(html.includes('armFrameTentacleWhiplash'));
+  assert.ok(html.includes('ensureKrakenSplit'));
+
+  assert.ok(html.includes('const BASE_W = 1040;'));
+  assert.ok(html.includes('const BASE_H = 720;'));
+  assert.ok(html.includes('computeArenaLayout'));
+  assert.ok(html.includes('(orientation: landscape)'));
+
+  assert.ok(html.includes('id="wp-boss-story-style"'));
+  assert.ok(html.includes('CHARS_PER_SEC = 42'));
+  assert.ok(html.includes('HOLD_SEC = 5.8'));
+  assert.ok(html.includes('DIM_OPACITY = 0.22'));
+  assert.ok(html.includes('triggerSpeakRoarAndJiggle'));
+  assert.ok(html.includes('wpStoryCaret'));
 
   const match = html.match(
     /<script id="griffin-boss-data" type="application\/json">([\s\S]*?)<\/script>/
@@ -797,6 +829,7 @@ test('generateBossHtml compiles 64-frame Abyssal Kraken standalone HTML boss wit
   assert.ok(match && match[1]);
   const payload = JSON.parse(match[1]);
   assert.equal(payload.meta.creature, 'kraken');
+  assert.equal(payload.meta.krakenRibbons.length, 4);
   assert.equal(payload.banks.idle.length, 16);
   assert.equal(payload.banks.lash.length, 12);
   assert.equal(payload.banks.sweep.length, 12);

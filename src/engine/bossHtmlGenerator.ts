@@ -8,6 +8,7 @@ import {
   KRAKEN_ATTACK_PRESETS,
   synthesizeKrakenAttackFrames,
 } from './krakenAttackSynthesizer';
+import { extractKrakenTentacleRibbons } from './krakenRig';
 import { FRAME_CLIP_PRESETS } from './presets';
 import { shadeToColor } from './remapper';
 import type { ColorThemePreset, CreatureId, RebuiltFrame } from './types';
@@ -327,57 +328,57 @@ export function decodeFrameCompact(
 }
 
 const KRAKEN_STORY_PHASES = [
-  'The trench opens—six living coils rise from the abyssal floor.',
-  'Read the current before the whip cracks along the vector!',
-  'Barbed tide sweeps across the strait—jump the red line!',
-  'The mantle inhales... brace for the seven-ray ink spew!',
-  'Crushing coils surround your footing from every compass point.',
-  'Still afloat inside the drowning gyre? The deep respects stubborn prey.',
-  'Tidal pillars erupt from below—no dry stone remains!',
-  'Tentacles coil into tight spirals before snapping straight through!',
-  'The Kamuy does not chase blindly; the whole tide arrives at once.',
-  'Abyssal ink darkens the trench while the barbs sweep low.',
-  'Eight spokes tighten into a whirlpool—find the seam between waves!',
-  'Every glyph in this hull was carved by crushing pressure.',
-  'Whip, sweep, pillar, and coil—endure the full leviathan tempest!',
-  'One final maelstrom from the bottom of the bay—hold your breath!',
-  'Seven minutes in the trench... the tide finally recedes before you.',
+  '"The trench opens—feel my own coils uncurl from the abyssal floor."',
+  '"Read the current before my tentacle cracks straight through thy footing!"',
+  '"Barbed tide sweeps across the strait—vault the line or be dragged under!"',
+  '"The mantle inhales… brace for the seven-ray ink spew!"',
+  '"Crushing coils tighten around thy lantern from every compass point."',
+  '"Still afloat inside the drowning gyre? The deep respects stubborn prey."',
+  '"Tidal pillars erupt from below—no dry stone remaineth in the bay!"',
+  '"My arms coil tight against the hull before snapping straight to thy heart!"',
+  '"The Kamuy doth not chase blindly; the whole tide arriveth at once."',
+  '"Abyssal ink darkeneth the trench while the barbed coils sweep low."',
+  '"Ten spokes tighten into a whirlpool—find the seam between waves!"',
+  '"Every glyph along my limbs was carved by crushing oceanic pressure."',
+  '"Whip, sweep, pillar, and coil—endure the full leviathan tempest!"',
+  '"One final maelstrom from the bottom of the bay—hold thy breath!"',
+  '"Seven minutes in the trench… the tide finally recedeth before thee."',
 ];
 
 const HYDRA_STORY_PHASES = [
-  'Three throats, one jade hunger. Which jaw will you watch first?',
-  'Each head fires down its own vector—read all three lanes!',
-  'Keep your eyes low—my coiled tail cleaves straight across the mire.',
-  'When both forelegs rise, twin seismic fissures split the ground!',
-  'Left fang, apex fang, right fang—three staggered strikes in sequence.',
-  'Still breathing through the jade venom haze? Impressive prey.',
-  'A sweeping tail cleave leaves nothing upright along its line!',
-  'Three necks fanning wide... brace for the triple venom deluge!',
-  'Every scale is woven from living runes and mire-born spite.',
-  'Heavy claws crush stone; triple jaws reap what survives.',
-  'Dance between the jade coils—every limb hunts on its own rhythm.',
-  'The mire remembers every challenger who misread the whip.',
-  'Heads, claws, and tail—all eight limbs move as a single storm!',
-  'One final tri-head deluge from the jade pit—endure if you can!',
-  'Seven minutes in the serpent pit... even three crowns must bow.',
+  '"Three throats, one jade hunger. Which jaw wilt thou watch first?"',
+  '"Each head striketh down its own vector—read all three lanes at once!"',
+  '"Keep thine eyes low—my coiled tail cleaveth straight across the mire."',
+  '"When both forelegs rise, twin seismic fissures split the bog!"',
+  '"Left fang, apex fang, right fang—three staggered bites in sequence."',
+  '"Still breathing through the jade venom haze? Impressive prey."',
+  '"A sweeping tail cleave leaveth nothing upright along its line!"',
+  '"Three necks fanning wide… brace for the triple venom deluge!"',
+  '"Every scale is woven from living runes and mire-born spite."',
+  '"Heavy claws crush stone; triple jaws reap whatsoever surviveth."',
+  '"Dance between the jade coils—every limb hunteth on its own rhythm."',
+  '"The mire remembereth every challenger who misread the whip."',
+  '"Heads, claws, and tail—all eight limbs move as a single storm!"',
+  '"One final tri-head deluge from the jade pit—endure if thou canst!"',
+  '"Seven minutes in the serpent pit… even three crowns must bow."',
 ];
 
 const GRIFFIN_STORY_PHASES = [
-  'Every feather is carved from oath and iron. Do you dare look up?',
-  'My talons have split marble thrones since the First Dawn.',
-  'Watch the horizon—when the wings part, the storm obeys.',
-  'Steel yourself! A single lunge crosses the whole courtyard.',
-  'Two wings, two gales—neither yields to mortal footing.',
-  'You still stand beneath my shadow? How admirably stubborn.',
-  'Ascend, stoop, shatter! The sky remembers every prey.',
-  'Hear the heraldic roar! Even the stone pillars tremble!',
-  'My text-forged plumage burns brighter with every wingbeat.',
-  'No ward holds against twin talons from the zenith.',
-  'Gale and claw—can you read the wind before it strikes?',
-  'The spire crowns only those who endure the full tempest.',
-  'Every limb, every feather, every glyph bends to the hunt!',
-  'One final stoop from the golden zenith—stand your ground!',
-  'Seven minutes of storm... and still your spirit refuses to break.',
+  '"Every feather is carved from oath and iron. Darest thou look up?"',
+  '"My talons have split marble thrones since the First Dawn."',
+  '"Watch the horizon—when my wings part, the storm obeyeth."',
+  '"Steel thyself! A single stoop crosseth the whole courtyard."',
+  '"Two wings, two gales—neither yieldeth to mortal footing."',
+  '"Thou still standest beneath my shadow? How admirably stubborn."',
+  '"Ascend, stoop, shatter! The sky remembereth every prey."',
+  '"Hear the heraldic roar! Even the stone pillars tremble!"',
+  '"My text-forged plumage burneth brighter with every wingbeat."',
+  '"No ward holdeth against twin talons plunging from the zenith."',
+  '"Gale and claw—canst thou read the wind before it striketh?"',
+  '"The spire crowneth only those who endure the full tempest."',
+  '"Every limb, every feather, every glyph bendeth to the hunt!"',
+  '"One final stoop from the golden zenith—stand thy ground!"',
+  '"Seven minutes of storm… and still thy spirit refuseth to break."',
 ];
 
 /**
@@ -506,6 +507,10 @@ export function generateBossHtml(options: BossHtmlOptions): string {
     encodedBanks[k] = frames.map((f) => encodeFrameCompact(f, theme));
   }
 
+  const krakenRibbons = isKraken && idleFrames[0]
+    ? extractKrakenTentacleRibbons(idleFrames[0], theme, 16)
+    : undefined;
+
   const bankPayload = {
     meta: {
       creature,
@@ -517,34 +522,43 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       monoLineHeightRatio: MONO_LINE_HEIGHT_RATIO,
       refCols,
       refRows,
+      srcCols: idleFrames[0]?.cols ?? refCols,
+      srcRows: idleFrames[0]?.rows ?? refRows,
       inks: arenaPalette.inkColors,
       attackOrder,
+      krakenRibbons,
     },
     fps: fpsMap,
     banks: encodedBanks,
   };
 
+  const bossSlug = bossTitle.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const storyConfig = {
+    slug: bossSlug,
+    isLight: arenaPalette.isLight,
     intro: isKraken
-      ? `${bossTitle.toUpperCase()} — THE TRENCH OPENS AND THE TIDE RISES...`
+      ? `"The abyssal trench opens—behold the coils of ${bossTitle}!"`
       : isHydra
-        ? `${bossTitle.toUpperCase()} — THREE THROATS AWAKEN IN THE JADE MIRE...`
-        : `${bossTitle.toUpperCase()} — THE SUN SPIRE AWAKENS...`,
+        ? `"Three jade throats awaken—step into the mire of ${bossTitle}!"`
+        : `"Behold the gilded wings of ${bossTitle}—stand fast beneath the spire!"`,
     defeat: isKraken
-      ? 'THE TIDE RECEDES. THE ABYSSAL TRENCH FALLS SILENT.'
+      ? '"The tide recedes… the abyssal trench falls silent at last…"'
       : isHydra
-        ? 'ALL THREE CROWNS SINK BENEATH THE JADE MIRE.'
-        : 'THE GILDED WINGS FOLD INTO SILENCE. THE SPIRE IS YOURS.',
+        ? '"All three crowns sink… the jade mire grows still…"'
+        : '"The gilded wings fold into silence… the spire yields to thee…"',
     phases: isKraken
       ? KRAKEN_STORY_PHASES
       : isHydra
         ? HYDRA_STORY_PHASES
         : GRIFFIN_STORY_PHASES,
+    extra: {},
+    autoCycleSec: 0,
   };
 
   const escapedTitle = escapeHtmlText(bossTitle);
   const escapedSubtitle = escapeHtmlText(bossSubtitle);
   const escapedTextSet = escapeHtmlText(textSetName);
+  const escapedIntro = escapeHtmlText(storyConfig.intro);
   const encodedPayloadJson = safeJsonForScriptTag(bankPayload);
   const storyConfigJson = safeJsonForScriptTag(storyConfig);
 
@@ -559,8 +573,8 @@ export function generateBossHtml(options: BossHtmlOptions): string {
   );
 
   const glowFilterCss = arenaPalette.isLight
-    ? `drop-shadow(0 0 18px rgba(${arenaPalette.accentRgb}, 0.25)) drop-shadow(0 8px 18px rgba(20, 14, 8, 0.22))`
-    : `drop-shadow(0 0 24px rgba(${arenaPalette.accentRgb}, 0.55)) drop-shadow(0 0 58px rgba(${arenaPalette.accentRgb}, 0.28))`;
+    ? `drop-shadow(0 0 10px rgba(${arenaPalette.accentRgb}, 0.28))`
+    : `drop-shadow(0 0 12px rgba(${arenaPalette.accentRgb}, 0.44))`;
 
   return `<!DOCTYPE html>
 <html lang="en" data-boss-load="loading">
@@ -576,6 +590,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       --accent: ${arenaPalette.accentHex};
       --accent-bright: ${arenaPalette.accentBrightHex};
       --accent-rgb: ${arenaPalette.accentRgb};
+      --hud-accent-rgb: ${arenaPalette.accentRgb};
       --danger: ${arenaPalette.dangerHex};
       --danger-rgb: ${arenaPalette.dangerRgb};
       --hud-text: ${arenaPalette.hudText};
@@ -587,20 +602,22 @@ export function generateBossHtml(options: BossHtmlOptions): string {
 
     *, *::before, *::after { box-sizing: border-box; }
 
-    body {
+    html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: 100%;
       background-color: var(--bg-edge);
       background-image:
         radial-gradient(circle at 50% 42%, var(--bg-center) 0%, var(--bg-edge) 74%),
         radial-gradient(circle at 20% 20%, rgba(var(--accent-rgb), 0.14) 0%, transparent 45%),
         radial-gradient(circle at 82% 78%, rgba(var(--danger-rgb), 0.10) 0%, transparent 48%);
-      min-height: 100vh;
       overflow: hidden;
       font-family: 'Georgia', 'Times New Roman', serif;
       color: var(--hud-text);
       user-select: none;
       -webkit-user-select: none;
+      touch-action: none;
       cursor: crosshair;
     }
 
@@ -816,43 +833,6 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       text-transform: uppercase;
     }
 
-    #narrative-container {
-      position: fixed;
-      bottom: 42px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(780px, calc(100vw - 36px));
-      text-align: center;
-      pointer-events: none;
-      z-index: 110;
-    }
-
-    #narrative {
-      display: inline-block;
-      margin: 0;
-      padding: 10px 22px;
-      background: ${arenaPalette.isLight ? 'rgba(244, 236, 221, 0.88)' : 'rgba(6, 10, 10, 0.76)'};
-      border-top: 1px solid rgba(var(--accent-rgb), 0.45);
-      border-bottom: 1px solid rgba(var(--accent-rgb), 0.45);
-      font-size: clamp(14px, 1.8vw, 19px);
-      font-style: italic;
-      letter-spacing: 0.04em;
-      color: var(--hud-text);
-      text-shadow: ${arenaPalette.isLight ? 'none' : '0 2px 12px rgba(0, 0, 0, 0.9)'};
-      min-height: 1.5em;
-    }
-
-    #narrative.typing::after {
-      content: '▍';
-      margin-left: 3px;
-      color: var(--accent);
-      animation: wpBlink 0.7s steps(2, start) infinite;
-    }
-
-    @keyframes wpBlink {
-      50% { opacity: 0; }
-    }
-
     #timer-container {
       position: fixed;
       bottom: 16px;
@@ -942,9 +922,428 @@ export function generateBossHtml(options: BossHtmlOptions): string {
     }
 
     body.wp-boss-speaking #boss-canvas {
-      filter: drop-shadow(0 0 34px rgba(var(--accent-rgb), 0.92)) drop-shadow(0 0 70px rgba(var(--danger-rgb), 0.42));
+      filter: drop-shadow(0 0 22px rgba(var(--accent-rgb), 0.78));
+    }
+
+    @media (max-width: 640px) {
+      #boss-plate {
+        top: 10px;
+        left: 12px;
+        max-width: 58vw;
+      }
+      #boss-plate .plate-title {
+        font-size: 11px;
+        letter-spacing: 0.15em;
+      }
+      #boss-plate .plate-sub {
+        font-size: 9px;
+        letter-spacing: 0.08em;
+      }
+      #pattern-readout {
+        top: 10px;
+        right: 12px;
+      }
+      #pattern-readout .ro-label { font-size: 8px; }
+      #pattern-readout .ro-val { font-size: 10px; margin: 1px 0 5px; }
+      #timer-container {
+        bottom: 12px;
+        width: calc(100vw - 28px);
+      }
+    }
+
+    @media (max-height: 480px) and (orientation: landscape) {
+      #boss-plate {
+        top: 8px;
+        left: 14px;
+      }
+      #boss-plate .plate-title { font-size: 11px; }
+      #boss-plate .plate-sub { display: none; }
+      #pattern-readout {
+        top: 8px;
+        right: 14px;
+      }
+      #pattern-readout .ro-label { font-size: 8px; }
+      #pattern-readout .ro-val { font-size: 10px; margin: 1px 0 4px; }
+      #timer-container {
+        bottom: 8px;
+        width: min(440px, 64vw);
+      }
     }
   </style>
+
+  <!-- ==== BOSS STORY - typewriter lore HUD (False Phoenix technical parity) ==== -->
+  <style id="wp-boss-story-style">
+    #narrative-container {
+      position: fixed !important;
+      left: 50% !important;
+      bottom: clamp(78px, 14vh, 148px) !important;
+      transform: translateX(-50%) !important;
+      width: min(88vw, 860px) !important;
+      max-width: min(88vw, 860px) !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: transparent !important;
+      background-image: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      text-align: center !important;
+      pointer-events: none !important;
+      z-index: 110 !important;
+      transition: opacity 0.65s ease !important;
+    }
+    #narrative {
+      display: inline-block !important;
+      max-width: 100% !important;
+      margin: 0 auto !important;
+      padding: 0 6px !important;
+      background: transparent !important;
+      background-image: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      outline: none !important;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace !important;
+      font-size: clamp(0.9rem, min(1.85vw, 3.1vh), 1.32rem) !important;
+      line-height: 1.48 !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.03em !important;
+      text-transform: none !important;
+      text-align: center !important;
+      white-space: normal !important;
+      overflow-wrap: break-word !important;
+      color: ${arenaPalette.isLight ? '#1F160E' : '#f5f1e8'} !important;
+      text-shadow: ${arenaPalette.isLight
+        ? '0 1px 4px rgba(244, 236, 221, 0.96), 0 0 14px rgba(var(--hud-accent-rgb, 140, 45, 25), 0.24)'
+        : '0 2px 6px rgba(0, 0, 0, 0.96), 0 0 14px rgba(0, 0, 0, 0.92), 0 0 24px rgba(var(--hud-accent-rgb, 180, 200, 255), 0.38)'} !important;
+      transition: opacity 0.7s ease, color 0.35s ease !important;
+    }
+    #narrative[data-tone="success"] { color: #d1fae5 !important; text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 16px rgba(52,211,153,0.5) !important; }
+    #narrative[data-tone="danger"] { color: #fee2e2 !important; text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 18px rgba(248,113,113,0.55) !important; }
+    #narrative[data-tone="warn"] { color: #fef3c7 !important; text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 16px rgba(251,191,36,0.48) !important; }
+    #narrative[data-tone="muted"] { color: #cbd5e1 !important; }
+    #narrative[data-typing="1"]::after {
+      content: "▍";
+      display: inline-block;
+      margin-left: 3px;
+      color: rgba(var(--hud-accent-rgb, 200, 180, 255), 0.95);
+      opacity: 0.9;
+      animation: wpStoryCaret 0.72s steps(1, end) infinite;
+    }
+    @keyframes wpStoryCaret {
+      0%, 49% { opacity: 0.95; }
+      50%, 100% { opacity: 0.08; }
+    }
+    @media (max-width: 640px) {
+      #narrative-container {
+        bottom: clamp(46px, 9vh, 88px) !important;
+        width: 92vw !important;
+        max-width: 92vw !important;
+      }
+      #narrative {
+        font-size: clamp(0.76rem, min(3.7vw, 3.0vh), 1.02rem) !important;
+        line-height: 1.38 !important;
+        letter-spacing: 0.015em !important;
+      }
+    }
+    @media (max-height: 480px) and (orientation: landscape) {
+      #narrative-container {
+        bottom: clamp(26px, 8vh, 52px) !important;
+        width: min(82vw, 760px) !important;
+      }
+      #narrative {
+        font-size: clamp(0.72rem, min(2.4vh, 2.6vw), 0.94rem) !important;
+        line-height: 1.3 !important;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #narrative[data-typing="1"]::after { animation: none; opacity: 0; }
+    }
+  </style>
+  <script>
+    (function () {
+      if (window.WPBossStory) return;
+      var CFG = ${storyConfigJson};
+      var CHARS_PER_SEC = 42;
+      var HOLD_SEC = 5.8;
+      var DIM_OPACITY = 0.22;
+
+      var el = null;
+      var currentFull = '';
+      var shownLen = 0;
+      var typingActive = false;
+      var charAcc = 0;
+      var holdElapsed = 0;
+      var lastStamp = 0;
+      var rafId = 0;
+      var autoCycleAcc = 0;
+      var autoCycleIdx = 0;
+      var writingInternal = false;
+      var rawDesc = null;
+      var speakSeq = 0;
+      var pendingLiveSpeak = false;
+      var lastSpeakAt = -10;
+
+      function getRawSetter() {
+        if (rawDesc) return rawDesc;
+        var proto = window.HTMLElement && HTMLElement.prototype;
+        var nodeProto = window.Node && Node.prototype;
+        rawDesc = {
+          innerText: proto ? Object.getOwnPropertyDescriptor(proto, 'innerText') : null,
+          textContent: nodeProto ? Object.getOwnPropertyDescriptor(nodeProto, 'textContent') : null,
+        };
+        return rawDesc;
+      }
+
+      function writeRaw(node, text) {
+        var desc = getRawSetter();
+        writingInternal = true;
+        try {
+          if (desc.textContent && desc.textContent.set) {
+            desc.textContent.set.call(node, text);
+          } else {
+            node.nodeValue = text;
+          }
+        } finally {
+          writingInternal = false;
+        }
+      }
+
+      function normalizeInput(txt) {
+        var s = String(txt == null ? '' : txt).replace(/\\s+/g, ' ').trim();
+        if (!s) return '';
+        var upper = s.toUpperCase();
+        if (CFG.extra) {
+          if (Object.prototype.hasOwnProperty.call(CFG.extra, upper)) return CFG.extra[upper];
+          if (Object.prototype.hasOwnProperty.call(CFG.extra, s)) return CFG.extra[s];
+        }
+        if (upper === 'CHALLENGE PASSED' || upper === 'VICTORY') return CFG.defeat || s;
+        if (upper === 'EXIT SIGNAL FOUND' || upper === 'BOSS DEFEATED' || upper === 'SYSTEM OFFLINE') return CFG.defeat || s;
+        if (upper === 'PUNISHMENT!') return 'Entropy exacts its toll in blinding weight.';
+        return s;
+      }
+
+      function isPaused() {
+        try {
+          return Boolean(window.game && window.game.active === true && window.game.paused === true);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function isCombatLive() {
+        try {
+          var g = window.game;
+          if (g) {
+            if (g.active !== true || g.paused === true) return false;
+            if (g.launchOpen || g.armoryOpen || g.levelUpOpen || g.victoryOpen || g.defeatOpen || g.bossPrologueActive) return false;
+            return true;
+          }
+          return !window.WPBossLoading || window.WPBossLoading.ready !== false;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function prefersReducedMotion() {
+        try {
+          return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function triggerSpeakRoarAndJiggle(text, seq) {
+        var nowSec = ((window.performance && typeof performance.now === 'function') ? performance.now() : Date.now()) / 1000;
+        if (nowSec - lastSpeakAt < 0.42) return;
+        lastSpeakAt = nowSec;
+        try {
+          window.dispatchEvent(new CustomEvent('wp-boss-speak', {
+            detail: { slug: CFG.slug, text: text, seq: seq }
+          }));
+        } catch (_) {}
+        if (prefersReducedMotion()) return;
+        try {
+          var bosses = document.querySelectorAll('[data-ws-mimic-boss="true"]');
+          for (var i = 0; i < bosses.length; i++) {
+            var bEl = bosses[i];
+            if (bEl && typeof bEl.animate === 'function') {
+              bEl.animate([
+                { scale: '1 1', translate: '0px 0px' },
+                { scale: '1.06 0.94', translate: '-6px 3px' },
+                { scale: '0.95 1.05', translate: '6px -4px' },
+                { scale: '1.03 0.98', translate: '-3px 2px' },
+                { scale: '1 1', translate: '0px 0px' }
+              ], { duration: 460, easing: 'ease-out' });
+            }
+          }
+        } catch (_) {}
+        try {
+          if (document.body && typeof document.body.animate === 'function') {
+            document.body.animate([
+              { translate: '0px 0px' },
+              { translate: '4px -3px' },
+              { translate: '-4px 3px' },
+              { translate: '2px -2px' },
+              { translate: '0px 0px' }
+            ], { duration: 380, easing: 'ease-out' });
+          }
+        } catch (_) {}
+      }
+
+      function ensureLoop() {
+        if (rafId) return;
+        lastStamp = (window.performance && typeof performance.now === 'function') ? performance.now() : Date.now();
+        rafId = requestAnimationFrame(step);
+      }
+
+      function startTyping(text) {
+        var target = normalizeInput(text);
+        if (!el || !target) return;
+        if (target === currentFull && (typingActive || shownLen >= target.length)) return;
+
+        currentFull = target;
+        shownLen = 0;
+        charAcc = 0;
+        holdElapsed = 0;
+        typingActive = true;
+        el.dataset.fullText = target;
+        el.dataset.typing = '1';
+        el.style.opacity = '1';
+        writeRaw(el, '');
+        if (isCombatLive()) {
+          pendingLiveSpeak = false;
+          triggerSpeakRoarAndJiggle(target, speakSeq++);
+        } else {
+          pendingLiveSpeak = true;
+        }
+        ensureLoop();
+      }
+
+      function step(now) {
+        rafId = requestAnimationFrame(step);
+        if (!el || !el.isConnected) {
+          bind();
+          if (!el) return;
+        }
+        var stamp = typeof now === 'number' ? now : Date.now();
+        var dt = Math.max(0, Math.min(0.1, (stamp - lastStamp) / 1000));
+        lastStamp = stamp;
+        if (isPaused()) return;
+
+        if (pendingLiveSpeak && currentFull && isCombatLive()) {
+          pendingLiveSpeak = false;
+          triggerSpeakRoarAndJiggle(currentFull, speakSeq++);
+        }
+
+        if (CFG.autoCycleSec > 0 && CFG.phases && CFG.phases.length > 0) {
+          autoCycleAcc += dt;
+          if (autoCycleAcc >= CFG.autoCycleSec) {
+            autoCycleAcc = 0;
+            startTyping(CFG.phases[autoCycleIdx % CFG.phases.length]);
+            autoCycleIdx++;
+          }
+        }
+
+        if (!currentFull) return;
+
+        if (typingActive) {
+          charAcc += dt * CHARS_PER_SEC;
+          var nextLen = Math.min(currentFull.length, Math.floor(charAcc));
+          if (nextLen !== shownLen) {
+            shownLen = nextLen;
+            writeRaw(el, currentFull.slice(0, shownLen));
+          }
+          if (shownLen >= currentFull.length) {
+            typingActive = false;
+            holdElapsed = 0;
+            el.dataset.typing = '0';
+          }
+        } else if (holdElapsed < HOLD_SEC + 1.2) {
+          holdElapsed += dt;
+          if (holdElapsed >= HOLD_SEC && el.style.opacity !== String(DIM_OPACITY)) {
+            el.style.opacity = String(DIM_OPACITY);
+          }
+        }
+      }
+
+      function bind() {
+        var node = document.getElementById('narrative');
+        if (!node) return;
+        el = node;
+        if (!node.__wpStoryBound) {
+          node.__wpStoryBound = true;
+          var desc = getRawSetter();
+          var readFull = function () { return currentFull; };
+          var intercept = function (val) {
+            if (writingInternal) {
+              if (desc.textContent && desc.textContent.set) desc.textContent.set.call(node, val);
+              return;
+            }
+            startTyping(val);
+          };
+          try {
+            Object.defineProperty(node, 'innerText', {
+              configurable: true,
+              enumerable: true,
+              get: readFull,
+              set: intercept,
+            });
+          } catch (_) {}
+          try {
+            Object.defineProperty(node, 'textContent', {
+              configurable: true,
+              enumerable: true,
+              get: readFull,
+              set: intercept,
+            });
+          } catch (_) {}
+        }
+        var seed = (node.dataset && node.dataset.fullText) || (getRawSetter().textContent && getRawSetter().textContent.get.call(node)) || CFG.intro || '';
+        if (seed && !currentFull) {
+          startTyping(seed);
+        } else {
+          ensureLoop();
+        }
+      }
+
+      window.addEventListener('purgatory-boss-reset', function () {
+        currentFull = '';
+        shownLen = 0;
+        typingActive = false;
+        autoCycleAcc = 0;
+        autoCycleIdx = 0;
+        if (CFG.intro) startTyping(CFG.intro);
+      });
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bind, { once: true });
+      } else {
+        bind();
+      }
+
+      window.WPBossStory = {
+        config: CFG,
+        say: startTyping,
+        getCurrentLine: function () { return currentFull; },
+        isTyping: function () { return typingActive; },
+        getPhaseLine: function (phaseIndex) {
+          var idx = Math.max(0, Math.min(CFG.phases.length - 1, phaseIndex));
+          return CFG.phases[idx];
+        },
+        reset: function () {
+          currentFull = '';
+          shownLen = 0;
+          typingActive = false;
+          if (CFG.intro) startTyping(CFG.intro);
+        },
+        bind: bind,
+      };
+    })();
+  </script>
+  <!-- ==== /BOSS STORY ==== -->
 </head>
 <body data-ws-mimic-boss="true">
   <div id="loading-screen">
@@ -972,93 +1371,12 @@ export function generateBossHtml(options: BossHtmlOptions): string {
   <div id="flash-veil"></div>
 
   <div id="narrative-container">
-    <p id="narrative"></p>
+    <div id="narrative">${escapedIntro}</div>
   </div>
 
   <div id="timer-container">
     <div id="progress-bar-bg"><div id="progress-bar-fill"></div></div>
   </div>
-
-  <!-- 1. WPBossStory: Typewriter Lore Engine & Purgatory Boss Speaking Hooks -->
-  <script>
-    (function () {
-      const BOSS_STORY = ${storyConfigJson};
-
-      const el = document.getElementById('narrative');
-      let targetText = '';
-      let visibleCount = 0;
-      let typeTimer = null;
-      let speakTimer = null;
-
-      function clearTimers() {
-        if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; }
-        if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
-      }
-
-      function stepType() {
-        if (!el) return;
-        visibleCount++;
-        const slice = targetText.slice(0, visibleCount);
-        if (el.firstChild) {
-          el.firstChild.nodeValue = slice;
-        } else {
-          el.appendChild(document.createTextNode(slice));
-        }
-        if (visibleCount < targetText.length) {
-          el.classList.add('typing');
-          typeTimer = setTimeout(stepType, 26);
-        } else {
-          el.classList.remove('typing');
-          typeTimer = null;
-        }
-      }
-
-      function setLine(text) {
-        const next = String(text || '');
-        if (!el || next === targetText) return;
-        clearTimers();
-        targetText = next;
-        visibleCount = 0;
-        while (el.firstChild) el.removeChild(el.firstChild);
-        if (!next) {
-          el.classList.remove('typing');
-          document.body.classList.remove('wp-boss-speaking');
-          return;
-        }
-        document.body.classList.add('wp-boss-speaking');
-        window.dispatchEvent(new CustomEvent('wp-boss-speak', { detail: { text: next } }));
-        speakTimer = setTimeout(() => {
-          document.body.classList.remove('wp-boss-speaking');
-        }, Math.min(3400, Math.max(1200, next.length * 42)));
-        stepType();
-      }
-
-      if (el) {
-        Object.defineProperty(el, 'innerText', {
-          get() { return targetText; },
-          set(v) { setLine(v); },
-          configurable: true
-        });
-      }
-
-      window.WPBossStory = {
-        config: BOSS_STORY,
-        say: setLine,
-        getPhaseLine(phaseIndex) {
-          const idx = Math.max(0, Math.min(BOSS_STORY.phases.length - 1, phaseIndex));
-          return BOSS_STORY.phases[idx];
-        },
-        reset() {
-          targetText = '';
-          setLine(BOSS_STORY.intro);
-        }
-      };
-
-      window.addEventListener('purgatory-boss-reset', () => {
-        window.WPBossStory.reset();
-      });
-    })();
-  </script>
 
   <!-- 2. WPBossLoading & WPBossTime: Preload Handshake & Delta-Time Clock -->
   <script>
@@ -1290,7 +1608,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
   <!-- 4. Baked Text Creature Sprite Banks (Idle + 4 Articulated Attack Animations) -->
   <script id="griffin-boss-data" type="application/json">${encodedPayloadJson}</script>
 
-  <!-- 5. Main Boss Encounter Engine (Exact Kinematic Telegraphs + Per-Boss Mechanics) -->
+  <!-- 5. Main Boss Encounter Engine (2x Mobile-Adaptive + Frame-Rigged Kraken Whiplash) -->
   <script>
     (function () {
       const BOSS_DATA = JSON.parse(document.getElementById('griffin-boss-data').textContent);
@@ -1307,40 +1625,108 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       const moveReadoutEl = document.getElementById('move-readout');
       const attackReadoutEl = document.getElementById('attack-readout');
 
-      const BASE_W = IS_KRAKEN ? 560 : 560;
-      const BASE_H = IS_KRAKEN ? 390 : 350;
-      const DPR = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(BASE_W * DPR);
-      canvas.height = Math.round(BASE_H * DPR);
-      canvas.style.width = BASE_W + 'px';
-      canvas.style.height = BASE_H + 'px';
+      // 2x canonical baking surface (BAKE_DPR = 1 keeps GPU/CPU lean while doubling boss size)
+      const BASE_W = 1040;
+      const BASE_H = 720;
+      const BAKE_DPR = 1;
+      const SRC_COLS = BOSS_DATA.meta.srcCols || BOSS_DATA.meta.refCols || 120;
+      const SRC_ROWS = BOSS_DATA.meta.srcRows || BOSS_DATA.meta.refRows || 68;
+      const MONO_STACK = '"JetBrains Mono", "DejaVu Sans Mono", "Courier New", ui-monospace, monospace';
 
-      let vw = window.innerWidth;
-      let vh = window.innerHeight;
-      function resizeFx() {
-        vw = window.innerWidth;
-        vh = window.innerHeight;
+      canvas.width = Math.round(BASE_W * BAKE_DPR);
+      canvas.height = Math.round(BASE_H * BAKE_DPR);
+
+      let vw = Math.max(320, window.innerWidth || 1280);
+      let vh = Math.max(240, window.innerHeight || 720);
+
+      const layout = {
+        vw,
+        vh,
+        isPortraitMobile: false,
+        isLandscapeMobile: false,
+        displayScale: 1,
+        dispW: BASE_W,
+        dispH: BASE_H,
+        arenaScale: 1,
+        safePadX: 72,
+        safeTopY: 110,
+        safeBottomY: 620,
+        homeY: 260,
+        patrolX: 200,
+        patrolY: 48
+      };
+
+      function computeArenaLayout() {
+        vw = Math.max(320, window.innerWidth || 1280);
+        vh = Math.max(240, window.innerHeight || 720);
         fxCanvas.width = vw;
         fxCanvas.height = vh;
+
+        const isLandscapeMobile = vh <= 500 && vw > vh;
+        const isPortraitMobile = vw <= 700 && vh >= vw;
+
+        const widthRatio = isPortraitMobile ? 0.96 : isLandscapeMobile ? 0.60 : 0.80;
+        const heightRatio = isPortraitMobile ? 0.54 : isLandscapeMobile ? 0.78 : 0.82;
+        const maxW = Math.min(BASE_W, vw * widthRatio);
+        const maxH = Math.min(BASE_H, vh * heightRatio);
+        const displayScale = Math.max(0.28, Math.min(1.0, maxW / BASE_W, maxH / BASE_H));
+
+        const dispW = Math.round(BASE_W * displayScale);
+        const dispH = Math.round(BASE_H * displayScale);
+        canvas.style.width = dispW + 'px';
+        canvas.style.height = dispH + 'px';
+
+        const arenaScale = Math.max(
+          0.44,
+          Math.min(1.12, Math.min(vw / 1180, vh / 700))
+        );
+
+        const safePadX = Math.max(28, Math.min(160, Math.round(vw * (isPortraitMobile ? 0.08 : 0.11))));
+        const safeTopY = isLandscapeMobile ? 64 : isPortraitMobile ? 96 : 112;
+        const safeBottomY = Math.max(safeTopY + 120, vh - (isLandscapeMobile ? 62 : isPortraitMobile ? 102 : 108));
+
+        const homeFracY = isLandscapeMobile
+          ? (IS_KRAKEN ? 0.44 : 0.47)
+          : isPortraitMobile
+            ? (IS_KRAKEN ? 0.34 : 0.36)
+            : (IS_KRAKEN ? 0.38 : IS_HYDRA ? 0.43 : 0.40);
+
+        const minBossY = safeTopY + dispH * 0.32;
+        const maxBossY = Math.max(minBossY, vh * (isPortraitMobile ? 0.46 : 0.56));
+        const homeY = Math.max(minBossY, Math.min(maxBossY, vh * homeFracY));
+
+        const maxShiftX = Math.max(16, (vw - dispW * 0.72) * 0.42);
+        const patrolX = Math.min(maxShiftX, vw * (isPortraitMobile ? 0.14 : isLandscapeMobile ? 0.16 : 0.18));
+        const patrolY = Math.max(12, Math.min(48, vh * (isLandscapeMobile ? 0.06 : 0.055)));
+
+        layout.vw = vw;
+        layout.vh = vh;
+        layout.isPortraitMobile = isPortraitMobile;
+        layout.isLandscapeMobile = isLandscapeMobile;
+        layout.displayScale = displayScale;
+        layout.dispW = dispW;
+        layout.dispH = dispH;
+        layout.arenaScale = arenaScale;
+        layout.safePadX = safePadX;
+        layout.safeTopY = safeTopY;
+        layout.safeBottomY = safeBottomY;
+        layout.homeY = homeY;
+        layout.patrolX = patrolX;
+        layout.patrolY = patrolY;
+
+        if (typeof boss !== 'undefined') {
+          boss.x = Math.max(safePadX, Math.min(vw - safePadX, boss.x));
+          boss.y = Math.max(minBossY, Math.min(safeBottomY, boss.y));
+        }
       }
-      window.addEventListener('resize', resizeFx);
-      resizeFx();
 
       const BANK_NAMES = Object.keys(BOSS_DATA.banks);
       const bakedBanks = {};
       for (let i = 0; i < BANK_NAMES.length; i++) bakedBanks[BANK_NAMES[i]] = [];
       const projectileCache = [];
 
-      const MONO_STACK = '"JetBrains Mono", "DejaVu Sans Mono", "Courier New", ui-monospace, monospace';
-
-      function bakeSingleFrame(encodedFrame) {
-        const off = document.createElement('canvas');
-        off.width = Math.round(BASE_W * DPR);
-        off.height = Math.round(BASE_H * DPR);
-        const octx = off.getContext('2d');
-        octx.scale(DPR, DPR);
-
-        const pad = 12;
+      function computeFrameGeom(encodedFrame) {
+        const pad = 16;
         const availW = BASE_W - pad * 2;
         const availH = BASE_H - pad * 2;
         const wRatio = BOSS_DATA.meta.monoWidthRatio || 0.62;
@@ -1350,7 +1736,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         const refRows = BOSS_DATA.meta.refRows || 74;
         const fontByW = availW / (refCols * wRatio);
         const fontByH = availH / (refRows * hRatio);
-        const fontSize = Math.max(2.2, Math.min(fontByW, fontByH));
+        const fontSize = Math.max(3.6, Math.min(fontByW, fontByH));
         const charW = fontSize * wRatio;
         const lineH = fontSize * hRatio;
 
@@ -1359,7 +1745,25 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         const originX = (BASE_W - totalW) * 0.5;
         const originY = (BASE_H - totalH) * 0.5;
 
-        octx.font = '700 ' + fontSize.toFixed(2) + 'px ' + MONO_STACK;
+        return {
+          fontSize,
+          charW,
+          lineH,
+          originX,
+          originY,
+          w: encodedFrame.w,
+          h: encodedFrame.h
+        };
+      }
+
+      function renderEncodedToCanvas(encodedFrame, geom, cellFilter) {
+        const off = document.createElement('canvas');
+        off.width = Math.round(BASE_W * BAKE_DPR);
+        off.height = Math.round(BASE_H * BAKE_DPR);
+        const octx = off.getContext('2d');
+        octx.scale(BAKE_DPR, BAKE_DPR);
+
+        octx.font = '700 ' + geom.fontSize.toFixed(2) + 'px ' + MONO_STACK;
         octx.textBaseline = 'top';
         octx.textAlign = 'left';
 
@@ -1371,26 +1775,119 @@ export function generateBossHtml(options: BossHtmlOptions): string {
             const rowEntry = encodedFrame.r[ri];
             const rowIdx = rowEntry[0];
             const spans = rowEntry[1];
-            const y = originY + rowIdx * lineH;
+            const y = geom.originY + rowIdx * geom.lineH;
             for (let si = 0; si < spans.length; si++) {
               const span = spans[si];
               const startCol = span[0];
               const chars = Array.from(span[1]);
               const codes = span[2];
               for (let ci = 0; ci < chars.length; ci++) {
-                if (codes[ci] === codeChar) {
-                  octx.fillText(chars[ci], originX + (startCol + ci) * charW, y);
-                }
+                if (codes[ci] !== codeChar) continue;
+                const colIdx = startCol + ci;
+                if (cellFilter && !cellFilter(rowIdx, colIdx)) continue;
+                octx.fillText(chars[ci], geom.originX + colIdx * geom.charW, y);
+              }
+            }
+          }
+        }
+        return off;
+      }
+
+      function bakeSingleFrame(encodedFrame) {
+        const geom = computeFrameGeom(encodedFrame);
+        const off = renderEncodedToCanvas(encodedFrame, geom, null);
+        return {
+          canvas: off,
+          encoded: encodedFrame,
+          geom,
+          bodyCanvas: null,
+          partCanvases: null,
+          durationScale: encodedFrame.d || 1,
+          phaseCode: encodedFrame.p || 0
+        };
+      }
+
+      /** Exact same anatomical partition as krakenRig.ts so static frame tentacles detach cleanly */
+      function classifyKrakenPartAt(r, c) {
+        if (r >= 57) return 'waveBase';
+        if (r <= 33 && c >= 22 && c <= 94) return 'mantle';
+        if (c <= 41 && r <= 56) {
+          if (r >= 45 && c >= 28) return 'tentacleL2';
+          return 'tentacleL1';
+        }
+        if (c >= 76 && r <= 56) {
+          if (r >= 45 && c <= 90) return 'tentacleR2';
+          return 'tentacleR1';
+        }
+        if (r >= 45 && c >= 28 && c <= 54) return 'tentacleL2';
+        if (r >= 45 && c >= 64 && c <= 90) return 'tentacleR2';
+        return 'maw';
+      }
+
+      const KRAKEN_TENTACLE_IDS = ['tentacleL1', 'tentacleL2', 'tentacleR1', 'tentacleR2'];
+
+      /** Lazily split a Kraken frame into body + 4 frame-tentacle layers in ONE single pass */
+      function ensureKrakenSplit(entry) {
+        if (!IS_KRAKEN || !entry || entry.bodyCanvas) return;
+        const padC = (entry.encoded.w - SRC_COLS) * 0.5;
+        const padR = (entry.encoded.h - SRC_ROWS) * 0.5;
+        const geom = entry.geom;
+        const inks = BOSS_DATA.meta.inks;
+        const wPx = Math.round(BASE_W * BAKE_DPR);
+        const hPx = Math.round(BASE_H * BAKE_DPR);
+
+        function makeLayer() {
+          const off = document.createElement('canvas');
+          off.width = wPx;
+          off.height = hPx;
+          const octx = off.getContext('2d');
+          octx.scale(BAKE_DPR, BAKE_DPR);
+          octx.font = '700 ' + geom.fontSize.toFixed(2) + 'px ' + MONO_STACK;
+          octx.textBaseline = 'top';
+          octx.textAlign = 'left';
+          return { canvas: off, ctx: octx };
+        }
+
+        const bodyLayer = makeLayer();
+        const partLayers = {};
+        for (let i = 0; i < KRAKEN_TENTACLE_IDS.length; i++) {
+          partLayers[KRAKEN_TENTACLE_IDS[i]] = makeLayer();
+        }
+
+        for (let styleIdx = 0; styleIdx < 6; styleIdx++) {
+          const codeChar = String(styleIdx);
+          const color = inks[styleIdx] || inks[3];
+          bodyLayer.ctx.fillStyle = color;
+          for (let i = 0; i < KRAKEN_TENTACLE_IDS.length; i++) {
+            partLayers[KRAKEN_TENTACLE_IDS[i]].ctx.fillStyle = color;
+          }
+          for (let ri = 0; ri < entry.encoded.r.length; ri++) {
+            const rowEntry = entry.encoded.r[ri];
+            const rowIdx = rowEntry[0];
+            const spans = rowEntry[1];
+            const y = geom.originY + rowIdx * geom.lineH;
+            for (let si = 0; si < spans.length; si++) {
+              const span = spans[si];
+              const startCol = span[0];
+              const chars = Array.from(span[1]);
+              const codes = span[2];
+              for (let ci = 0; ci < chars.length; ci++) {
+                if (codes[ci] !== codeChar) continue;
+                const colIdx = startCol + ci;
+                const part = classifyKrakenPartAt(rowIdx - padR, colIdx - padC);
+                const targetCtx = partLayers[part] ? partLayers[part].ctx : bodyLayer.ctx;
+                targetCtx.fillText(chars[ci], geom.originX + colIdx * geom.charW, y);
               }
             }
           }
         }
 
-        return {
-          canvas: off,
-          durationScale: encodedFrame.d || 1,
-          phaseCode: encodedFrame.p || 0
-        };
+        entry.bodyCanvas = bodyLayer.canvas;
+        entry.partCanvases = {};
+        for (let i = 0; i < KRAKEN_TENTACLE_IDS.length; i++) {
+          const id = KRAKEN_TENTACLE_IDS[i];
+          entry.partCanvases[id] = partLayers[id].canvas;
+        }
       }
 
       function buildProjectileGlyphCache() {
@@ -1452,15 +1949,13 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         let cursor = 0;
 
         function batch() {
-          const sliceEnd = Math.min(total, cursor + 4);
+          const sliceEnd = Math.min(total, cursor + 6);
           while (cursor < sliceEnd) {
             const job = queue[cursor++];
             bakedBanks[job.name].push(bakeSingleFrame(job.encoded));
           }
           window.WPBossLoading.setProgress(cursor / total);
-          window.WPBossLoading.setStatus(
-            'BAKING VISUALS ' + cursor + ' / ' + total
-          );
+          window.WPBossLoading.setStatus('BAKING VISUALS ' + cursor + ' / ' + total);
           if (cursor < total) {
             requestAnimationFrame(batch);
           } else {
@@ -1468,6 +1963,10 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           }
         }
         requestAnimationFrame(batch);
+      }
+
+      function clamp01(v) {
+        return v < 0 ? 0 : v > 1 ? 1 : v;
       }
 
       // ============================================================
@@ -1485,7 +1984,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           vx: ux * spd,
           vy: uy * spd,
           speed: spd,
-          frames: Math.max(14, Math.min(72, Math.round(dist / spd)))
+          frames: Math.max(16, Math.min(68, Math.round(dist / spd)))
         };
       }
 
@@ -1495,13 +1994,26 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       const pendingStrikes = [];
       const activeBolts = [];
 
+      function scaledLaneW(baseW) {
+        return Math.max(26, Math.round(baseW * Math.max(0.56, layout.arenaScale)));
+      }
+
+      function scaledProjSize(baseSize) {
+        return Math.max(18, Math.round(baseSize * Math.max(0.58, layout.arenaScale)));
+      }
+
+      function scaledRadius(baseR) {
+        return Math.max(68, Math.min(Math.min(vw, vh) * 0.40, Math.round(baseR * Math.max(0.58, layout.arenaScale))));
+      }
+
       function spawnLaneTelegraph(x1, y1, x2, y2, speed, laneW, onComplete, extra) {
+        const w = scaledLaneW(laneW || 56);
         const k = laneKinematics(x1, y1, x2, y2, speed);
         const el = document.createElement('div');
         el.className = 'telegraph lane';
-        el.style.left = (k.x1 - laneW * 0.5) + 'px';
+        el.style.left = (k.x1 - w * 0.5) + 'px';
         el.style.top = k.y1 + 'px';
-        el.style.width = laneW + 'px';
+        el.style.width = w + 'px';
         el.style.height = k.dist + 'px';
         const angleDeg = (Math.atan2(k.dy, k.dx) * 180) / Math.PI - 90;
         el.style.transform = 'rotate(' + angleDeg.toFixed(2) + 'deg)';
@@ -1512,7 +2024,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
 
         const marks = document.createElement('div');
         marks.className = 'telegraph-marks';
-        const nMarks = Math.max(3, Math.floor(k.dist / 64));
+        const nMarks = Math.max(3, Math.floor(k.dist / Math.max(44, 64 * layout.arenaScale)));
         for (let i = 0; i < nMarks; i++) {
           const s = document.createElement('div');
           s.textContent = '▼';
@@ -1534,12 +2046,13 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       }
 
       function spawnInstantWarning(x1, y1, x2, y2, laneW, durationFrames, onComplete, extra) {
+        const w = scaledLaneW(laneW || 58);
         const k = laneKinematics(x1, y1, x2, y2, 1);
         const el = document.createElement('div');
         el.className = 'telegraph instant';
-        el.style.left = (k.x1 - laneW * 0.5) + 'px';
+        el.style.left = (k.x1 - w * 0.5) + 'px';
         el.style.top = k.y1 + 'px';
-        el.style.width = laneW + 'px';
+        el.style.width = w + 'px';
         el.style.height = k.dist + 'px';
         const angleDeg = (Math.atan2(k.dy, k.dx) * 180) / Math.PI - 90;
         el.style.transform = 'rotate(' + angleDeg.toFixed(2) + 'deg)';
@@ -1550,7 +2063,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
 
         const marks = document.createElement('div');
         marks.className = 'telegraph-marks';
-        const nMarks = Math.max(4, Math.floor(k.dist / 52));
+        const nMarks = Math.max(3, Math.floor(k.dist / Math.max(40, 54 * layout.arenaScale)));
         for (let i = 0; i < nMarks; i++) {
           const s = document.createElement('div');
           s.textContent = '▼';
@@ -1559,7 +2072,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         el.appendChild(marks);
         document.body.appendChild(el);
 
-        const life = Math.max(18, durationFrames || 34);
+        const life = Math.max(18, durationFrames || 30);
         const obj = {
           el, fill, kind: 'instant',
           maxLife: life,
@@ -1573,25 +2086,30 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       }
 
       function spawnCircleTelegraph(cx, cy, radius, durationFrames, onComplete, extra) {
+        const r = scaledRadius(radius);
+        const clampedX = Math.max(r * 0.65, Math.min(vw - r * 0.65, cx));
+        const clampedY = Math.max(layout.safeTopY + r * 0.35, Math.min(layout.safeBottomY - r * 0.25, cy));
         const el = document.createElement('div');
         el.className = 'telegraph circle';
-        const d = radius * 2;
+        const d = r * 2;
         el.style.width = d + 'px';
         el.style.height = d + 'px';
-        el.style.left = cx + 'px';
-        el.style.top = cy + 'px';
+        el.style.left = clampedX + 'px';
+        el.style.top = clampedY + 'px';
 
         const fill = document.createElement('div');
         fill.className = 'telegraph-fill';
         el.appendChild(fill);
         document.body.appendChild(el);
 
-        const life = Math.max(18, durationFrames || 40);
+        const life = Math.max(18, durationFrames || 38);
         const obj = {
           el, fill, kind: 'circle',
           maxLife: life,
           life,
-          cx, cy, radius,
+          cx: clampedX,
+          cy: clampedY,
+          radius: r,
           onComplete: onComplete || null,
           extra: extra || null
         };
@@ -1600,22 +2118,14 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       }
 
       // ============================================================
-      // ARENA RUNTIME STATE
+      // ARENA RUNTIME STATE + POINTER / TOUCH TRACKING
       // ============================================================
       const MAX_DURATION = 420;
       const HUNTER_COUNT = IS_KRAKEN ? 8 : 10;
 
-      let mouseX = vw * 0.5;
-      let mouseY = vh * 0.68;
-
-      window.addEventListener('pointermove', (e) => {
-        mouseX = e.clientX;
-        mouseY = e.clientY;
-      }, { passive: true });
-
       const boss = {
         x: vw * 0.5,
-        y: vh * (IS_KRAKEN ? 0.34 : 0.42),
+        y: vh * 0.38,
         facing: 1,
         tilt: 0,
         scale: 1,
@@ -1624,7 +2134,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         frameTimer: 0,
         state: 'IDLE',
         stateTimer: 0,
-        attackCooldown: 76,
+        attackCooldown: 74,
         attackIndex: 0,
         actionPayload: null,
         shakeTime: 0,
@@ -1633,8 +2143,28 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         flashX: 50,
         flashY: 50,
         halted: false,
-        moveMode: 'gyre',
+        moveMode: 'gyre'
       };
+
+      computeArenaLayout();
+      window.addEventListener('resize', computeArenaLayout);
+
+      let mouseX = vw * 0.5;
+      let mouseY = Math.min(layout.safeBottomY, vh * 0.74);
+
+      function setPlayerPointer(x, y) {
+        if (typeof x === 'number' && !isNaN(x)) mouseX = Math.max(12, Math.min(vw - 12, x));
+        if (typeof y === 'number' && !isNaN(y)) mouseY = Math.max(12, Math.min(vh - 12, y));
+      }
+
+      window.addEventListener('pointermove', (e) => setPlayerPointer(e.clientX, e.clientY), { passive: true });
+      window.addEventListener('pointerdown', (e) => setPlayerPointer(e.clientX, e.clientY), { passive: true });
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) setPlayerPointer(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) setPlayerPointer(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
 
       let encounterTime = 0;
       let attackClock = 0;
@@ -1642,129 +2172,186 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       let lastGameActive = false;
       let rafId = null;
 
-      // Ambient bubbles (Kraken) or mire spores (Hydra) or embers (Griffin)
+      // Ambient particles (bubbles / mire spores / spire embers)
       const particles = [];
-      for (let i = 0; i < 36; i++) {
+      for (let i = 0; i < 34; i++) {
         particles.push({
           x: Math.random() * vw,
           y: Math.random() * vh,
-          r: 1.5 + Math.random() * 3.5,
-          vy: -(0.35 + Math.random() * 0.95),
+          r: 1.5 + Math.random() * 3.2,
+          vy: -(0.35 + Math.random() * 0.9),
           phase: Math.random() * Math.PI * 2
         });
       }
 
-      // ============================================================
-      // LIVE PROCEDURAL ASCII TENTACLES (Kraken Only — h.html & akorokomui.html)
-      // ============================================================
-      const TENTACLE_COUNT = 6;
-      const tentacles = [];
-      const TENT_GLYPHS = '▓#◇▒░≈~≡';
+      /** Map normalized offset within the boss's rendered box (-0.5..0.5) to live screen coordinates */
+      function originAt(nx, ny) {
+        const f = IS_KRAKEN ? 1 : boss.facing;
+        const lx = nx * layout.dispW * boss.scale * f;
+        const ly = ny * layout.dispH * boss.scale;
+        const cos = Math.cos(boss.tilt);
+        const sin = Math.sin(boss.tilt);
+        return {
+          x: boss.x + lx * cos - ly * sin,
+          y: boss.y + lx * sin + ly * cos
+        };
+      }
 
-      function initTentacles() {
-        tentacles.length = 0;
+      function currentFrameEntry() {
+        const bank = bakedBanks[boss.bank] || bakedBanks.idle;
+        if (!bank || !bank.length) return null;
+        return bank[Math.min(boss.frameIdx, bank.length - 1)];
+      }
+
+      /** Map a canonical source grid coordinate (c, r) on the Kraken frame to live screen pixels */
+      function canonToScreen(c, r) {
+        const entry = currentFrameEntry();
+        const g = entry ? entry.geom : {
+          originX: 16,
+          originY: 16,
+          charW: (BASE_W - 32) / SRC_COLS,
+          lineH: (BASE_H - 32) / SRC_ROWS,
+          w: SRC_COLS,
+          h: SRC_ROWS
+        };
+        const padC = (g.w - SRC_COLS) * 0.5;
+        const padR = (g.h - SRC_ROWS) * 0.5;
+        const f = IS_KRAKEN ? 1 : boss.facing;
+        const lx = (g.originX + (c + padC) * g.charW - BASE_W * 0.5) * layout.displayScale * boss.scale * f;
+        const ly = (g.originY + (r + padR) * g.lineH - BASE_H * 0.5) * layout.displayScale * boss.scale;
+        const cos = Math.cos(boss.tilt);
+        const sin = Math.sin(boss.tilt);
+        return {
+          x: boss.x + lx * cos - ly * sin,
+          y: boss.y + lx * sin + ly * cos
+        };
+      }
+
+      // ============================================================
+      // KRAKEN ACTUAL FRAME-RIGGED TENTACLES (NO EXTRA ATTACHED TENTACLES)
+      // Uses ONLY the 4 real tentacles extracted from kraken.txt itself.
+      // Idle -> drawn unmodified inside the Kraken frame.
+      // Whiplash -> detaches real limb from its frame slot & whips to player position!
+      // ============================================================
+      const frameTentacles = [];
+
+      function initFrameTentacles() {
+        frameTentacles.length = 0;
         if (!IS_KRAKEN) return;
-        for (let i = 0; i < TENTACLE_COUNT; i++) {
-          const frac = TENTACLE_COUNT <= 1 ? 0.5 : i / (TENTACLE_COUNT - 1);
-          tentacles.push({
-            id: i,
-            side: frac < 0.5 ? -1 : 1,
-            frac,
-            length: 230 + Math.abs(frac - 0.5) * 190 + (i % 2) * 26,
-            waveAmp: 22 + Math.abs(frac - 0.5) * 32,
-            driftX: (frac - 0.5) * 145,
-            phase: i * 1.05,
+        const ribbons = BOSS_DATA.meta.krakenRibbons || [];
+        for (let i = 0; i < ribbons.length; i++) {
+          const r = ribbons[i];
+          frameTentacles.push({
+            id: r.id,
+            side: r.side || (r.id.indexOf('L') !== -1 ? -1 : 1),
+            ribbon: r,
             mode: 'idle', // 'idle' | 'windup' | 'strike' | 'hold' | 'retract'
             animT: 0,
             curl: 0,
             whipT: 0,
-            headingX: 0,
-            headingY: 1,
-            path: null,
-            hold: 0
+            hold: 0,
+            targetX: vw * 0.5,
+            targetY: vh * 0.72,
+            sweepStartX: 0,
+            sweepStartY: 0,
+            isSweep: false,
+            path: null
           });
         }
       }
 
-      function resetTentacles() {
-        for (let i = 0; i < tentacles.length; i++) {
-          const t = tentacles[i];
+      function resetFrameTentacles() {
+        for (let i = 0; i < frameTentacles.length; i++) {
+          const t = frameTentacles[i];
           t.mode = 'idle';
           t.animT = 0;
           t.curl = 0;
           t.whipT = 0;
-          t.path = null;
           t.hold = 0;
+          t.isSweep = false;
+          t.path = null;
         }
       }
 
-      function tentacleAttach(tent) {
-        return {
-          x: boss.x + tent.driftX,
-          y: boss.y + 66
-        };
+      function anyDetachedTentacle() {
+        if (!IS_KRAKEN) return false;
+        for (let i = 0; i < frameTentacles.length; i++) {
+          if (frameTentacles[i].mode !== 'idle') return true;
+        }
+        return false;
       }
 
-      function pickIdleTentacle(preferSide) {
+      function pickIdleFrameTentacle(preferSide, preferOuter) {
         let best = null;
         let bestScore = -1e9;
-        for (let i = 0; i < tentacles.length; i++) {
-          const t = tentacles[i];
+        for (let i = 0; i < frameTentacles.length; i++) {
+          const t = frameTentacles[i];
           if (t.mode !== 'idle') continue;
-          let score = Math.random();
-          if (preferSide && t.side === preferSide) score += 0.7;
-          if (score > bestScore) { bestScore = score; best = t; }
+          let score = Math.random() * 0.35;
+          if (preferSide && t.side === preferSide) score += 1.0;
+          const isOuter = t.id === 'tentacleL1' || t.id === 'tentacleR1';
+          if (preferOuter && isOuter) score += 0.5;
+          if (score > bestScore) {
+            bestScore = score;
+            best = t;
+          }
         }
         return best;
       }
 
-      function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+      /** Detach one of Kraken's actual frame tentacles and whip it directly to (tx, ty) */
+      function armFrameTentacleWhiplash(tent, tx, ty, speed, burst, laneW, instant) {
+        if (!tent) return;
+        const root = canonToScreen(tent.ribbon.rootC, tent.ribbon.rootR);
+        const clampedTx = Math.max(24, Math.min(vw - 24, tx));
+        const clampedTy = Math.max(layout.safeTopY * 0.65, Math.min(vh - 20, ty));
+        const k = laneKinematics(root.x, root.y, clampedTx, clampedTy, speed);
 
-      function armTentacleForLane(tent, x2, y2, speed, burst, laneW, instant) {
-        const origin = tentacleAttach(tent);
-        const k = laneKinematics(origin.x, origin.y, x2, y2, speed);
         tent.mode = 'windup';
         tent.animT = 0;
         tent.curl = 0;
         tent.whipT = 0;
+        tent.hold = 0;
+        tent.isSweep = false;
+        tent.targetX = clampedTx;
+        tent.targetY = clampedTy;
         tent.path = k;
-        tent.headingX = k.ux;
-        tent.headingY = k.uy;
 
         const onDone = (tg) => {
+          const liveRoot = canonToScreen(tent.ribbon.rootC, tent.ribbon.rootR);
           tent.mode = 'strike';
           tent.whipT = 0;
-          tent.path = tg.k;
+          tent.path = laneKinematics(liveRoot.x, liveRoot.y, clampedTx, clampedTy, speed);
           window.WPBossAudio.slash();
-          addScreenShake(10, 12);
-          setFlash(0.55, tg.k.x2, tg.k.y2);
+          addScreenShake(10 * layout.arenaScale, 12);
+          setFlash(0.55, clampedTx, clampedTy);
           if (instant) {
-            spawnPathBurst(tg.k, burst, 30, 1);
+            spawnPathBurst(tent.path, burst || 7, 28, 1);
           } else {
-            spawnLaneVolley(tg.k, burst, 34, 0, 8);
+            spawnLaneVolley(tent.path, burst || 5, 32, 0, 8);
           }
         };
 
         if (instant) {
-          spawnInstantWarning(origin.x, origin.y, x2, y2, laneW || 62, 32, onDone, { tentacle: tent });
+          spawnInstantWarning(root.x, root.y, clampedTx, clampedTy, laneW || 56, 28, onDone, { tentacle: tent });
         } else {
-          spawnLaneTelegraph(origin.x, origin.y, x2, y2, speed, laneW || 64, onDone, { tentacle: tent });
+          spawnLaneTelegraph(root.x, root.y, clampedTx, clampedTy, speed, laneW || 58, onDone, { tentacle: tent });
         }
       }
 
-      function updateTentacles(step) {
+      function updateFrameTentacles(step) {
         if (!IS_KRAKEN) return;
-        for (let i = 0; i < tentacles.length; i++) {
-          const t = tentacles[i];
+        for (let i = 0; i < frameTentacles.length; i++) {
+          const t = frameTentacles[i];
           if (t.mode === 'windup') {
-            t.animT += 0.04 * step;
-            t.curl = Math.min(1, t.curl + 0.08 * step);
+            t.animT += 0.045 * step;
+            t.curl = Math.min(1, t.curl + 0.085 * step);
           } else if (t.mode === 'strike') {
-            t.whipT += 0.14 * step;
+            t.whipT += 0.145 * step;
             t.curl = Math.max(0, t.curl - 0.16 * step);
             if (t.whipT >= 1) {
               t.mode = 'hold';
-              t.hold = 12;
+              t.hold = 13;
             }
           } else if (t.mode === 'hold') {
             t.hold -= step;
@@ -1773,37 +2360,205 @@ export function generateBossHtml(options: BossHtmlOptions): string {
               t.animT = 0;
             }
           } else if (t.mode === 'retract') {
-            t.animT += 0.07 * step;
+            t.animT += 0.075 * step;
             if (t.animT >= 1) {
               t.mode = 'idle';
-              t.path = null;
+              t.animT = 0;
               t.curl = 0;
               t.whipT = 0;
+              t.isSweep = false;
+              t.path = null;
             }
           }
         }
       }
 
-      function drawKrakenArenaFx() {
+      /** Render ONLY currently detached frame tentacles using their actual sampled ASCII ribbons */
+      function drawDetachedFrameTentacles() {
+        if (!IS_KRAKEN) return;
+        const inks = BOSS_DATA.meta.inks;
+        const entry = currentFrameEntry();
+        const glyphPx = Math.max(
+          6.5,
+          Math.min(14.5, (entry ? entry.geom.fontSize : 10.5) * layout.displayScale * boss.scale)
+        );
+        const perpStep = Math.max(4.4, glyphPx * 0.64);
+
+        fxCtx.save();
+        fxCtx.font = '700 ' + glyphPx.toFixed(1) + 'px ' + MONO_STACK;
+        fxCtx.textAlign = 'center';
+        fxCtx.textBaseline = 'middle';
+
+        for (let i = 0; i < frameTentacles.length; i++) {
+          const tent = frameTentacles[i];
+          if (tent.mode === 'idle') continue;
+
+          const ribbon = tent.ribbon;
+          const restPts = [];
+          for (let s = 0; s < ribbon.restSpine.length; s++) {
+            const pair = ribbon.restSpine[s];
+            restPts.push(canonToScreen(pair[0], pair[1]));
+          }
+          const rootPt = restPts[0] || canonToScreen(ribbon.rootC, ribbon.rootR);
+          const restTip = restPts[restPts.length - 1] || rootPt;
+          const restLen = Math.max(48, Math.hypot(restTip.x - rootPt.x, restTip.y - rootPt.y));
+
+          // Compute exact target tip for this frame tentacle
+          const tx = tent.targetX;
+          const ty = tent.targetY;
+          const dx = tx - rootPt.x;
+          const dy = ty - rootPt.y;
+          const dist = Math.max(40, Math.hypot(dx, dy));
+          const ux = dx / dist;
+          const uy = dy / dist;
+
+          // Match sample density to the ACTUAL rendered length of this phase (prevents clumping in windup!)
+          const extFrac = tent.mode === 'hold' ? 1 : clamp01(Math.pow(tent.whipT, 0.62));
+          const activeLen =
+            tent.mode === 'windup'
+              ? restLen * (1 - 0.25 * tent.curl)
+              : tent.mode === 'strike' || tent.mode === 'hold'
+                ? Math.max(restLen, dist * extFrac)
+                : dist + (restLen - dist) * clamp01(tent.animT);
+
+          const sampleCount = Math.max(
+            12,
+            Math.min(44, Math.ceil(activeLen / Math.max(9.5, glyphPx * 1.15)))
+          );
+          const spine = [];
+
+          for (let k = 0; k < sampleCount; k++) {
+            const u = k / (sampleCount - 1);
+            const restIdxF = u * (restPts.length - 1);
+            const r0 = Math.floor(restIdxF);
+            const r1 = Math.min(restPts.length - 1, r0 + 1);
+            const rf = restIdxF - r0;
+            const restX = restPts[r0].x + (restPts[r1].x - restPts[r0].x) * rf;
+            const restY = restPts[r0].y + (restPts[r1].y - restPts[r0].y) * rf;
+
+            if (tent.mode === 'windup') {
+              // Real limb coils back like a spring behind its own root socket
+              const coilAng = Math.atan2(uy, ux) + tent.side * (1.25 + u * 2.1 * tent.curl);
+              const coilRad = restLen * u * (1 - 0.36 * tent.curl);
+              const cx = rootPt.x + Math.cos(coilAng) * coilRad;
+              const cy = rootPt.y + Math.sin(coilAng) * coilRad;
+              const blend = clamp01(tent.curl);
+              spine.push({
+                x: restX + (cx - restX) * blend,
+                y: restY + (cy - restY) * blend
+              });
+            } else if (tent.mode === 'strike' || tent.mode === 'hold') {
+              // Whiplash snap straight from the Kraken's own socket to the player's position
+              let tipX = tx;
+              let tipY = ty;
+              if (tent.isSweep) {
+                const sw = clamp01(tent.mode === 'hold' ? 1 : tent.whipT);
+                tipX = tent.sweepStartX + (tx - tent.sweepStartX) * sw;
+                tipY = tent.sweepStartY + (ty - tent.sweepStartY) * sw;
+              }
+              const sdx = tipX - rootPt.x;
+              const sdy = tipY - rootPt.y;
+              const sDist = Math.max(40, Math.hypot(sdx, sdy));
+              const sux = sdx / sDist;
+              const suy = sdy / sDist;
+              const spx = -suy;
+              const spy = sux;
+              const waveAmp = (tent.mode === 'hold' ? 9 : 32 * (1 - extFrac * 0.65)) * layout.arenaScale;
+              const crack = Math.sin(u * Math.PI * 2.2 - tent.whipT * 10) * waveAmp * Math.sin(u * Math.PI) * tent.side;
+              const reach = sDist * extFrac * u;
+              spine.push({
+                x: rootPt.x + sux * reach + spx * crack,
+                y: rootPt.y + suy * reach + spy * crack
+              });
+            } else {
+              // Retract smoothly back onto the exact static rest spine so re-docking is seamless
+              const rt = clamp01(tent.animT);
+              const ease = rt * rt * (3 - 2 * rt);
+              const extX = rootPt.x + ux * dist * u;
+              const extY = rootPt.y + uy * dist * u;
+              spine.push({
+                x: extX + (restX - extX) * ease,
+                y: extY + (restY - extY) * ease
+              });
+            }
+          }
+
+          // Subtle tapered core under-ribbon so the extended ASCII limb reads clearly against dark arena
+          const isHot = tent.mode === 'strike' || tent.mode === 'hold';
+          fxCtx.beginPath();
+          fxCtx.moveTo(spine[0].x, spine[0].y);
+          for (let k = 1; k < spine.length; k++) fxCtx.lineTo(spine[k].x, spine[k].y);
+          fxCtx.strokeStyle = isHot ? inks[4] : inks[1];
+          fxCtx.globalAlpha = isHot ? 0.28 : 0.14;
+          fxCtx.lineWidth = Math.max(8, glyphPx * 1.3);
+          fxCtx.lineCap = 'round';
+          fxCtx.lineJoin = 'round';
+          fxCtx.stroke();
+
+          // Stamp the Kraken's actual sampled ASCII ribbon glyphs along the flexing limb spine
+          fxCtx.globalAlpha = 0.94;
+          for (let k = 0; k < spine.length; k++) {
+            const u = k / (spine.length - 1);
+            const cur = spine[k];
+            const prev = spine[Math.max(0, k - 1)];
+            const next = spine[Math.min(spine.length - 1, k + 1)];
+            const tdx = next.x - prev.x;
+            const tdy = next.y - prev.y;
+            const tLen = Math.hypot(tdx, tdy) || 1;
+            const nx = -tdy / tLen;
+            const ny = tdx / tLen;
+
+            const sliceIdx = Math.min(ribbon.slices.length - 1, Math.floor(u * ribbon.slices.length));
+            const cells = ribbon.slices[sliceIdx].cells;
+            const taper = 1 - u * 0.28;
+
+            for (let ci = 0; ci < cells.length; ci++) {
+              const cell = cells[ci];
+              const perp = cell[0] * perpStep * taper;
+              const ch = cell[1];
+              const baseStyle = cell[2];
+              const colorIdx = isHot
+                ? (u > 0.72 ? 5 : Math.min(4, baseStyle + 1))
+                : baseStyle;
+              fxCtx.fillStyle = inks[colorIdx] || inks[3];
+              fxCtx.fillText(ch, cur.x + nx * perp, cur.y + ny * perp);
+            }
+          }
+
+          // Tip whiplash spark at player contact point
+          if (isHot) {
+            const tip = spine[spine.length - 1];
+            fxCtx.fillStyle = inks[5];
+            fxCtx.fillText('✦', tip.x, tip.y);
+          }
+        }
+
+        fxCtx.restore();
+      }
+
+      function drawArenaFx() {
         fxCtx.clearRect(0, 0, vw, vh);
         const inks = BOSS_DATA.meta.inks;
 
-        // Ambient bubbles / mire spores / spire embers
+        // Ambient particles
         fxCtx.save();
         for (let i = 0; i < particles.length; i++) {
           const pt = particles[i];
           pt.y += pt.vy * window.wpStep;
           pt.x += Math.sin(attackClock * 0.03 + pt.phase) * 0.45 * window.wpStep;
-          if (pt.y < -12) { pt.y = vh + 12; pt.x = Math.random() * vw; }
+          if (pt.y < -12) {
+            pt.y = vh + 12;
+            pt.x = Math.random() * vw;
+          }
           fxCtx.beginPath();
-          fxCtx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          fxCtx.arc(pt.x, pt.y, pt.r * Math.max(0.65, layout.arenaScale), 0, Math.PI * 2);
           fxCtx.fillStyle = inks[2];
-          fxCtx.globalAlpha = IS_KRAKEN ? 0.22 : 0.15;
+          fxCtx.globalAlpha = IS_KRAKEN ? 0.20 : 0.14;
           fxCtx.fill();
         }
         fxCtx.restore();
 
-        // Active laser/whip bolt traces along exact k vectors
+        // Active bolt traces along exact kinematic lane vectors
         for (let i = activeBolts.length - 1; i >= 0; i--) {
           const b = activeBolts[i];
           b.life -= window.wpStep;
@@ -1811,7 +2566,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           fxCtx.save();
           fxCtx.strokeStyle = inks[5];
           fxCtx.globalAlpha = alpha * 0.65;
-          fxCtx.lineWidth = 3;
+          fxCtx.lineWidth = Math.max(2, 3 * layout.arenaScale);
           fxCtx.beginPath();
           fxCtx.moveTo(b.x1, b.y1);
           fxCtx.lineTo(b.x2, b.y2);
@@ -1820,91 +2575,8 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           if (b.life <= 0) activeBolts.splice(i, 1);
         }
 
-        if (!IS_KRAKEN) return;
-
-        // Draw 6 live curling/whipping ASCII tentacles anchored to the Kraken
-        fxCtx.save();
-        fxCtx.font = '700 12px ' + MONO_STACK;
-        fxCtx.textAlign = 'center';
-        fxCtx.textBaseline = 'middle';
-
-        for (let i = 0; i < tentacles.length; i++) {
-          const tent = tentacles[i];
-          const attach = tentacleAttach(tent);
-          const segs = 18;
-          const pts = [];
-
-          for (let s = 0; s <= segs; s++) {
-            const u = s / segs;
-            if (tent.mode === 'windup' && tent.path) {
-              // Tight coiled spiral charging behind attach point
-              const spiral = u * Math.PI * 2.5 * tent.curl * tent.side;
-              const rad = tent.length * u * (1 - 0.68 * tent.curl);
-              const baseAng = Math.atan2(tent.headingY, tent.headingX) + Math.PI * 0.72 * tent.side;
-              pts.push({
-                x: attach.x + Math.cos(baseAng + spiral) * rad,
-                y: attach.y + Math.sin(baseAng + spiral) * rad
-              });
-            } else if ((tent.mode === 'strike' || tent.mode === 'hold') && tent.path) {
-              const ext = tent.mode === 'hold' ? 1 : clamp01(tent.whipT * 1.15);
-              const px = -tent.path.uy;
-              const py = tent.path.ux;
-              const crack = Math.sin(u * Math.PI * 2 - tent.whipT * 8) * (1 - ext * 0.75) * 34 * tent.side;
-              pts.push({
-                x: tent.path.x1 + tent.path.ux * tent.path.dist * u * ext + px * crack,
-                y: tent.path.y1 + tent.path.uy * tent.path.dist * u * ext + py * crack
-              });
-            } else {
-              const wave = Math.sin(attackClock * 0.045 + tent.phase + u * 3.8) * tent.waveAmp * u;
-              const spreadX = (tent.frac - 0.5) * 260 * u;
-              const curX = attach.x + spreadX + wave;
-              const curY = attach.y + tent.length * u * 0.86 + Math.cos(attackClock * 0.035 + tent.phase + u * 2.4) * 18 * u;
-              if (tent.mode === 'retract' && tent.path) {
-                const rt = clamp01(tent.animT);
-                const ex = tent.path.x1 + tent.path.ux * tent.path.dist * u;
-                const ey = tent.path.y1 + tent.path.uy * tent.path.dist * u;
-                pts.push({ x: ex + (curX - ex) * rt, y: ey + (curY - ey) * rt });
-              } else {
-                pts.push({ x: curX, y: curY });
-              }
-            }
-          }
-
-          const charged = tent.mode === 'windup' || tent.mode === 'strike' || tent.mode === 'hold';
-          // Subtle connecting core stroke
-          fxCtx.beginPath();
-          fxCtx.moveTo(pts[0].x, pts[0].y);
-          for (let s = 1; s < pts.length; s++) fxCtx.lineTo(pts[s].x, pts[s].y);
-          fxCtx.strokeStyle = charged ? inks[4] : inks[0];
-          fxCtx.globalAlpha = charged ? 0.42 : 0.24;
-          fxCtx.lineWidth = charged ? 18 : 14;
-          fxCtx.lineCap = 'round';
-          fxCtx.stroke();
-
-          // ASCII glyph body + suckers along spine
-          fxCtx.globalAlpha = 0.94;
-          for (let s = 1; s < pts.length; s++) {
-            const u = s / (pts.length - 1);
-            const p = pts[s];
-            const prev = pts[s - 1];
-            const dx = p.x - prev.x;
-            const dy = p.y - prev.y;
-            const len = Math.hypot(dx, dy) || 1;
-            const nx = -dy / len;
-            const ny = dx / len;
-            const halfW = (1 - u * 0.65) * 11;
-
-            const ch = u > 0.88 ? '✦' : TENT_GLYPHS[(s + i) % TENT_GLYPHS.length];
-            fxCtx.fillStyle = charged ? (u > 0.7 ? inks[5] : inks[4]) : (s % 2 === 0 ? inks[2] : inks[1]);
-            fxCtx.fillText(ch, p.x, p.y);
-            if (halfW > 4.5) {
-              fxCtx.fillStyle = charged ? inks[3] : inks[1];
-              fxCtx.fillText(s % 2 === 0 ? '░' : '~', p.x + nx * halfW, p.y + ny * halfW);
-              fxCtx.fillText(s % 3 === 0 ? '○' : '·', p.x - nx * halfW, p.y - ny * halfW);
-            }
-          }
-        }
-        fxCtx.restore();
+        // Detached Kraken frame-rigged whiplash limbs (zero extra tentacles in IDLE!)
+        drawDetachedFrameTentacles();
       }
 
       // ============================================================
@@ -1922,13 +2594,14 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       }
 
       function spawnProjectile(x, y, vx, vy, size, glyphIdx, spinSpeed, maxLife, isBurst) {
-        if (boss.halted || projectiles.length > 110) return;
+        if (boss.halted || projectiles.length > 105) return;
+        const sz = scaledProjSize(size || 30);
         const img = document.createElement('img');
         img.className = 'matrix-image' + (isBurst ? ' burst-tint' : '');
         img.setAttribute('data-ws-mimic', 'true');
         img.src = projectileCache[(glyphIdx || 0) % projectileCache.length];
-        img.style.width = size + 'px';
-        img.style.height = size + 'px';
+        img.style.width = sz + 'px';
+        img.style.height = sz + 'px';
         img.style.left = x + 'px';
         img.style.top = y + 'px';
         document.body.appendChild(img);
@@ -1938,15 +2611,16 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           rot: 0,
           spin: spinSpeed || 5,
           life: 0,
-          maxLife: maxLife || 260,
-          size
+          maxLife: maxLife || 250,
+          size: sz
         });
       }
 
       /** Rigid convoy riding the EXACT (k.vx, k.vy) vector & speed of its lane telegraph */
       function spawnLaneVolley(k, count, size, glyphIdx, spinSpeed) {
         const n = Math.max(1, count || 3);
-        const spacing = Math.max(20, (size || 32) * 0.78);
+        const sz = scaledProjSize(size || 32);
+        const spacing = Math.max(16, sz * 0.78);
         for (let i = 0; i < n; i++) {
           const back = i * spacing;
           spawnProjectile(
@@ -1967,26 +2641,27 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         });
       }
 
-      /** Instant perpendicular lash spray stamped along the exact instant warning path */
+      /** Instant perpendicular lash spray stamped along the exact warning path */
       function spawnPathBurst(k, count, size, glyphIdx) {
-        const n = Math.max(count || 7, Math.ceil(k.dist / 85));
+        const n = Math.max(count || 6, Math.ceil(k.dist / Math.max(55, 85 * layout.arenaScale)));
         const px = -k.uy;
         const py = k.ux;
+        const spdScale = Math.max(0.65, layout.arenaScale);
         for (let i = 0; i < n; i++) {
           const t = (i + 0.5) / n;
           const sx = k.x1 + k.ux * k.dist * t;
           const sy = k.y1 + k.uy * k.dist * t;
           const side = i % 2 === 0 ? 1 : -1;
-          const mag = 3.2 + (i % 3) * 0.85;
+          const mag = (3.0 + (i % 3) * 0.8) * spdScale;
           spawnProjectile(
             sx,
             sy,
-            px * side * mag + k.ux * 0.8,
-            py * side * mag + k.uy * 0.8,
+            px * side * mag + k.ux * 0.75 * spdScale,
+            py * side * mag + k.uy * 0.75 * spdScale,
             size || 28,
             (glyphIdx || 0) + (i % 3),
             10 * side,
-            68,
+            66,
             true
           );
         }
@@ -2011,7 +2686,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         }
         pendingStrikes.length = 0;
         activeBolts.length = 0;
-        resetTentacles();
+        resetFrameTentacles();
       }
 
       function spawnOrbitingHunters() {
@@ -2019,19 +2694,20 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           const old = hunters.pop();
           if (old.el && old.el.parentNode) old.el.parentNode.removeChild(old.el);
         }
-        for (let i = 0; i < HUNTER_COUNT; i++) {
+        const count = layout.isPortraitMobile || layout.isLandscapeMobile ? Math.min(6, HUNTER_COUNT) : HUNTER_COUNT;
+        for (let i = 0; i < count; i++) {
           const img = document.createElement('img');
           img.className = 'matrix-image';
           img.setAttribute('data-ws-mimic', 'true');
           img.src = projectileCache[i % projectileCache.length];
-          const size = 26 + (i % 3) * 5;
+          const size = scaledProjSize(24 + (i % 3) * 5);
           img.style.width = size + 'px';
           img.style.height = size + 'px';
           document.body.appendChild(img);
           hunters.push({
             el: img,
-            angle: (i / HUNTER_COUNT) * Math.PI * 2,
-            radius: 175 + (i % 2) * 36,
+            angle: (i / count) * Math.PI * 2,
+            radiusFrac: 0.44 + (i % 2) * 0.09,
             speed: 0.014 + (i % 3) * 0.003
           });
         }
@@ -2045,23 +2721,22 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         }
       }
 
-      function extendToViewportEdge(x1, y1, tx, ty, minLen) {
+      function extendToViewportEdge(x1, y1, tx, ty) {
         const dx = tx - x1;
         const dy = ty - y1;
         const len = Math.max(1, Math.hypot(dx, dy));
         const ux = dx / len;
         const uy = dy / len;
-        const reach = Math.max(minLen || 560, Math.hypot(vw, vh) * 0.85);
+        const reach = Math.hypot(vw, vh) * 0.92;
         return { x2: x1 + ux * reach, y2: y1 + uy * reach, ux, uy };
       }
 
-      /** Exact world coordinates for the Hydra's 3 heads so each lane originates from its real neck/jaw */
+      /** Exact screen origins for the Hydra's 3 heads scaled dynamically to current boss size */
       function hydraHeadOrigins() {
-        const f = boss.facing;
         return [
-          { x: boss.x - 108 * f, y: boss.y - 46 }, // Left head
-          { x: boss.x - 16 * f,  y: boss.y - 102 }, // Apex crown head
-          { x: boss.x + 88 * f,  y: boss.y - 38 }, // Right head
+          originAt(-0.22, -0.14),
+          originAt(-0.03, -0.30),
+          originAt(0.18, -0.12)
         ];
       }
 
@@ -2081,10 +2756,11 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         setReadout(attackName.replace(/_/g, ' '));
 
         const intensity = 1 + Math.min(1.0, encounterTime / 260);
-        const laneSpd = 8.4 * Math.min(1.5, intensity);
+        const speedScale = Math.max(0.62, layout.arenaScale);
+        const laneSpd = 8.4 * Math.min(1.45, intensity) * speedScale;
 
         // ============================================================
-        // KRAKEN PATTERNS (h.html + akorokomui.html)
+        // KRAKEN PATTERNS (Actual Frame-Rigged Tentacles + Mobile-Adaptive Telegraphs)
         // ============================================================
         if (attackName === 'TENTACLE_LASH') {
           switchBank('lash', true);
@@ -2096,19 +2772,18 @@ export function generateBossHtml(options: BossHtmlOptions): string {
             pendingStrikes.push({
               delay: 2 + i * 14,
               fn: () => {
-                const prefer = mouseX < boss.x ? -1 : 1;
-                const tent = pickIdleTentacle(prefer);
-                const ox = tent ? tentacleAttach(tent).x : boss.x + (i % 2 === 0 ? -70 : 70);
-                const oy = tent ? tentacleAttach(tent).y : boss.y + 62;
-                const scatter = Math.max(10, 75 - i * 18);
-                const tx = mouseX + (Math.random() - 0.5) * scatter;
-                const ty = Math.max(oy + 110, mouseY + (Math.random() - 0.5) * scatter * 0.6);
-                const ext = extendToViewportEdge(ox, oy, tx, ty, 520);
+                const preferSide = mouseX < boss.x ? -1 : 1;
+                const tent = pickIdleFrameTentacle(i % 2 === 0 ? preferSide : -preferSide, i < 2);
+                const scatter = Math.max(8, (54 - i * 12) * layout.arenaScale);
+                const tx = Math.max(28, Math.min(vw - 28, mouseX + (Math.random() - 0.5) * scatter));
+                const ty = Math.max(layout.safeTopY, Math.min(vh - 28, mouseY + (Math.random() - 0.5) * scatter * 0.6));
                 if (tent) {
-                  armTentacleForLane(tent, ext.x2, ext.y2, laneSpd, 8, 60, true);
+                  armFrameTentacleWhiplash(tent, tx, ty, laneSpd, 7, 56, true);
                 } else {
-                  spawnInstantWarning(ox, oy, ext.x2, ext.y2, 60, 30, (tg) => {
-                    spawnPathBurst(tg.k, 8, 30, 1);
+                  const ox = originAt(i % 2 === 0 ? -0.18 : 0.18, 0.14).x;
+                  const oy = originAt(i % 2 === 0 ? -0.18 : 0.18, 0.14).y;
+                  spawnInstantWarning(ox, oy, tx, ty, 54, 28, (tg) => {
+                    spawnPathBurst(tg.k, 7, 28, 1);
                   });
                 }
               }
@@ -2121,27 +2796,41 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           window.WPBossAudio.windup();
           boss.moveMode = 'tide';
           setReadout('BARBED SWEEP', 'TIDE');
-          const rows = [0.36, 0.56, 0.74];
+          const rows = [0.46, 0.64, 0.78];
           const dir = Math.random() > 0.5 ? 1 : -1;
           for (let i = 0; i < 2; i++) {
-            const yBand = vh * rows[(i + Math.floor(encounterTime)) % rows.length];
+            const yBand = Math.max(
+              layout.safeTopY + 32,
+              Math.min(layout.safeBottomY, vh * rows[(i + Math.floor(encounterTime)) % rows.length])
+            );
             const d = i % 2 === 0 ? dir : -dir;
-            const x1 = d > 0 ? 30 : vw - 30;
-            const x2 = d > 0 ? vw - 30 : 30;
+            const x1 = d > 0 ? 24 : vw - 24;
+            const x2 = d > 0 ? vw - 24 : 24;
             pendingStrikes.push({
               delay: i * 18,
               fn: () => {
-                const tent = pickIdleTentacle(d > 0 ? -1 : 1);
-                spawnLaneTelegraph(x1, yBand, x2, yBand, laneSpd * 1.15, 76, (tg) => {
+                const tent = pickIdleFrameTentacle(d > 0 ? -1 : 1, true);
+                if (tent) {
+                  tent.mode = 'windup';
+                  tent.animT = 0;
+                  tent.curl = 0;
+                  tent.whipT = 0;
+                  tent.isSweep = true;
+                  tent.sweepStartX = x1;
+                  tent.sweepStartY = yBand;
+                  tent.targetX = x2;
+                  tent.targetY = yBand;
+                }
+                spawnLaneTelegraph(x1, yBand, x2, yBand, laneSpd * 1.15, 70, (tg) => {
                   if (tent) {
                     tent.mode = 'strike';
                     tent.whipT = 0;
                     tent.path = tg.k;
                   }
                   window.WPBossAudio.slash();
-                  addScreenShake(12, 14);
+                  addScreenShake(11 * layout.arenaScale, 14);
                   setFlash(0.62, vw * 0.5, yBand);
-                  spawnLaneVolley(tg.k, 6, 36, 3, 10 * d);
+                  spawnLaneVolley(tg.k, 6, 34, 3, 10 * d);
                 });
               }
             });
@@ -2153,21 +2842,20 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           window.WPBossAudio.roar();
           boss.moveMode = 'lissajous';
           setReadout('INK SPEW', 'LISSAJOUS');
-          const ox = boss.x;
-          const oy = boss.y + 52;
-          const baseAng = Math.atan2(mouseY - oy, mouseX - ox);
-          const rays = 7;
-          const spread = 0.62;
+          const maw = canonToScreen(58, 44);
+          const baseAng = Math.atan2(mouseY - maw.y, mouseX - maw.x);
+          const rays = layout.isPortraitMobile ? 5 : 7;
+          const spread = layout.isPortraitMobile ? 0.52 : 0.62;
           for (let i = 0; i < rays; i++) {
-            const frac = i / (rays - 1);
+            const frac = i / Math.max(1, rays - 1);
             const ang = baseAng + (frac - 0.5) * spread * 2;
-            const reach = Math.max(vw, vh) * 0.85;
-            const x2 = ox + Math.cos(ang) * reach;
-            const y2 = oy + Math.sin(ang) * reach;
+            const reach = Math.hypot(vw, vh) * 0.9;
+            const x2 = maw.x + Math.cos(ang) * reach;
+            const y2 = maw.y + Math.sin(ang) * reach;
             pendingStrikes.push({
               delay: i * 4,
               fn: () => {
-                spawnLaneTelegraph(ox, oy, x2, y2, laneSpd * 0.96, 46, (tg) => {
+                spawnLaneTelegraph(maw.x, maw.y, x2, y2, laneSpd * 0.96, 44, (tg) => {
                   window.WPBossAudio.slash();
                   spawnLaneVolley(tg.k, 4, 30, i % 4, 7);
                 });
@@ -2181,10 +2869,17 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           window.WPBossAudio.windup();
           boss.moveMode = 'planted';
           setReadout('CRUSHING COIL', 'PLANTED');
-          const cx = Math.max(180, Math.min(vw - 180, mouseX));
-          const cy = Math.max(200, Math.min(vh - 160, mouseY));
-          const spokes = 8;
-          const R = Math.min(310, Math.min(vw, vh) * 0.38);
+          const R = scaledRadius(270);
+          const cx = Math.max(R * 0.65, Math.min(vw - R * 0.65, mouseX));
+          const cy = Math.max(layout.safeTopY + R * 0.35, Math.min(layout.safeBottomY - R * 0.2, mouseY));
+
+          // Detach twin left + right actual frame tentacles snapping in to crush the player's position
+          const leftTent = pickIdleFrameTentacle(-1, true);
+          const rightTent = pickIdleFrameTentacle(1, true);
+          if (leftTent) armFrameTentacleWhiplash(leftTent, cx - R * 0.14, cy, laneSpd, 5, 48, true);
+          if (rightTent) armFrameTentacleWhiplash(rightTent, cx + R * 0.14, cy, laneSpd, 5, 48, true);
+
+          const spokes = layout.isPortraitMobile ? 6 : 8;
           for (let i = 0; i < spokes; i++) {
             const a = (Math.PI * 2 / spokes) * i;
             const x1 = cx + Math.cos(a) * R;
@@ -2192,11 +2887,11 @@ export function generateBossHtml(options: BossHtmlOptions): string {
             const x2 = cx - Math.cos(a) * (R * 0.55);
             const y2 = cy - Math.sin(a) * (R * 0.55);
             pendingStrikes.push({
-              delay: i * 4,
+              delay: 8 + i * 4,
               fn: () => {
-                spawnLaneTelegraph(x1, y1, x2, y2, laneSpd * 0.92, 46, (tg) => {
+                spawnLaneTelegraph(x1, y1, x2, y2, laneSpd * 0.92, 44, (tg) => {
                   window.WPBossAudio.slash();
-                  spawnLaneVolley(tg.k, 3, 30, i % 4, 9);
+                  spawnLaneVolley(tg.k, 3, 28, i % 4, 9);
                 });
               }
             });
@@ -2208,10 +2903,10 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           window.WPBossAudio.roar();
           boss.moveMode = 'gyre';
           setReadout('WHIRLPOOL', 'GYRE');
-          const cx = Math.max(200, Math.min(vw - 200, mouseX));
-          const cy = Math.max(200, Math.min(vh - 170, mouseY));
-          const spokes = 10;
-          const R = Math.min(320, Math.min(vw, vh) * 0.4);
+          const R = scaledRadius(290);
+          const cx = Math.max(R * 0.65, Math.min(vw - R * 0.65, mouseX));
+          const cy = Math.max(layout.safeTopY + R * 0.35, Math.min(layout.safeBottomY - R * 0.2, mouseY));
+          const spokes = layout.isPortraitMobile ? 8 : 10;
           for (let i = 0; i < spokes; i++) {
             const a = (Math.PI * 2 / spokes) * i + 0.35;
             const x1 = cx + Math.cos(a) * R;
@@ -2221,7 +2916,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
             pendingStrikes.push({
               delay: i * 3,
               fn: () => {
-                spawnLaneTelegraph(x1, y1, x2, y2, laneSpd * 0.95, 44, (tg) => {
+                spawnLaneTelegraph(x1, y1, x2, y2, laneSpd * 0.95, 42, (tg) => {
                   spawnLaneVolley(tg.k, 3, 28, 2, -10);
                 });
               }
@@ -2234,17 +2929,17 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           window.WPBossAudio.slam();
           boss.moveMode = 'tide';
           setReadout('TIDAL PILLARS', 'TIDE');
-          const count = 5;
+          const count = layout.isPortraitMobile ? 4 : 5;
           for (let i = 0; i < count; i++) {
-            const px = vw * (0.12 + 0.76 * (i / (count - 1))) + (Math.random() - 0.5) * 36;
+            const px = vw * (0.14 + 0.72 * (i / Math.max(1, count - 1))) + (Math.random() - 0.5) * 24 * layout.arenaScale;
             pendingStrikes.push({
               delay: i * 6,
               fn: () => {
-                spawnLaneTelegraph(px, vh + 10, px, 60, laneSpd * 1.15, 76, (tg) => {
+                spawnLaneTelegraph(px, vh + 8, px, layout.safeTopY * 0.55, laneSpd * 1.12, 70, (tg) => {
                   window.WPBossAudio.slam();
-                  addScreenShake(10, 12);
+                  addScreenShake(9 * layout.arenaScale, 12);
                   setFlash(0.48, px, vh * 0.72);
-                  spawnLaneVolley(tg.k, 6, 36, 1, 6);
+                  spawnLaneVolley(tg.k, 5, 34, 1, 6);
                 });
               }
             });
@@ -2252,7 +2947,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           boss.actionPayload = { intensity };
 
         // ============================================================
-        // HYDRA PATTERNS (Distinct 3-Head Mire Boss + Exact Lane Telegraphs)
+        // HYDRA PATTERNS (3-Head Mire Boss + Exact Adaptive Lane Telegraphs)
         // ============================================================
         } else if (attackName === 'TRI_BITE') {
           switchBank('triBite', true);
@@ -2261,15 +2956,15 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           const heads = hydraHeadOrigins();
           for (let h = 0; h < 3; h++) {
             const origin = heads[h];
-            const tx = mouseX + (h - 1) * 58;
-            const ty = mouseY + (h === 1 ? -16 : 24);
-            const ext = extendToViewportEdge(origin.x, origin.y, tx, ty, 640);
+            const tx = mouseX + (h - 1) * 48 * layout.arenaScale;
+            const ty = mouseY + (h === 1 ? -14 : 20) * layout.arenaScale;
+            const ext = extendToViewportEdge(origin.x, origin.y, tx, ty);
             pendingStrikes.push({
               delay: h * 11,
               fn: () => {
-                spawnLaneTelegraph(origin.x, origin.y, ext.x2, ext.y2, laneSpd * 1.05, 58, (tg) => {
+                spawnLaneTelegraph(origin.x, origin.y, ext.x2, ext.y2, laneSpd * 1.05, 56, (tg) => {
                   window.WPBossAudio.slash();
-                  addScreenShake(10, 12);
+                  addScreenShake(10 * layout.arenaScale, 12);
                   setFlash(0.52, origin.x, origin.y);
                   canvas.classList.add('boss-hit-flash');
                   setTimeout(() => canvas.classList.remove('boss-hit-flash'), 120);
@@ -2284,24 +2979,23 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           switchBank('tailWhip', true);
           window.WPBossAudio.windup();
           setReadout('TAIL CLEAVE', 'WHIP');
-          const yRow = Math.max(150, Math.min(vh - 130, mouseY));
+          const yRow = Math.max(layout.safeTopY + 24, Math.min(layout.safeBottomY, mouseY));
           const dir = boss.facing;
-          const x1 = dir > 0 ? Math.max(40, boss.x - 220) : Math.min(vw - 40, boss.x + 220);
-          const x2 = dir > 0 ? vw - 30 : 30;
-          spawnInstantWarning(x1, yRow, x2, yRow, 86, 32, (tg) => {
+          const tailO = originAt(-0.24, 0.14);
+          const x1 = dir > 0 ? Math.max(24, tailO.x) : Math.min(vw - 24, tailO.x);
+          const x2 = dir > 0 ? vw - 24 : 24;
+          spawnInstantWarning(x1, yRow, x2, yRow, 78, 30, (tg) => {
             window.WPBossAudio.slash();
-            addScreenShake(14, 16);
+            addScreenShake(13 * layout.arenaScale, 15);
             setFlash(0.72, (x1 + x2) * 0.5, yRow);
-            spawnPathBurst(tg.k, 11, 34, 1);
+            spawnPathBurst(tg.k, 9, 32, 1);
           });
-          // Secondary diagonal tail snap across the opposite slant
-          const dX1 = boss.x;
-          const dY1 = boss.y + 42;
-          const ext = extendToViewportEdge(dX1, dY1, mouseX, mouseY + 60, 560);
+          const dOrigin = originAt(0, 0.12);
+          const ext = extendToViewportEdge(dOrigin.x, dOrigin.y, mouseX, mouseY + 48 * layout.arenaScale);
           pendingStrikes.push({
             delay: 14,
             fn: () => {
-              spawnLaneTelegraph(dX1, dY1, ext.x2, ext.y2, laneSpd * 1.15, 58, (tg) => {
+              spawnLaneTelegraph(dOrigin.x, dOrigin.y, ext.x2, ext.y2, laneSpd * 1.12, 54, (tg) => {
                 window.WPBossAudio.slash();
                 spawnLaneVolley(tg.k, 5, 32, 3, 11);
               });
@@ -2313,26 +3007,25 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           switchBank('clawStomp', true);
           window.WPBossAudio.windup();
           setReadout('LIMB TRAMPLE', 'SEISMIC');
-          const targetX = Math.max(150, Math.min(vw - 150, mouseX));
-          const targetY = Math.max(170, Math.min(vh - 150, mouseY));
+          const targetX = Math.max(layout.safePadX, Math.min(vw - layout.safePadX, mouseX));
+          const targetY = Math.max(layout.safeTopY + 32, Math.min(layout.safeBottomY, mouseY));
           boss.facing = targetX >= boss.x ? 1 : -1;
           spawnCircleTelegraph(targetX, targetY, 155, 38, (tg) => {
             window.WPBossAudio.slam();
-            addScreenShake(20, 24);
+            addScreenShake(18 * layout.arenaScale, 22);
             setFlash(0.92, tg.cx, tg.cy);
             canvas.classList.add('boss-hit-flash');
             setTimeout(() => canvas.classList.remove('boss-hit-flash'), 170);
-            const ringCount = 14;
+            const ringCount = layout.isPortraitMobile ? 10 : 14;
             for (let i = 0; i < ringCount; i++) {
               const a = (i / ringCount) * Math.PI * 2;
-              const spd = i % 2 === 0 ? 6.2 : 4.4;
+              const spd = (i % 2 === 0 ? 6.0 : 4.2) * speedScale;
               spawnProjectile(tg.cx, tg.cy, Math.cos(a) * spd, Math.sin(a) * spd, 32, i % 4, 8, 220, false);
             }
-            // Twin horizontal seismic fissure lanes erupting left & right from stomp point!
-            spawnLaneTelegraph(tg.cx, tg.cy, 20, tg.cy, laneSpd * 1.08, 62, (ltg) => {
+            spawnLaneTelegraph(tg.cx, tg.cy, 20, tg.cy, laneSpd * 1.06, 58, (ltg) => {
               spawnLaneVolley(ltg.k, 5, 32, 4, -9);
             });
-            spawnLaneTelegraph(tg.cx, tg.cy, vw - 20, tg.cy, laneSpd * 1.08, 62, (rtg) => {
+            spawnLaneTelegraph(tg.cx, tg.cy, vw - 20, tg.cy, laneSpd * 1.06, 58, (rtg) => {
               spawnLaneVolley(rtg.k, 5, 32, 4, 9);
             });
           });
@@ -2344,19 +3037,19 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           setReadout('VENOM DELUGE', 'TRI-BEAM');
           const heads = hydraHeadOrigins();
           const baseAngle = Math.atan2(mouseY - boss.y, mouseX - boss.x);
-          const spreads = [-0.46, 0, 0.46];
+          const spreads = [-0.44, 0, 0.44];
           for (let h = 0; h < 3; h++) {
             const origin = heads[h];
             const ang = baseAngle + spreads[h];
-            const reach = Math.max(vw, vh) * 0.92;
+            const reach = Math.hypot(vw, vh) * 0.92;
             const x2 = origin.x + Math.cos(ang) * reach;
             const y2 = origin.y + Math.sin(ang) * reach;
             pendingStrikes.push({
               delay: h * 5,
               fn: () => {
-                spawnLaneTelegraph(origin.x, origin.y, x2, y2, laneSpd * 0.94, 54, (tg) => {
+                spawnLaneTelegraph(origin.x, origin.y, x2, y2, laneSpd * 0.94, 52, (tg) => {
                   window.WPBossAudio.slash();
-                  addScreenShake(8, 10);
+                  addScreenShake(8 * layout.arenaScale, 10);
                   setFlash(0.45, origin.x, origin.y);
                   spawnLaneVolley(tg.k, 6, 30, 2 + h, 7);
                 });
@@ -2366,7 +3059,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           boss.actionPayload = { intensity };
 
         // ============================================================
-        // GRIFFIN PATTERNS (Upgraded to Exact Kinematic Lane Telegraphs)
+        // GRIFFIN PATTERNS (2x Mobile-Adaptive + Exact Kinematic Telegraphs)
         // ============================================================
         } else if (attackName === 'TALON_LUNGE') {
           switchBank('talon', true);
@@ -2374,14 +3067,14 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           setReadout('TALON LUNGE', 'STOOP');
           const startX = boss.x;
           const startY = boss.y;
-          const ext = extendToViewportEdge(startX, startY, mouseX, mouseY, 580);
-          const lungeDist = Math.min(Math.max(240, Math.hypot(mouseX - startX, mouseY - startY) + 90), vw * 0.62);
-          const endX = Math.max(120, Math.min(vw - 120, startX + ext.ux * lungeDist));
-          const endY = Math.max(120, Math.min(vh - 130, startY + ext.uy * lungeDist));
+          const ext = extendToViewportEdge(startX, startY, mouseX, mouseY);
+          const lungeDist = Math.min(Math.max(160 * layout.arenaScale, Math.hypot(mouseX - startX, mouseY - startY) + 60), vw * 0.56);
+          const endX = Math.max(layout.safePadX, Math.min(vw - layout.safePadX, startX + ext.ux * lungeDist));
+          const endY = Math.max(layout.safeTopY, Math.min(layout.safeBottomY, startY + ext.uy * lungeDist));
           boss.facing = endX >= startX ? 1 : -1;
-          spawnLaneTelegraph(startX, startY, ext.x2, ext.y2, laneSpd * 1.15, 76, (tg) => {
+          spawnLaneTelegraph(startX, startY, ext.x2, ext.y2, laneSpd * 1.12, 72, (tg) => {
             window.WPBossAudio.slash();
-            addScreenShake(12, 16);
+            addScreenShake(12 * layout.arenaScale, 16);
             setFlash(0.75, boss.x, boss.y);
             canvas.classList.add('boss-hit-flash');
             setTimeout(() => canvas.classList.remove('boss-hit-flash'), 140);
@@ -2393,20 +3086,19 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           switchBank('gale', true);
           window.WPBossAudio.windup();
           setReadout('GALE BLAST', 'TEMPEST');
-          const ox = boss.x;
-          const oy = boss.y;
-          const baseAngle = Math.atan2(mouseY - oy, mouseX - ox);
+          const wingO = originAt(0.06, -0.04);
+          const baseAngle = Math.atan2(mouseY - wingO.y, mouseX - wingO.x);
           boss.facing = Math.cos(baseAngle) >= 0 ? 1 : -1;
-          const fan = [-0.42, -0.21, 0, 0.21, 0.42];
+          const fan = layout.isPortraitMobile ? [-0.36, -0.18, 0, 0.18, 0.36] : [-0.42, -0.21, 0, 0.21, 0.42];
           for (let i = 0; i < fan.length; i++) {
             const a = baseAngle + fan[i];
-            const reach = Math.max(vw, vh) * 0.9;
-            const x2 = ox + Math.cos(a) * reach;
-            const y2 = oy + Math.sin(a) * reach;
+            const reach = Math.hypot(vw, vh) * 0.92;
+            const x2 = wingO.x + Math.cos(a) * reach;
+            const y2 = wingO.y + Math.sin(a) * reach;
             pendingStrikes.push({
               delay: i * 4,
               fn: () => {
-                spawnLaneTelegraph(ox, oy, x2, y2, laneSpd * 1.0, 48, (tg) => {
+                spawnLaneTelegraph(wingO.x, wingO.y, x2, y2, laneSpd * 1.0, 46, (tg) => {
                   window.WPBossAudio.slash();
                   spawnLaneVolley(tg.k, 4, 30, i % 3, 7);
                 });
@@ -2419,19 +3111,19 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           switchBank('dive', true);
           window.WPBossAudio.windup();
           setReadout('SKY DIVE', 'ZENITH');
-          const targetX = Math.max(130, Math.min(vw - 130, mouseX));
-          const targetY = Math.max(150, Math.min(vh - 140, mouseY));
+          const targetX = Math.max(layout.safePadX, Math.min(vw - layout.safePadX, mouseX));
+          const targetY = Math.max(layout.safeTopY + 28, Math.min(layout.safeBottomY, mouseY));
           boss.facing = targetX >= boss.x ? 1 : -1;
           spawnCircleTelegraph(targetX, targetY, 150, 40, (tg) => {
             window.WPBossAudio.slam();
-            addScreenShake(18, 22);
+            addScreenShake(16 * layout.arenaScale, 20);
             setFlash(0.95, tg.cx, tg.cy);
             canvas.classList.add('boss-hit-flash');
             setTimeout(() => canvas.classList.remove('boss-hit-flash'), 180);
-            const count = 14;
+            const count = layout.isPortraitMobile ? 10 : 14;
             for (let i = 0; i < count; i++) {
               const a = (i / count) * Math.PI * 2;
-              const spd = i % 2 === 0 ? 6.6 : 4.6;
+              const spd = (i % 2 === 0 ? 6.4 : 4.5) * speedScale;
               spawnProjectile(tg.cx, tg.cy, Math.cos(a) * spd, Math.sin(a) * spd, 34, i % 4, 9, 230, false);
             }
           });
@@ -2441,15 +3133,15 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           switchBank('roar', true);
           window.WPBossAudio.roar();
           setReadout('ROAR BURST', 'HERALD');
-          spawnCircleTelegraph(boss.x, boss.y, 190, 30, (tg) => {
-            addScreenShake(10, 14);
+          spawnCircleTelegraph(boss.x, boss.y, 185, 30, (tg) => {
+            addScreenShake(10 * layout.arenaScale, 14);
             setFlash(0.65, tg.cx, tg.cy);
             for (let ring = 0; ring < 2; ring++) {
-              const count = 12;
+              const count = layout.isPortraitMobile ? 10 : 12;
               const twist = ring * 0.26;
               for (let i = 0; i < count; i++) {
                 const a = twist + (i / count) * Math.PI * 2;
-                const spd = 4.8 + ring * 1.4;
+                const spd = (4.6 + ring * 1.4) * speedScale;
                 spawnProjectile(tg.cx, tg.cy, Math.cos(a) * spd, Math.sin(a) * spd, 32, ring === 0 ? 0 : 6, -7, 250, false);
               }
             }
@@ -2483,16 +3175,15 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           }
         }
 
-        // Body choreography synchronized with baked attack animations
         if (boss.state === 'CLAW_STOMP' || boss.state === 'SKY_DIVE') {
           if (boss.frameIdx <= 2 && p) {
-            const apexY = Math.max(85, p.originY - 120);
+            const apexY = Math.max(layout.safeTopY, p.originY - 96 * layout.arenaScale);
             boss.y += (apexY - boss.y) * Math.min(1, 0.16 * step);
-            boss.scale = 1.08;
+            boss.scale = 1.07;
             boss.tilt = -boss.facing * 0.08;
           } else if (boss.frameIdx >= 3 && boss.frameIdx <= 6 && p) {
-            boss.x += (p.targetX - boss.x) * Math.min(1, 0.34 * step);
-            boss.y += (p.targetY - boss.y) * Math.min(1, 0.34 * step);
+            boss.x += (p.targetX - boss.x) * Math.min(1, 0.32 * step);
+            boss.y += (p.targetY - boss.y) * Math.min(1, 0.32 * step);
             boss.tilt = boss.facing * 0.1;
           } else {
             boss.scale += (1 - boss.scale) * 0.18;
@@ -2500,8 +3191,8 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           }
         } else if (boss.state === 'TALON_LUNGE' && p) {
           if (boss.frameIdx <= 2) {
-            boss.x -= Math.cos(p.angle) * 1.1 * step;
-            boss.y -= Math.sin(p.angle) * 1.1 * step;
+            boss.x -= Math.cos(p.angle) * 1.1 * layout.arenaScale * step;
+            boss.y -= Math.sin(p.angle) * 1.1 * layout.arenaScale * step;
             boss.tilt = -boss.facing * 0.08;
           } else if (boss.frameIdx >= 3 && boss.frameIdx <= 6) {
             boss.x += (p.endX - boss.x) * Math.min(1, 0.25 * step);
@@ -2511,11 +3202,11 @@ export function generateBossHtml(options: BossHtmlOptions): string {
             boss.tilt *= 0.84;
           }
         } else if (IS_KRAKEN) {
-          const pulse = boss.frameIdx >= 2 && boss.frameIdx <= 6 ? 1.07 : 1.0;
+          const pulse = boss.frameIdx >= 2 && boss.frameIdx <= 6 ? 1.05 : 1.0;
           boss.scale += (pulse - boss.scale) * 0.18;
-          boss.tilt = Math.sin(attackClock * 0.08) * 0.04;
+          boss.tilt = Math.sin(attackClock * 0.08) * 0.035;
         } else {
-          const pulse = boss.frameIdx >= 3 && boss.frameIdx <= 6 ? 1.06 : 1.0;
+          const pulse = boss.frameIdx >= 3 && boss.frameIdx <= 6 ? 1.05 : 1.0;
           boss.scale += (pulse - boss.scale) * 0.16;
           boss.tilt *= 0.85;
         }
@@ -2531,40 +3222,38 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         }
 
         if (IS_KRAKEN) {
-          // Leyline patterns (gyre / tide / lissajous / planted) inspired by akorokomui.html
           const cx = vw * 0.5;
-          const cy = Math.max(175, vh * 0.34);
+          const cy = layout.homeY;
           let tx = cx;
           let ty = cy;
           if (boss.moveMode === 'gyre') {
-            const r = Math.min(200, vw * 0.2);
-            tx = cx + Math.cos(encounterTime * 0.45) * r;
-            ty = cy + Math.sin(encounterTime * 0.45) * 48;
+            tx = cx + Math.cos(encounterTime * 0.45) * layout.patrolX;
+            ty = cy + Math.sin(encounterTime * 0.45) * layout.patrolY;
           } else if (boss.moveMode === 'tide') {
-            tx = cx + Math.sin(encounterTime * 0.42) * Math.min(260, vw * 0.26);
-            ty = cy + Math.sin(encounterTime * 0.88) * 34;
+            tx = cx + Math.sin(encounterTime * 0.42) * layout.patrolX * 1.15;
+            ty = cy + Math.sin(encounterTime * 0.88) * layout.patrolY * 0.72;
           } else if (boss.moveMode === 'lissajous') {
-            tx = cx + Math.sin(encounterTime * 0.5) * Math.min(240, vw * 0.24);
-            ty = cy + Math.sin(encounterTime * 0.34 + 1.1) * 56;
+            tx = cx + Math.sin(encounterTime * 0.5) * layout.patrolX;
+            ty = cy + Math.sin(encounterTime * 0.34 + 1.1) * layout.patrolY * 1.1;
           }
           boss.x += (tx - boss.x) * Math.min(1, 0.036 * step);
           boss.y += (ty - boss.y) * Math.min(1, 0.036 * step);
-          boss.facing = 1; // Kraken is symmetric front-facing
-          boss.tilt = Math.max(-0.07, Math.min(0.07, (tx - boss.x) * 0.0005));
+          boss.facing = 1;
+          boss.tilt = Math.max(-0.06, Math.min(0.06, (tx - boss.x) * 0.00045));
         } else {
           const t = encounterTime * (IS_HYDRA ? 0.62 : 0.85);
           const desiredX = Math.max(
-            170,
-            Math.min(vw - 170, vw * 0.5 + Math.sin(t) * Math.min(220, vw * 0.22) + (mouseX - vw * 0.5) * 0.16)
+            layout.safePadX,
+            Math.min(vw - layout.safePadX, vw * 0.5 + Math.sin(t) * layout.patrolX + (mouseX - vw * 0.5) * 0.14)
           );
           const desiredY = Math.max(
-            135,
-            Math.min(vh * 0.56, vh * (IS_HYDRA ? 0.42 : 0.36) + Math.sin(t * 2) * (IS_HYDRA ? 18 : 34))
+            layout.safeTopY + layout.dispH * 0.25,
+            Math.min(layout.safeBottomY - layout.dispH * 0.18, layout.homeY + Math.sin(t * 2) * layout.patrolY)
           );
           boss.x += (desiredX - boss.x) * Math.min(1, 0.042 * step);
           boss.y += (desiredY - boss.y) * Math.min(1, 0.042 * step);
           boss.facing = mouseX >= boss.x ? 1 : -1;
-          boss.tilt = Math.max(-0.08, Math.min(0.08, (desiredX - boss.x) * 0.0006));
+          boss.tilt = Math.max(-0.07, Math.min(0.07, (desiredX - boss.x) * 0.00055));
         }
 
         boss.attackCooldown -= step;
@@ -2579,7 +3268,6 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       }
 
       function updateProjectilesAndTelegraphs(step) {
-        // Process staggered attack queue
         for (let i = pendingStrikes.length - 1; i >= 0; i--) {
           const item = pendingStrikes[i];
           item.delay -= step;
@@ -2591,7 +3279,6 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           }
         }
 
-        // Advance telegraphs and fire exact kinematic callback at expiry
         for (let i = telegraphs.length - 1; i >= 0; i--) {
           const t = telegraphs[i];
           t.life -= step;
@@ -2610,7 +3297,6 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           }
         }
 
-        // Advance traveling projectiles along their exact constant (vx, vy) vectors
         for (let i = projectiles.length - 1; i >= 0; i--) {
           const p = projectiles[i];
           p.x += p.vx * step;
@@ -2635,12 +3321,12 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         for (let i = 0; i < hunters.length; i++) {
           const h = hunters[i];
           h.angle += h.speed * step;
-          const rx = boss.x + Math.cos(h.angle) * h.radius;
-          const ry = boss.y + Math.sin(h.angle) * (h.radius * 0.56);
+          const rx = boss.x + Math.cos(h.angle) * (layout.dispW * h.radiusFrac);
+          const ry = boss.y + Math.sin(h.angle) * (layout.dispH * h.radiusFrac * 0.72);
           h.el.style.left = rx.toFixed(1) + 'px';
           h.el.style.top = ry.toFixed(1) + 'px';
           h.el.style.transform = 'translate(-50%, -50%) rotate(' + ((h.angle * 180) / Math.PI).toFixed(1) + 'deg)';
-          h.el.style.opacity = boss.state === 'IDLE' ? '0.78' : '0.36';
+          h.el.style.opacity = boss.state === 'IDLE' ? '0.72' : '0.32';
         }
       }
 
@@ -2677,8 +3363,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       }
 
       function drawBossFrame() {
-        const bank = bakedBanks[boss.bank] || bakedBanks.idle;
-        const entry = bank[Math.min(boss.frameIdx, bank.length - 1)];
+        const entry = currentFrameEntry();
         if (!entry) return;
 
         ctx.save();
@@ -2686,13 +3371,31 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.translate(canvas.width * 0.5, canvas.height * 0.5);
         ctx.scale(IS_KRAKEN ? 1 : boss.facing, 1);
-        ctx.drawImage(
-          entry.canvas,
-          -canvas.width * 0.5,
-          -canvas.height * 0.5,
-          canvas.width,
-          canvas.height
-        );
+
+        if (IS_KRAKEN && anyDetachedTentacle()) {
+          ensureKrakenSplit(entry);
+          ctx.drawImage(entry.bodyCanvas, -canvas.width * 0.5, -canvas.height * 0.5, canvas.width, canvas.height);
+          for (let i = 0; i < frameTentacles.length; i++) {
+            const ft = frameTentacles[i];
+            if (ft.mode === 'idle' && entry.partCanvases && entry.partCanvases[ft.id]) {
+              ctx.drawImage(
+                entry.partCanvases[ft.id],
+                -canvas.width * 0.5,
+                -canvas.height * 0.5,
+                canvas.width,
+                canvas.height
+              );
+            }
+          }
+        } else {
+          ctx.drawImage(
+            entry.canvas,
+            -canvas.width * 0.5,
+            -canvas.height * 0.5,
+            canvas.width,
+            canvas.height
+          );
+        }
         ctx.restore();
 
         let sx = 0;
@@ -2728,6 +3431,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       }
 
       function resetEncounter() {
+        computeArenaLayout();
         boss.halted = false;
         canvas.style.opacity = '1';
         clearDynamicEntities();
@@ -2736,7 +3440,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         attackClock = 0;
         lastPhaseIdx = -1;
         boss.x = vw * 0.5;
-        boss.y = vh * (IS_KRAKEN ? 0.34 : IS_HYDRA ? 0.42 : 0.38);
+        boss.y = layout.homeY;
         boss.scale = 1;
         boss.tilt = 0;
         boss.state = 'IDLE';
@@ -2765,9 +3469,9 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           updateAttackState(t.step);
         }
 
-        updateTentacles(t.step);
+        updateFrameTentacles(t.step);
         updateProjectilesAndTelegraphs(t.step);
-        drawKrakenArenaFx();
+        drawArenaFx();
         drawBossFrame();
       }
 
@@ -2791,7 +3495,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         }
       });
 
-      initTentacles();
+      initFrameTentacles();
       prebakeAllBanks(() => {
         resetEncounter();
         window.WPBossLoading.finish();

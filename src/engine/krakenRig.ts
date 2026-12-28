@@ -1,5 +1,6 @@
 import { MONO_LINE_HEIGHT_RATIO, MONO_WIDTH_RATIO } from './atlas';
-import type { RebuiltFrame, RigOverlay, RigPoint } from './types';
+import { shadeToColor } from './remapper';
+import type { ColorThemePreset, RebuiltFrame, RigOverlay, RigPoint } from './types';
 
 export type KrakenPartId =
   | 'waveBase'
@@ -703,4 +704,228 @@ export function renderRiggedKraken(params: {
   }
 
   return { chars, shades, joints, overlay };
+}
+
+export type KrakenFrameTentacleId =
+  | 'tentacleL1'
+  | 'tentacleL2'
+  | 'tentacleR1'
+  | 'tentacleR2';
+
+export const KRAKEN_FRAME_TENTACLE_IDS: readonly KrakenFrameTentacleId[] = [
+  'tentacleL1',
+  'tentacleL2',
+  'tentacleR1',
+  'tentacleR2',
+] as const;
+
+export interface KrakenTentacleRibbonSlice {
+  cells: Array<[number, string, number]>;
+}
+
+export interface KrakenTentacleRibbon {
+  id: KrakenFrameTentacleId;
+  side: -1 | 1;
+  rootC: number;
+  rootR: number;
+  restSpine: Array<[number, number]>;
+  slices: KrakenTentacleRibbonSlice[];
+}
+
+const KRAKEN_TENTACLE_SPINE_SPECS: Record<
+  KrakenFrameTentacleId,
+  {
+    side: -1 | 1;
+    rootC: number;
+    rootR: number;
+    waypoints: Array<[number, number]>;
+  }
+> = {
+  tentacleL1: {
+    side: -1,
+    rootC: KRAKEN_CANONICAL_JOINTS.tentL1Root.c,
+    rootR: KRAKEN_CANONICAL_JOINTS.tentL1Root.r,
+    waypoints: [
+      [41, 39],
+      [33, 41],
+      [24, 42],
+      [16, 39],
+      [11, 34],
+      [12, 26],
+    ],
+  },
+  tentacleL2: {
+    side: -1,
+    rootC: KRAKEN_CANONICAL_JOINTS.tentL2Root.c,
+    rootR: KRAKEN_CANONICAL_JOINTS.tentL2Root.r,
+    waypoints: [
+      [47, 46],
+      [43, 50],
+      [37, 53],
+      [31, 55],
+      [27, 53],
+    ],
+  },
+  tentacleR1: {
+    side: 1,
+    rootC: KRAKEN_CANONICAL_JOINTS.tentR1Root.c,
+    rootR: KRAKEN_CANONICAL_JOINTS.tentR1Root.r,
+    waypoints: [
+      [76, 40],
+      [84, 41],
+      [93, 41],
+      [102, 37],
+      [107, 32],
+      [106, 25],
+    ],
+  },
+  tentacleR2: {
+    side: 1,
+    rootC: KRAKEN_CANONICAL_JOINTS.tentR2Root.c,
+    rootR: KRAKEN_CANONICAL_JOINTS.tentR2Root.r,
+    waypoints: [
+      [69, 46],
+      [74, 50],
+      [80, 53],
+      [86, 55],
+      [90, 53],
+    ],
+  },
+};
+
+function samplePolyline(
+  pts: Array<[number, number]>,
+  count: number
+): Array<[number, number]> {
+  if (pts.length === 0) return [];
+  if (pts.length === 1 || count <= 1) return [pts[0]];
+  const segLens: number[] = [0];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dc = (pts[i][0] - pts[i - 1][0]) * KRAKEN_GRID_ASPECT;
+    const dr = pts[i][1] - pts[i - 1][1];
+    total += Math.hypot(dc, dr);
+    segLens.push(total);
+  }
+  const out: Array<[number, number]> = [];
+  for (let k = 0; k < count; k++) {
+    const target = (k / (count - 1)) * total;
+    let seg = 0;
+    while (seg < segLens.length - 2 && segLens[seg + 1] < target) seg++;
+    const segSpan = Math.max(1e-4, segLens[seg + 1] - segLens[seg]);
+    const t = clamp01((target - segLens[seg]) / segSpan);
+    const c = pts[seg][0] + (pts[seg + 1][0] - pts[seg][0]) * t;
+    const r = pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * t;
+    out.push([Number(c.toFixed(2)), Number(r.toFixed(2))]);
+  }
+  return out;
+}
+
+export function extractKrakenTentacleRibbons(
+  src: RebuiltFrame,
+  theme: ColorThemePreset,
+  sliceCount = 16
+): KrakenTentacleRibbon[] {
+  const rows = src.rows;
+  const cols = src.cols;
+  const safeCount = Math.max(8, Math.min(24, Math.round(sliceCount)));
+
+  return KRAKEN_FRAME_TENTACLE_IDS.map((partId) => {
+    const spec = KRAKEN_TENTACLE_SPINE_SPECS[partId];
+
+    const partCells: Array<{ c: number; r: number; ch: string; styleIdx: number }> = [];
+    for (let r = 0; r < rows; r++) {
+      const lineChars = Array.from(src.lines[r] ?? '');
+      for (let c = 0; c < cols; c++) {
+        if (classifyKrakenAnatomy(r, c) !== partId) continue;
+        const idx = r * cols + c;
+        const shade = src.shades[idx] ?? 0;
+        const ch = lineChars[c] ?? ' ';
+        if (shade <= 0 || ch === ' ') continue;
+        const hex = shadeToColor(shade, theme);
+        const stopIdx = theme.palette.indexOf(hex);
+        partCells.push({
+          c,
+          r,
+          ch,
+          styleIdx: stopIdx >= 0 ? stopIdx : 2,
+        });
+      }
+    }
+
+    const restSpine = samplePolyline(spec.waypoints, safeCount);
+    const fallbackGlyph = partCells[0]?.ch ?? '#';
+
+    const slices: KrakenTentacleRibbonSlice[] = [];
+    for (let s = 0; s < safeCount; s++) {
+      const u = s / (safeCount - 1);
+      const [sc, sr] = restSpine[s];
+      const prev = restSpine[Math.max(0, s - 1)];
+      const next = restSpine[Math.min(safeCount - 1, s + 1)];
+      const tc = (next[0] - prev[0]) * KRAKEN_GRID_ASPECT;
+      const tr = next[1] - prev[1];
+      const tLen = Math.hypot(tc, tr) || 1;
+      const tx = tc / tLen;
+      const ty = tr / tLen;
+      const nx = -ty;
+      const ny = tx;
+
+      const halfBand = 2.6;
+      const maxPerp = 6.2 * (1 - u * 0.55) + 1.4;
+      const bins = new Map<number, { distAlong: number; ch: string; styleIdx: number }>();
+
+      for (let i = 0; i < partCells.length; i++) {
+        const cell = partCells[i];
+        const dx = (cell.c - sc) * KRAKEN_GRID_ASPECT;
+        const dy = cell.r - sr;
+        const along = dx * tx + dy * ty;
+        if (Math.abs(along) > halfBand) continue;
+        const perp = dx * nx + dy * ny;
+        if (Math.abs(perp) > maxPerp) continue;
+
+        const bin = Math.round(perp * 1.15);
+        const existing = bins.get(bin);
+        if (!existing || Math.abs(along) < existing.distAlong) {
+          bins.set(bin, {
+            distAlong: Math.abs(along),
+            ch: cell.ch,
+            styleIdx: cell.styleIdx,
+          });
+        }
+      }
+
+      const cells: Array<[number, string, number]> = [];
+      const sortedBins = Array.from(bins.entries()).sort((a, b) => a[0] - b[0]);
+      for (const [bin, sample] of sortedBins) {
+        if (cells.length >= 7) break;
+        cells.push([Number((bin / 1.15).toFixed(2)), sample.ch, sample.styleIdx]);
+      }
+
+      if (cells.length === 0 && partCells.length > 0) {
+        const nearest = partCells.reduce((best, cur) => {
+          const dBest = Math.hypot((best.c - sc) * KRAKEN_GRID_ASPECT, best.r - sr);
+          const dCur = Math.hypot((cur.c - sc) * KRAKEN_GRID_ASPECT, cur.r - sr);
+          return dCur < dBest ? cur : best;
+        }, partCells[0]);
+        cells.push([0, nearest.ch, nearest.styleIdx]);
+        if (u < 0.72) {
+          cells.push([-1.2, nearest.ch, Math.max(0, nearest.styleIdx - 1)]);
+          cells.push([1.2, nearest.ch, Math.max(0, nearest.styleIdx - 1)]);
+        }
+      } else if (cells.length === 0) {
+        cells.push([0, fallbackGlyph, 2]);
+      }
+
+      slices.push({ cells });
+    }
+
+    return {
+      id: partId,
+      side: spec.side,
+      rootC: spec.rootC,
+      rootR: spec.rootR,
+      restSpine,
+      slices,
+    };
+  });
 }
