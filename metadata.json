@@ -1,0 +1,6 @@
+{
+  "name": "Griffin Forge",
+  "description": "Rebuild ASCII griffin animation frames with custom text sets and export animated game character sprite sheets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

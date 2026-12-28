@@ -1,0 +1,809 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseGriffinTxt, getSourceCharDensity } from './parser';
+import { advancePlaybackSlot, rebuildFrame, shadeToColor } from './remapper';
+import {
+  computeSpriteSheetLayout,
+  generateSpriteAtlasJson,
+  serializeRebuiltFramesTxt,
+} from './atlas';
+import { COLOR_THEME_PRESETS, FRAME_CLIP_PRESETS, TEXT_SET_PRESETS } from './presets';
+import {
+  ATTACK_PRESETS,
+  DEFAULT_ATTACK_ID,
+  synthesizeAttackFrames,
+} from './attackSynthesizer';
+import { classifyPrimaryAnatomy, type AnatomicalPartId } from './griffinRig';
+import {
+  classifyHydraAnatomy,
+  type HydraPartId,
+} from './hydraRig';
+import {
+  DEFAULT_HYDRA_ATTACK_ID,
+  HYDRA_ATTACK_PRESETS,
+  synthesizeHydraAttackFrames,
+} from './hydraAttackSynthesizer';
+import {
+  classifyKrakenAnatomy,
+  type KrakenPartId,
+} from './krakenRig';
+import {
+  DEFAULT_KRAKEN_ATTACK_ID,
+  KRAKEN_ATTACK_PRESETS,
+  synthesizeKrakenAttackFrames,
+} from './krakenAttackSynthesizer';
+import {
+  decodeFrameCompact,
+  encodeFrameCompact,
+  generateBossHtml,
+  generateGriffinBossHtml,
+  resolveBossArenaPalette,
+} from './bossHtmlGenerator';
+
+const GRIFFIN_PATH = path.resolve(
+  process.cwd(),
+  'public/assets/aistudio/griffin_03e9df7c.txt'
+);
+const HYDRA_PATH = path.resolve(
+  process.cwd(),
+  'public/assets/aistudio/hydra_79abbedf.txt'
+);
+const KRAKEN_PATH = path.resolve(
+  process.cwd(),
+  'public/assets/aistudio/kraken_7eac4235.txt'
+);
+
+test('parseGriffinTxt parses all 48 frames with uniform tight bounding box', () => {
+  const raw = fs.readFileSync(GRIFFIN_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+
+  assert.equal(parsed.frames.length, 48);
+  assert.equal(parsed.rows, 54);
+  assert.equal(parsed.cols, 118);
+  assert.equal(parsed.sourceCharCount, 59);
+
+  for (let i = 0; i < parsed.frames.length; i++) {
+    const f = parsed.frames[i];
+    assert.equal(f.id, i);
+    assert.equal(f.lines.length, parsed.rows);
+    assert.equal(f.lines[0].length, parsed.cols);
+    assert.equal(f.densities.length, parsed.rows * parsed.cols);
+    assert.ok(f.nonSpaceCount > 2500, `Frame ${i} should have dense griffin geometry`);
+  }
+});
+
+test('source char density calibration orders sparse before dense', () => {
+  assert.equal(getSourceCharDensity(' '), 0);
+  assert.ok(getSourceCharDensity('.') < getSourceCharDensity('='));
+  assert.ok(getSourceCharDensity('=') < getSourceCharDensity('0'));
+  assert.ok(getSourceCharDensity('0') < getSourceCharDensity('@'));
+});
+
+test('rebuildFrame supports word-flow, ramp, original, flipX, and threshold', () => {
+  const raw = fs.readFileSync(GRIFFIN_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+  const frame0 = parsed.frames[0];
+
+  // Word-flow mode
+  const wordRebuilt = rebuildFrame(frame0, {
+    mode: 'word-flow',
+    chars: 'GRIFFIN SKY',
+    contrast: 1.1,
+    invertDensity: false,
+    minDensityThreshold: 0,
+    flipX: false,
+  });
+  assert.equal(wordRebuilt.rows, frame0.rows);
+  assert.equal(wordRebuilt.cols, frame0.cols);
+  assert.equal(wordRebuilt.activeCells, frame0.nonSpaceCount);
+  const wordText = wordRebuilt.lines.join('');
+  assert.ok(wordText.includes('G') || wordText.includes('g'));
+  assert.ok(!wordText.includes('@'), 'Word-flow should replace source @ symbols');
+  assert.ok(
+    !wordText.toUpperCase().includes('SKYGRIFFIN'),
+    'Multi-word phrase should separate repeats cleanly with a middle dot'
+  );
+
+  // Ramp mode with Unicode pixel blocks
+  const blockRebuilt = rebuildFrame(frame0, {
+    mode: 'ramp',
+    chars: '·∙░▒▓█',
+    contrast: 1.0,
+    invertDensity: false,
+    minDensityThreshold: 0,
+    flipX: false,
+  });
+  const blockChars = new Set(Array.from(blockRebuilt.lines.join('')).filter((c) => c !== ' '));
+  for (const ch of blockChars) {
+    assert.ok('·∙░▒▓█'.includes(ch), `Unexpected ramp char: ${ch}`);
+  }
+
+  // Flip horizontal mirrors characters
+  const flipped = rebuildFrame(frame0, {
+    mode: 'ramp',
+    chars: '.:-=+*#%@',
+    contrast: 1.0,
+    invertDensity: false,
+    minDensityThreshold: 0,
+    flipX: true,
+  });
+  const unflipped = rebuildFrame(frame0, {
+    mode: 'ramp',
+    chars: '.:-=+*#%@',
+    contrast: 1.0,
+    invertDensity: false,
+    minDensityThreshold: 0,
+    flipX: false,
+  });
+  assert.equal(
+    flipped.lines[20],
+    Array.from(unflipped.lines[20]).reverse().join('')
+  );
+
+  // Threshold trims sparse background specks
+  const trimmed = rebuildFrame(frame0, {
+    mode: 'ramp',
+    chars: '·░▒▓█',
+    contrast: 1.0,
+    invertDensity: false,
+    minDensityThreshold: 0.3,
+    flipX: false,
+  });
+  assert.ok(trimmed.activeCells < frame0.nonSpaceCount);
+});
+
+test('advancePlaybackSlot handles loop, reverse, and ping-pong deterministically', () => {
+  assert.deepEqual(advancePlaybackSlot(3, 4, 'loop', 1), { nextSlot: 0, nextDirection: 1 });
+  assert.deepEqual(advancePlaybackSlot(0, 4, 'reverse', -1), { nextSlot: 3, nextDirection: -1 });
+  assert.deepEqual(advancePlaybackSlot(3, 4, 'ping-pong', 1), { nextSlot: 2, nextDirection: -1 });
+  assert.deepEqual(advancePlaybackSlot(0, 4, 'ping-pong', -1), { nextSlot: 1, nextDirection: 1 });
+  assert.deepEqual(advancePlaybackSlot(0, 1, 'ping-pong', 1), { nextSlot: 0, nextDirection: 1 });
+});
+
+test('sprite sheet layout and JSON atlas produce consistent grid coordinates', () => {
+  const clip = FRAME_CLIP_PRESETS[0]; // 16-Frame Wing Cycle
+  const layout = computeSpriteSheetLayout(
+    clip.frameIndices.length,
+    118,
+    54,
+    {
+      columns: 4,
+      cellFontSize: 6,
+      padding: 8,
+      showGrid: true,
+      showFrameNumbers: false,
+      transparentBg: true,
+    },
+    clip.frameIndices
+  );
+
+  assert.equal(layout.columns, 4);
+  assert.equal(layout.rows, 4);
+  assert.equal(layout.cells.length, 16);
+  assert.equal(layout.sheetWidth, layout.cellWidth * 4);
+  assert.equal(layout.sheetHeight, layout.cellHeight * 4);
+  assert.equal(layout.cells[5].col, 1);
+  assert.equal(layout.cells[5].row, 1);
+  assert.equal(layout.cells[5].x, layout.cellWidth);
+  assert.equal(layout.cells[5].y, layout.cellHeight);
+
+  const atlas = generateSpriteAtlasJson({
+    layout,
+    clipName: clip.name,
+    fps: 12,
+    loopMode: 'loop',
+    presetName: TEXT_SET_PRESETS[0].name,
+    mode: TEXT_SET_PRESETS[0].mode,
+    charset: TEXT_SET_PRESETS[0].chars,
+  });
+
+  assert.equal(Object.keys(atlas.frames).length, 16);
+  assert.equal(atlas.meta.size.w, layout.sheetWidth);
+  assert.equal(atlas.meta.size.h, layout.sheetHeight);
+  assert.equal(atlas.frames['griffin_05'].sourceFrame, clip.frameIndices[5]);
+  assert.equal(atlas.frames['griffin_05'].durationMs, 83);
+
+  // Shade to color maps into 4 palette stops
+  const theme = COLOR_THEME_PRESETS[0];
+  assert.equal(shadeToColor(0.1, theme), theme.palette[0]);
+  assert.equal(shadeToColor(0.95, theme), theme.palette[3]);
+
+  // Serialize rebuilt text
+  const raw = fs.readFileSync(GRIFFIN_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+  const sampleRebuilt = [0, 3].map((idx) =>
+    rebuildFrame(parsed.frames[idx], {
+      mode: 'ramp',
+      chars: '·░▒▓█',
+      contrast: 1,
+      invertDensity: false,
+      minDensityThreshold: 0,
+      flipX: false,
+    })
+  );
+  const txt = serializeRebuiltFramesTxt(sampleRebuilt);
+  assert.ok(txt.includes('--- 0 (source #0)'));
+  assert.ok(txt.includes('--- 1 (source #3)'));
+});
+
+test('synthesizeAttackFrames generates uniform multi-phase attack frames with VFX and hitboxes', () => {
+  const raw = fs.readFileSync(GRIFFIN_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+  const allRebuilt = parsed.frames.map((frame) =>
+    rebuildFrame(frame, {
+      mode: 'word-flow',
+      chars: 'GRIFFIN SKY',
+      contrast: 1.15,
+      invertDensity: false,
+      minDensityThreshold: 0,
+      flipX: false,
+    })
+  );
+
+  assert.equal(ATTACK_PRESETS.length, 4);
+
+  for (const preset of ATTACK_PRESETS) {
+    const attackFrames = synthesizeAttackFrames(allRebuilt, preset.id, false);
+    assert.equal(
+      attackFrames.length,
+      preset.frameCount,
+      `${preset.id} frame count should match preset`
+    );
+
+    let activePhaseCount = 0;
+    let windupCount = 0;
+    let recoveryCount = 0;
+
+    for (const f of attackFrames) {
+      assert.equal(f.cols, parsed.cols + 44, 'Expanded uniform attack width');
+      assert.equal(f.rows, parsed.rows + 20, 'Expanded uniform attack height');
+      assert.equal(f.lines.length, f.rows);
+      assert.equal(f.lines[0].length, f.cols);
+      assert.ok(f.vfxMask, 'Attack frame should include vfxMask');
+      assert.equal(f.vfxMask.length, f.rows * f.cols);
+      assert.ok(f.rigJoints, 'Attack frame should expose articulated rigJoints');
+      assert.ok(f.id >= 0 && f.id < 48, 'Source frame ID should remain valid 0..47');
+
+      if (f.phase === 'windup') {
+        windupCount++;
+        assert.equal(f.hitbox, null, 'Wind-up frames should not have active hitboxes');
+      } else if (f.phase === 'active') {
+        activePhaseCount++;
+        assert.ok(f.hitbox, 'Active attack frames must expose a combat hitbox');
+        assert.ok(f.hitbox.w > 0 && f.hitbox.h > 0);
+        let vfxCount = 0;
+        for (let i = 0; i < f.vfxMask.length; i++) {
+          if (f.vfxMask[i] === 1) vfxCount++;
+        }
+        assert.ok(vfxCount > 20, `${preset.id} active frame should draw strike VFX glyphs`);
+      } else if (f.phase === 'recovery') {
+        recoveryCount++;
+        assert.equal(f.hitbox, null, 'Recovery frames should not have active hitboxes');
+      }
+    }
+
+    assert.ok(windupCount >= 2, `${preset.id} should have windup anticipation`);
+    assert.ok(activePhaseCount >= 4, `${preset.id} should have active strike frames`);
+    assert.ok(recoveryCount >= 4, `${preset.id} should have recovery frames`);
+  }
+
+  // FlipX horizontally mirrors hitboxes and keeps bounds valid
+  const normalTalon = synthesizeAttackFrames(allRebuilt, DEFAULT_ATTACK_ID, false);
+  const flippedTalon = synthesizeAttackFrames(allRebuilt, DEFAULT_ATTACK_ID, true);
+  const peakNormal = normalTalon[4];
+  const peakFlipped = flippedTalon[4];
+  assert.ok(peakNormal.hitbox && peakFlipped.hitbox);
+  assert.ok(
+    Math.abs(peakFlipped.hitbox.x - (1 - peakNormal.hitbox.x - peakNormal.hitbox.w)) < 0.002,
+    'Flipped hitbox X should mirror across the frame'
+  );
+
+  // Atlas JSON includes phase, hitstop durationMs scaling, and pixel hitbox rects
+  const attackLayout = computeSpriteSheetLayout(
+    normalTalon.length,
+    normalTalon[0].cols,
+    normalTalon[0].rows,
+    {
+      columns: 4,
+      cellFontSize: 6,
+      padding: 8,
+      showGrid: true,
+      showFrameNumbers: false,
+      transparentBg: true,
+    },
+    normalTalon.map((f) => f.id)
+  );
+  const attackAtlas = generateSpriteAtlasJson({
+    layout: attackLayout,
+    frames: normalTalon,
+    clipName: 'Talon Lunge Strike',
+    fps: 14,
+    loopMode: 'loop',
+    presetName: 'Mythic Word Flow',
+    mode: 'word-flow',
+    charset: 'GRIFFIN SKY',
+  });
+
+  const windupMeta = attackAtlas.frames['griffin_00'];
+  const hitstopMeta = attackAtlas.frames['griffin_04'];
+  assert.equal(windupMeta.phase, 'windup');
+  assert.equal(windupMeta.hitbox, null);
+  assert.equal(hitstopMeta.phase, 'active');
+  assert.ok(hitstopMeta.hitbox && hitstopMeta.hitbox.w > 0 && hitstopMeta.hitbox.h > 0);
+  assert.ok(
+    hitstopMeta.durationMs > windupMeta.durationMs,
+    'Peak impact hitstop frame should have longer durationMs than standard frames'
+  );
+});
+
+test('anatomical rig classifies all 7 griffin parts and articulates wings, legs, and head independently', () => {
+  const raw = fs.readFileSync(GRIFFIN_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+  const frame0 = parsed.frames[0];
+
+  // Verify every anatomical part contains substantial real griffin geometry
+  const counts: Record<AnatomicalPartId, number> = {
+    ground: 0,
+    wingL: 0,
+    wingR: 0,
+    torso: 0,
+    head: 0,
+    legL: 0,
+    legR: 0,
+  };
+  for (let r = 0; r < frame0.rows; r++) {
+    for (let c = 0; c < frame0.cols; c++) {
+      if (frame0.densities[r * frame0.cols + c] > 0) {
+        counts[classifyPrimaryAnatomy(r, c)]++;
+      }
+    }
+  }
+  for (const [part, count] of Object.entries(counts)) {
+    assert.ok(count > 80, `Anatomical region ${part} should contain >80 cells, got ${count}`);
+  }
+
+  const allRebuilt = parsed.frames.map((frame) =>
+    rebuildFrame(frame, {
+      mode: 'word-flow',
+      chars: 'GRIFFIN SKY',
+      contrast: 1.15,
+      invertDensity: false,
+      minDensityThreshold: 0,
+      flipX: false,
+    })
+  );
+
+  // Talon Lunge Strike: right talon raises high on wind-up (F02), then whips forward & down on strike (F04-F05)
+  const talonFrames = synthesizeAttackFrames(allRebuilt, 'atk-talon-lunge', false);
+  const rest = talonFrames[11].rigJoints!;
+  const windup = talonFrames[2].rigJoints!;
+  const strike = talonFrames[4].rigJoints!;
+
+  // Lead right talon rises significantly during windup compared to neutral stance
+  assert.ok(
+    windup.legRTalon.y < rest.legRTalon.y - 0.08,
+    `Right talon should lift high during windup (${windup.legRTalon.y} vs rest ${rest.legRTalon.y})`
+  );
+  // Lead right talon lunges far forward during active strike
+  assert.ok(
+    strike.legRTalon.x > rest.legRTalon.x + 0.06,
+    `Right talon should extend forward on active strike (${strike.legRTalon.x} vs rest ${rest.legRTalon.x})`
+  );
+  // Left wing sweeps from raised windup down to slammed active downstroke
+  assert.ok(
+    strike.wingLTip.y > windup.wingLTip.y + 0.14,
+    `Left wingtip should sweep dramatically down from windup (${windup.wingLTip.y}) to strike (${strike.wingLTip.y})`
+  );
+  // Head tilts back/up on windup then snaps down/forward on strike
+  assert.ok(
+    strike.headTip.y > windup.headTip.y + 0.06,
+    `Head beak should snap downward from windup (${windup.headTip.y}) to strike (${strike.headTip.y})`
+  );
+
+  // Heraldic Roar Burst: both forelegs rear upward & head tilts skyward on peak roar (F03)
+  const roarFrames = synthesizeAttackFrames(allRebuilt, 'atk-roar-burst', false);
+  const roarPeak = roarFrames[3].rigJoints!;
+  const roarRest = roarFrames[9].rigJoints!;
+  assert.ok(roarPeak.legRTalon.y < roarRest.legRTalon.y - 0.08, 'Roar should rear right foreleg upward');
+  assert.ok(roarPeak.legLTalon.y < roarRest.legLTalon.y - 0.03, 'Roar should rear left foreleg upward');
+  assert.ok(roarPeak.headTip.y < roarRest.headTip.y - 0.06, 'Roar should throw head skyward');
+
+  // FlipX mirrors all rig joints cleanly
+  const flippedTalon = synthesizeAttackFrames(allRebuilt, 'atk-talon-lunge', true);
+  assert.ok(
+    Math.abs(flippedTalon[4].rigJoints!.headTip.x - (1 - strike.headTip.x)) < 0.002,
+    'FlipX should mirror headTip X coordinate'
+  );
+  assert.ok(
+    Math.abs(flippedTalon[4].rigJoints!.legRTalon.x - (1 - strike.legRTalon.x)) < 0.002,
+    'FlipX should mirror legRTalon X coordinate'
+  );
+});
+
+test('bossHtmlGenerator encodes frames losslessly and builds valid standalone boss HTML with all runtime contracts', () => {
+  const raw = fs.readFileSync(GRIFFIN_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+  const theme = COLOR_THEME_PRESETS[0]; // Gilded Heraldry
+  const allRebuilt = parsed.frames.map((frame) =>
+    rebuildFrame(frame, {
+      mode: 'word-flow',
+      chars: 'GRIFFIN·WING·CLAW·GOLD·SKY·CROWN·',
+      contrast: 1.15,
+      invertDensity: false,
+      minDensityThreshold: 0,
+      flipX: false,
+    })
+  );
+
+  // 1. Round-trip compact encoding on an idle frame
+  const idleEncoded = encodeFrameCompact(allRebuilt[0], theme);
+  const idleDecoded = decodeFrameCompact(idleEncoded);
+  assert.equal(idleDecoded.cols, allRebuilt[0].cols);
+  assert.equal(idleDecoded.rows, allRebuilt[0].rows);
+  assert.deepEqual(idleDecoded.lines, allRebuilt[0].lines);
+
+  // 2. Round-trip compact encoding on an active attack frame with VFX accents
+  const talonFrames = synthesizeAttackFrames(allRebuilt, 'atk-talon-lunge', false);
+  const peakAttack = talonFrames[4];
+  const atkEncoded = encodeFrameCompact(peakAttack, theme);
+  const atkDecoded = decodeFrameCompact(atkEncoded);
+  assert.equal(atkDecoded.cols, peakAttack.cols);
+  assert.equal(atkDecoded.rows, peakAttack.rows);
+  assert.equal(atkDecoded.phaseCode, 2);
+  assert.ok(atkDecoded.durationScale > 1.5, 'Peak impact hitstop durationScale should persist');
+  assert.deepEqual(atkDecoded.lines, peakAttack.lines);
+
+  let hasVfxStyle = false;
+  for (let i = 0; i < atkDecoded.styleGrid.length; i++) {
+    if (atkDecoded.styleGrid[i] === 5 || atkDecoded.styleGrid[i] === 6) {
+      hasVfxStyle = true;
+      break;
+    }
+  }
+  assert.ok(hasVfxStyle, 'Attack encoding should preserve VFX highlight style stops');
+
+  // 3. Full standalone HTML generation + required False_Phoenix contracts + XSS escaping
+  const html = generateGriffinBossHtml({
+    allRebuiltFrames: allRebuilt,
+    theme,
+    textSetName: 'Mythic Word Flow',
+    bossTitle: 'Gilded Griffin </script><img src=x onerror=alert(1)>',
+    bossSubtitle: 'Sovereign of the Sun Spire',
+  });
+
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('data-ws-mimic-boss="true"'));
+  assert.ok(html.includes('data-ws-mimic'));
+  assert.ok(html.includes('window.WPBossLoading'));
+  assert.ok(html.includes('window.WPBossTime'));
+  assert.ok(html.includes('window.WPBossStory'));
+  assert.ok(html.includes('window.WPBossAudio'));
+  assert.ok(html.includes('ws-shattered'));
+  assert.ok(html.includes('purgatory-boss-reset'));
+  assert.ok(html.includes('TALON_LUNGE'));
+  assert.ok(html.includes('GALE_BLAST'));
+  assert.ok(html.includes('SKY_DIVE'));
+  assert.ok(html.includes('ROAR_BURST'));
+
+  // XSS & script-breakout safety checks
+  assert.ok(
+    !html.includes('<img src=x onerror=alert(1)>'),
+    'Boss title HTML must be entity-escaped'
+  );
+  assert.ok(
+    !html.includes('Gilded Griffin </script>'),
+    'Embedded JSON payload must escape closing script tags'
+  );
+
+  // Extract embedded JSON payload and confirm all 62 baked frames exist (16 + 12 + 12 + 12 + 10)
+  const match = html.match(
+    /<script id="griffin-boss-data" type="application\/json">([\s\S]*?)<\/script>/
+  );
+  assert.ok(match && match[1], 'Embedded griffin-boss-data JSON script should exist');
+  const payload = JSON.parse(match[1]);
+  assert.equal(payload.banks.idle.length, 16);
+  assert.equal(payload.banks.talon.length, 12);
+  assert.equal(payload.banks.gale.length, 12);
+  assert.equal(payload.banks.dive.length, 12);
+  assert.equal(payload.banks.roar.length, 10);
+});
+
+test('hydraRig classifies all 8 anatomical parts and articulates 3 heads, 3 legs, and tail independently', () => {
+  const raw = fs.readFileSync(HYDRA_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+
+  assert.equal(parsed.frames.length, 48);
+  assert.equal(parsed.rows, 51);
+  assert.equal(parsed.cols, 115);
+
+  const frame0 = parsed.frames[0];
+  const counts: Record<HydraPartId, number> = {
+    headL: 0,
+    headC: 0,
+    headR: 0,
+    torso: 0,
+    legFL: 0,
+    legFR: 0,
+    legRear: 0,
+    tail: 0,
+  };
+  for (let r = 0; r < frame0.rows; r++) {
+    for (let c = 0; c < frame0.cols; c++) {
+      if (frame0.densities[r * frame0.cols + c] > 0) {
+        counts[classifyHydraAnatomy(r, c)]++;
+      }
+    }
+  }
+  for (const [part, count] of Object.entries(counts)) {
+    assert.ok(count > 55, `Hydra anatomical region ${part} should contain >55 cells, got ${count}`);
+  }
+
+  const allRebuilt = parsed.frames.map((frame) =>
+    rebuildFrame(frame, {
+      mode: 'word-flow',
+      chars: 'HYDRA·FANG·COIL·VENOM·TAIL·SCALE·',
+      contrast: 1.15,
+      invertDensity: false,
+      minDensityThreshold: 0,
+      flipX: false,
+    })
+  );
+
+  assert.equal(HYDRA_ATTACK_PRESETS.length, 4);
+
+  for (const preset of HYDRA_ATTACK_PRESETS) {
+    const frames = synthesizeHydraAttackFrames(allRebuilt, preset.id, false);
+    assert.equal(frames.length, preset.frameCount);
+
+    let windup = 0;
+    let active = 0;
+    let recovery = 0;
+
+    for (const f of frames) {
+      assert.equal(f.cols, parsed.cols + 46, 'Uniform expanded Hydra attack width');
+      assert.equal(f.rows, parsed.rows + 21, 'Uniform expanded Hydra attack height');
+      assert.ok(f.vfxMask && f.vfxMask.length === f.rows * f.cols);
+      assert.ok(f.rigOverlay, 'Hydra attack frame should expose generalized rigOverlay');
+      assert.ok(f.rigOverlay.bones.length >= 10, 'Hydra rigOverlay should include all 3 heads, 3 legs, and tail');
+      assert.ok(f.rigOverlay.nodes.length >= 12);
+
+      if (f.phase === 'windup') {
+        windup++;
+        assert.equal(f.hitbox, null);
+      } else if (f.phase === 'active') {
+        active++;
+        assert.ok(f.hitbox && f.hitbox.w > 0 && f.hitbox.h > 0);
+        let vfxCount = 0;
+        for (let i = 0; i < f.vfxMask.length; i++) {
+          if (f.vfxMask[i] === 1) vfxCount++;
+        }
+        assert.ok(vfxCount > 15, `${preset.id} active frame should draw VFX glyphs`);
+      } else {
+        recovery++;
+        assert.equal(f.hitbox, null);
+      }
+    }
+    assert.ok(windup >= 2 && active >= 4 && recovery >= 4);
+  }
+
+  // FlipX mirrors Hydra hitboxes and rigOverlay nodes cleanly
+  const normal = synthesizeHydraAttackFrames(allRebuilt, DEFAULT_HYDRA_ATTACK_ID, false);
+  const flipped = synthesizeHydraAttackFrames(allRebuilt, DEFAULT_HYDRA_ATTACK_ID, true);
+  assert.ok(normal[4].hitbox && flipped[4].hitbox);
+  assert.ok(
+    Math.abs(flipped[4].hitbox.x - (1 - normal[4].hitbox.x - normal[4].hitbox.w)) < 0.002,
+    'Flipped Hydra hitbox X should mirror across frame'
+  );
+  assert.ok(
+    Math.abs(
+      flipped[4].rigOverlay!.nodes[0].p.x - (1 - normal[4].rigOverlay!.nodes[0].p.x)
+    ) < 0.002,
+    'Flipped Hydra rigOverlay node X should mirror across frame'
+  );
+});
+
+test('generateBossHtml compiles 64-frame Venom Hydra standalone HTML boss with all contracts', () => {
+  const raw = fs.readFileSync(HYDRA_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+  const theme =
+    COLOR_THEME_PRESETS.find((t) => t.id === 'arcane-jade') ?? COLOR_THEME_PRESETS[0];
+  const allRebuilt = parsed.frames.map((frame) =>
+    rebuildFrame(frame, {
+      mode: 'word-flow',
+      chars: 'HYDRA·FANG·COIL·VENOM·TAIL·SCALE·',
+      contrast: 1.15,
+      invertDensity: false,
+      minDensityThreshold: 0,
+      flipX: false,
+    })
+  );
+
+  const html = generateBossHtml({
+    creature: 'hydra',
+    allRebuiltFrames: allRebuilt,
+    theme,
+    textSetName: 'Hydra Venom Flow',
+    bossTitle: 'Venom Hydra </script><img src=x onerror=alert(1)>',
+    bossSubtitle: 'Tri-Headed Mire Sovereign',
+  });
+
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('data-ws-mimic-boss="true"'));
+  assert.ok(html.includes('window.WPBossLoading'));
+  assert.ok(html.includes('window.WPBossTime'));
+  assert.ok(html.includes('window.WPBossStory'));
+  assert.ok(html.includes('window.WPBossAudio'));
+  assert.ok(html.includes('ws-shattered'));
+  assert.ok(html.includes('purgatory-boss-reset'));
+  assert.ok(html.includes('TRI_BITE'));
+  assert.ok(html.includes('TAIL_WHIP'));
+  assert.ok(html.includes('CLAW_STOMP'));
+  assert.ok(html.includes('VENOM_DELUGE'));
+  assert.ok(html.includes('laneKinematics'));
+  assert.ok(html.includes('spawnLaneTelegraph'));
+  assert.ok(html.includes('spawnLaneVolley'));
+  assert.ok(!html.includes('<img src=x onerror=alert(1)>'));
+  assert.ok(!html.includes('Venom Hydra </script>'));
+
+  // Verify Hydra Jade palette uses true jade-green VFX stops instead of orange
+  const jadeArena = resolveBossArenaPalette(theme);
+  assert.equal(jadeArena.inkColors[4], '#2EE89A');
+  assert.equal(jadeArena.inkColors[5], '#D8FFF0');
+  assert.ok(html.includes('#2EE89A'), 'Hydra HTML should embed jade-green VFX ink');
+
+  const match = html.match(
+    /<script id="griffin-boss-data" type="application\/json">([\s\S]*?)<\/script>/
+  );
+  assert.ok(match && match[1], 'Embedded JSON bank script should exist');
+  const payload = JSON.parse(match[1]);
+  assert.equal(payload.meta.creature, 'hydra');
+  assert.equal(payload.banks.idle.length, 16);
+  assert.equal(payload.banks.triBite.length, 12);
+  assert.equal(payload.banks.tailWhip.length, 12);
+  assert.equal(payload.banks.clawStomp.length, 12);
+  assert.equal(payload.banks.venomDeluge.length, 12);
+});
+
+test('krakenRig classifies all 7 Kraken parts and synthesizes 4 articulated attacks cleanly', () => {
+  const raw = fs.readFileSync(KRAKEN_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+
+  assert.equal(parsed.frames.length, 48);
+  assert.equal(parsed.rows, 68);
+  assert.equal(parsed.cols, 120);
+
+  const frame0 = parsed.frames[0];
+  const counts: Record<KrakenPartId, number> = {
+    waveBase: 0,
+    mantle: 0,
+    maw: 0,
+    tentacleL1: 0,
+    tentacleL2: 0,
+    tentacleR1: 0,
+    tentacleR2: 0,
+  };
+  for (let r = 0; r < frame0.rows; r++) {
+    for (let c = 0; c < frame0.cols; c++) {
+      if (frame0.densities[r * frame0.cols + c] > 0) {
+        counts[classifyKrakenAnatomy(r, c)]++;
+      }
+    }
+  }
+  for (const [part, count] of Object.entries(counts)) {
+    assert.ok(count > 50, `Kraken anatomical region ${part} should contain >50 cells, got ${count}`);
+  }
+
+  const allRebuilt = parsed.frames.map((frame) =>
+    rebuildFrame(frame, {
+      mode: 'word-flow',
+      chars: 'KRAKEN·TIDE·LASH·INK·COIL·ABYSS·',
+      contrast: 1.15,
+      invertDensity: false,
+      minDensityThreshold: 0,
+      flipX: false,
+    })
+  );
+
+  assert.equal(KRAKEN_ATTACK_PRESETS.length, 4);
+
+  for (const preset of KRAKEN_ATTACK_PRESETS) {
+    const frames = synthesizeKrakenAttackFrames(allRebuilt, preset.id, false);
+    assert.equal(frames.length, preset.frameCount);
+
+    let windup = 0;
+    let active = 0;
+    let recovery = 0;
+
+    for (const f of frames) {
+      assert.equal(f.cols, parsed.cols + 46, 'Uniform expanded Kraken attack width');
+      assert.equal(f.rows, parsed.rows + 20, 'Uniform expanded Kraken attack height');
+      assert.ok(f.vfxMask && f.vfxMask.length === f.rows * f.cols);
+      assert.ok(f.rigOverlay && f.rigOverlay.bones.length >= 10);
+
+      if (f.phase === 'windup') {
+        windup++;
+        assert.equal(f.hitbox, null);
+      } else if (f.phase === 'active') {
+        active++;
+        assert.ok(f.hitbox && f.hitbox.w > 0 && f.hitbox.h > 0);
+        let vfxCount = 0;
+        for (let i = 0; i < f.vfxMask.length; i++) {
+          if (f.vfxMask[i] === 1) vfxCount++;
+        }
+        assert.ok(vfxCount > 15, `${preset.id} active frame should draw VFX glyphs`);
+      } else {
+        recovery++;
+        assert.equal(f.hitbox, null);
+      }
+    }
+    assert.ok(windup >= 2 && active >= 4 && recovery >= 4);
+  }
+
+  // FlipX mirrors Kraken hitboxes cleanly
+  const normal = synthesizeKrakenAttackFrames(allRebuilt, DEFAULT_KRAKEN_ATTACK_ID, false);
+  const flipped = synthesizeKrakenAttackFrames(allRebuilt, DEFAULT_KRAKEN_ATTACK_ID, true);
+  assert.ok(normal[3].hitbox && flipped[3].hitbox);
+  assert.ok(
+    Math.abs(flipped[3].hitbox.x - (1 - normal[3].hitbox.x - normal[3].hitbox.w)) < 0.002
+  );
+});
+
+test('generateBossHtml compiles 64-frame Abyssal Kraken standalone HTML boss with live tentacles and exact lane telegraphs', () => {
+  const raw = fs.readFileSync(KRAKEN_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+  const theme =
+    COLOR_THEME_PRESETS.find((t) => t.id === 'abyssal-trench') ?? COLOR_THEME_PRESETS[0];
+  const allRebuilt = parsed.frames.map((frame) =>
+    rebuildFrame(frame, {
+      mode: 'word-flow',
+      chars: 'KRAKEN·TIDE·LASH·INK·COIL·ABYSS·',
+      contrast: 1.15,
+      invertDensity: false,
+      minDensityThreshold: 0,
+      flipX: false,
+    })
+  );
+
+  const html = generateBossHtml({
+    creature: 'kraken',
+    allRebuiltFrames: allRebuilt,
+    theme,
+    textSetName: 'Kraken Abyss Flow',
+    bossTitle: 'Abyssal Kraken',
+    bossSubtitle: 'Lash of the Abyssal Trench',
+  });
+
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('data-ws-mimic-boss="true"'));
+  assert.ok(html.includes('window.WPBossLoading'));
+  assert.ok(html.includes('window.WPBossTime'));
+  assert.ok(html.includes('window.WPBossStory'));
+  assert.ok(html.includes('window.WPBossAudio'));
+  assert.ok(html.includes('TENTACLE_LASH'));
+  assert.ok(html.includes('BARBED_SWEEP'));
+  assert.ok(html.includes('INK_SPEW'));
+  assert.ok(html.includes('CRUSHING_COIL'));
+  assert.ok(html.includes('WHIRLPOOL'));
+  assert.ok(html.includes('TIDAL_PILLARS'));
+  assert.ok(html.includes('laneKinematics'));
+  assert.ok(html.includes('spawnLaneTelegraph'));
+  assert.ok(html.includes('armTentacleForLane'));
+
+  const match = html.match(
+    /<script id="griffin-boss-data" type="application\/json">([\s\S]*?)<\/script>/
+  );
+  assert.ok(match && match[1]);
+  const payload = JSON.parse(match[1]);
+  assert.equal(payload.meta.creature, 'kraken');
+  assert.equal(payload.banks.idle.length, 16);
+  assert.equal(payload.banks.lash.length, 12);
+  assert.equal(payload.banks.sweep.length, 12);
+  assert.equal(payload.banks.ink.length, 12);
+  assert.equal(payload.banks.maelstrom.length, 12);
+});
+
+
+
+

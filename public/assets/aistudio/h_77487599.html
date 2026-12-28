@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abyssal Kraken - Beak of the Trench</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background:
+                radial-gradient(ellipse at 50% 0%, #0c2038 0%, #041018 38%, #010205 100%);
+            overflow: hidden;
+            font-family: monospace;
+        }
+
+        #boss-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            background: transparent;
+            filter: brightness(1.25) contrast(1.18) drop-shadow(0 0 14px rgba(0, 220, 230, 0.55)) drop-shadow(0 0 28px rgba(40, 0, 90, 0.45));
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            background: radial-gradient(circle at 50% 18%, transparent 0%, rgba(1, 4, 12, 0.35) 55%, rgba(1, 3, 8, 0.9) 100%);
+            pointer-events: none;
+            opacity: 0.9;
+        }
+
+        #caustics {
+            position: fixed;
+            inset: 0;
+            z-index: 3;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse at 18% 12%, rgba(0, 200, 220, 0.05) 0%, transparent 42%),
+                radial-gradient(ellipse at 78% 8%, rgba(40, 80, 200, 0.04) 0%, transparent 38%),
+                radial-gradient(ellipse at 50% 80%, rgba(0, 140, 160, 0.03) 0%, transparent 50%);
+            animation: causticShift 9s ease-in-out infinite alternate;
+            mix-blend-mode: screen;
+        }
+
+        @keyframes causticShift {
+            0% { transform: translate3d(-2%, 0, 0) scale(1); opacity: 0.7; }
+            100% { transform: translate3d(2%, 1%, 0) scale(1.05); opacity: 1; }
+        }
+
+        #narrative-container {
+            position: fixed;
+            bottom: 18%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+            text-align: center;
+            pointer-events: none;
+            width: 90%;
+        }
+
+        #timer-container {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+            pointer-events: none;
+        }
+
+        #narrative {
+            font-size: 3.2rem;
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            color: #c8fff6;
+            background: rgba(4, 16, 28, 0.82);
+            padding: 16px 32px;
+            border: 2px solid rgba(0, 220, 210, 0.75);
+            border-radius: 8px;
+            font-family: monospace;
+            text-transform: uppercase;
+            transition: opacity 0.5s;
+            -webkit-text-stroke: 2px #006e78;
+            text-shadow: 0 0 10px #000, 0 0 20px #00e0d0, 0 0 40px #004466, 0 0 80px #001018;
+            display: inline-block;
+        }
+
+        .matrix-image {
+            position: fixed;
+            top: 0;
+            left: 0;
+            pointer-events: auto;
+            will-change: transform;
+            transform-origin: center center;
+            transition: opacity 0.5s;
+        }
+
+        .telegraph {
+            position: fixed;
+            z-index: 5;
+            pointer-events: none;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .telegraph.lane {
+            border: 2px dashed rgba(0, 230, 220, 0.78);
+            border-radius: 12px;
+            box-shadow: 0 0 18px rgba(0, 200, 210, 0.28), inset 0 0 18px rgba(0, 80, 90, 0.2);
+            background: rgba(0, 30, 40, 0.16);
+            transform-origin: top center;
+        }
+
+        .telegraph-fill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            transform-origin: top center;
+            transform: scaleY(0);
+            background: linear-gradient(180deg, rgba(0, 255, 230, 0.08), rgba(0, 200, 210, 0.42));
+        }
+
+        .telegraph-marks {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-evenly;
+            color: rgba(190, 255, 245, 0.72);
+            font-size: 16px;
+            text-shadow: 0 0 8px #00e0d0;
+            pointer-events: none;
+        }
+
+        .telegraph.circle {
+            border: 3px dashed rgba(0, 230, 220, 0.8);
+            border-radius: 50%;
+            box-shadow: 0 0 20px rgba(0, 200, 210, 0.35), inset 0 0 22px rgba(80, 0, 140, 0.25);
+        }
+
+        .telegraph.circle .telegraph-fill {
+            transform-origin: center center;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0, 230, 220, 0.28), rgba(80, 0, 120, 0.18));
+        }
+
+        .telegraph.instant {
+            border: 1px dashed rgba(60, 150, 145, 0.55);
+            border-radius: 6px;
+            background: rgba(20, 60, 60, 0.10);
+            box-shadow: 0 0 6px rgba(40, 130, 125, 0.18), inset 0 0 8px rgba(20, 60, 60, 0.18);
+            transform-origin: top center;
+            animation: instantWarn 0.35s ease-in-out infinite alternate;
+        }
+
+        .telegraph.instant .telegraph-fill {
+            transform: scaleY(1) !important;
+            background: linear-gradient(180deg, rgba(40, 130, 125, 0.05), rgba(30, 110, 105, 0.18));
+        }
+
+        .telegraph.instant .telegraph-marks {
+            color: rgba(120, 200, 190, 0.45);
+            font-size: 10px;
+            text-shadow: none;
+        }
+
+        @keyframes instantWarn {
+            0% { opacity: 0.38; }
+            100% { opacity: 0.70; }
+        }
+
+        .matrix-image.tentacle-tint {
+            filter: brightness(0.65) saturate(1.4) hue-rotate(-8deg);
+            mix-blend-mode: screen;
+        }
+
+        #loading-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: #010308;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: monospace;
+            color: #33e0d0;
+            transition: opacity 0.5s;
+        }
+
+        #loading-title {
+            font-size: 2.3rem;
+            font-weight: 900;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            margin-bottom: 30px;
+            text-shadow: 0 0 15px #00d0c8, 0 0 30px #006688;
+            animation: loadPulse 1.5s ease-in-out infinite;
+        }
+
+        #loading-bar-bg {
+            width: 400px;
+            height: 12px;
+            background: rgba(5, 20, 30, 0.95);
+            border: 1px solid #00c8c0;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        #loading-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #005566, #00c8c8, #a0fff0);
+            box-shadow: 0 0 10px #00e0d0;
+            transition: width 0.1s;
+            border-radius: 6px;
+        }
+
+        #loading-status {
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #4aa8a0;
+            letter-spacing: 0.1em;
+        }
+
+        @keyframes loadPulse {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1.0; }
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="boss-canvas" data-ws-mimic-boss="true"></canvas>
+    <div id="caustics"></div>
+    <div class="overlay"></div>
+
+    <div id="narrative-container">
+        <div id="narrative">THE TRENCH AWAKENS</div>
+    </div>
+    <div id="timer-container">
+        <div id="progress-bar-bg"
+            style="width: 400px; height: 10px; background: rgba(0, 20, 30, 0.85); border: 1px solid #00c8c0; position: relative;">
+            <div id="progress-bar-fill"
+                style="width: 0%; height: 100%; background: linear-gradient(90deg, #006688, #00e0d0, #006688); box-shadow: 0 0 12px #00c8c0;">
+            </div>
+        </div>
+    </div>
+
+    <div id="loading-screen">
+        <div id="loading-title">DESCENDING FROM THE ABYSS...</div>
+        <div id="loading-bar-bg">
+            <div id="loading-bar-fill"></div>
+        </div>
+        <div id="loading-status">The trench is opening...</div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. EMOJI GLYPH CACHING
+        // ============================================================
+        const monsterEmojis = ['🦑', '🐙', '🌊', '💀', '🌀', '💧', '👁️', '🫧', '⚡', '🖤'];
+        const emojiCache = [];
+
+        function preRenderEmojis() {
+            const size = 256;
+            monsterEmojis.forEach(emoji => {
+                const offCanvas = document.createElement('canvas');
+                offCanvas.width = size;
+                offCanvas.height = size;
+                const octx = offCanvas.getContext('2d');
+                octx.fillStyle = 'rgba(0, 180, 200, 0.06)';
+                octx.beginPath();
+                octx.arc(size / 2, size / 2, size / 2.5, 0, Math.PI * 2);
+                octx.fill();
+                octx.font = `${size * 0.7}px serif`;
+                octx.textAlign = 'center';
+                octx.textBaseline = 'middle';
+                octx.shadowColor = '#00e0d0';
+                octx.filter = 'sepia(40%) hue-rotate(140deg) saturate(380%) contrast(150%) brightness(1.05) drop-shadow(0 0 8px rgba(0,220,210,0.9))';
+                octx.shadowBlur = 15;
+                octx.fillStyle = '#ffffff';
+                octx.fillText(emoji, size / 2, size / 2);
+                octx.filter = 'none';
+                octx.shadowBlur = 0;
+                octx.fillStyle = 'rgba(0, 10, 20, 0.28)';
+                for (let i = 0; i < size; i += 4) octx.fillRect(0, i, size, 1);
+                emojiCache.push(offCanvas.toDataURL());
+            });
+        }
+        preRenderEmojis();
+
+        // ============================================================
+        // 2. SDF PRIMITIVES
+        // ============================================================
+        function sdCapsule(px, py, ax, ay, bx, by, r) {
+            let pax = px - ax, pay = py - ay;
+            let bax = bx - ax, bay = by - ay;
+            let dot = bax * bax + bay * bay;
+            let h = dot > 0 ? Math.max(Math.min((pax * bax + pay * bay) / dot, 1.0), 0.0) : 0.0;
+            let dx = pax - bax * h, dy = pay - bay * h;
+            return Math.sqrt(dx * dx + dy * dy) - r;
+        }
+        function sdCircle(px, py, r) {
+            return Math.sqrt(px * px + py * py) - r;
+        }
+        function smin(a, b, k) {
+            let h = Math.max(k - Math.abs(a - b), 0.0) / k;
+            return Math.min(a, b) - h * h * k * 0.25;
+        }
+
+        // ============================================================
+        // 3. FRONT-FACING VERTICAL HEAD (beak points DOWN)
+        // ============================================================
+        const scaleChars = '~~~===###%%%@@@...▓▒░≈';
+        const canvas = document.getElementById('boss-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        const IDLE_FRAMES = 28;
+        const WINDUP_FRAMES = 16;
+        const SNAP_FRAMES = 6;
+        const RECOVER_FRAMES = 20;
+        const PULSE_FRAMES = 32;
+        const totalFrames = IDLE_FRAMES + WINDUP_FRAMES + SNAP_FRAMES + RECOVER_FRAMES + PULSE_FRAMES;
+        const SLITHER_SPEED = 2 * Math.PI / IDLE_FRAMES;
+        const HEAD_DRAW = 780;
+        const krakenFrames = [];
+
+        function mandibleSDF(rx, ry, side) {
+            const a0x = 0.03 * side, a0y = 0.00;
+            const a1x = 0.10 * side, a1y = 0.26;
+            const a2x = 0.06 * side, a2y = 0.50;
+            const a3x = 0.01 * side, a3y = 0.66;
+            let d = sdCapsule(rx, ry, a0x, a0y, a1x, a1y, 0.088);
+            d = smin(d, sdCapsule(rx, ry, a1x, a1y, a2x, a2y, 0.068), 0.045);
+            d = smin(d, sdCapsule(rx, ry, a2x, a2y, a3x, a3y, 0.038), 0.03);
+            d = smin(d, sdCircle(rx - a3x, ry - a3y, 0.018), 0.02);
+            const ridge = sdCapsule(rx, ry, 0.02 * side, 0.06, 0.07 * side, 0.40, 0.028);
+            return smin(d, ridge, 0.03);
+        }
+
+        function renderKrakenFrame(leftAng, rightAng, breathOffset, frameIdx) {
+            const frameW = 900, frameH = 900;
+            const cvs = document.createElement('canvas');
+            cvs.width = frameW;
+            cvs.height = frameH;
+            const fctx = cvs.getContext('2d');
+            fctx.font = '8px monospace';
+            fctx.textAlign = 'center';
+            fctx.textBaseline = 'middle';
+
+            const cxF = frameW / 2, cyF = frameH / 2, scale = 280;
+            const cosL = Math.cos(leftAng), sinL = Math.sin(leftAng);
+            const cosR = Math.cos(rightAng), sinR = Math.sin(rightAng);
+            const wt = frameIdx * SLITHER_SPEED;
+            const PIVX = 0.0, PIVY = 0.16;
+
+            for (let y = 0; y < frameH; y += 7) {
+                for (let x = 0; x < frameW; x += 7) {
+                    const px = (x - cxF) / scale;
+                    const py = (y - cyF) / scale + breathOffset;
+                    let dist = 10.0, mat = 'none', isSlash = false;
+
+                    // ----- BEAK: left / right mandibles snap around a downward hinge -----
+                    let ldx = px - PIVX, ldy = py - PIVY;
+                    let rLx = ldx * cosL - ldy * sinL;
+                    let rLy = ldx * sinL + ldy * cosL;
+                    let leftBeak = mandibleSDF(rLx, rLy, -1);
+
+                    let rdx = px - PIVX, rdy = py - PIVY;
+                    let rRx = rdx * cosR - rdy * sinR;
+                    let rRy = rdx * sinR + rdy * cosR;
+                    let rightBeak = mandibleSDF(rRx, rRy, 1);
+
+                    let serr = 10.0;
+                    for (let i = 0; i < 4; i++) {
+                        const ty = 0.14 + i * 0.10;
+                        serr = Math.min(serr,
+                            sdCapsule(rLx, rLy, -0.02, ty, 0.03, ty, 0.011),
+                            sdCapsule(rRx, rRy, 0.02, ty, -0.03, ty, 0.011)
+                        );
+                    }
+
+                    // ----- MANTLE hanging above the beak -----
+                    let dome = sdCircle(px, py + 0.18, 0.46);
+                    let crown = sdCircle(px, py + 0.42, 0.24);
+                    let brow = sdCapsule(px, py, -0.28, -0.06, 0.28, -0.06, 0.15);
+                    let cheekL = sdCircle(px + 0.30, py - 0.10, 0.15);
+                    let cheekR = sdCircle(px - 0.30, py - 0.10, 0.15);
+                    let jowl = sdCapsule(px, py, -0.18, 0.16, 0.18, 0.16, 0.11);
+                    let mantle = smin(dome, crown, 0.12);
+                    mantle = smin(mantle, brow, 0.10);
+                    mantle = smin(mantle, cheekL, 0.08);
+                    mantle = smin(mantle, cheekR, 0.08);
+                    mantle = smin(mantle, jowl, 0.07);
+
+                    let finL = sdCapsule(px, py, -0.42, -0.22, -0.68, -0.02, 0.05);
+                    let finR = sdCapsule(px, py, 0.42, -0.22, 0.68, -0.02, 0.05);
+                    let finDist = Math.min(finL, finR);
+
+                    let wartDist = 10.0;
+                    const warts = [
+                        [-0.22, -0.34, 0.03], [0.22, -0.34, 0.03], [0.0, -0.48, 0.028],
+                        [-0.34, -0.12, 0.024], [0.34, -0.12, 0.024], [0.0, -0.22, 0.022]
+                    ];
+                    for (let w = 0; w < warts.length; w++) {
+                        wartDist = Math.min(wartDist, sdCircle(px - warts[w][0], py - warts[w][1], warts[w][2]));
+                    }
+
+                    let bioPulse = 0.016 + Math.sin(wt * 2 + px * 8) * 0.006;
+                    let bioDist = 10.0;
+                    const bios = [[-0.16, -0.28], [0.16, -0.28], [0, -0.40], [-0.28, -0.08], [0.28, -0.08], [0, -0.14]];
+                    for (let b = 0; b < bios.length; b++) {
+                        bioDist = Math.min(bioDist, sdCircle(px - bios[b][0], py - bios[b][1], bioPulse));
+                    }
+
+                    function eyeParts(ex, ey) {
+                        const edx = px - ex, edy = py - ey;
+                        const er = Math.sqrt(edx * edx + edy * edy);
+                        return {
+                            white: er - 0.10,
+                            iris: er - 0.058,
+                            pupil: Math.abs(edy - 0.018) - 0.016 + Math.max(0, Math.abs(edx) - 0.03),
+                            ring: Math.abs(er - 0.115) - 0.011
+                        };
+                    }
+                    const eyeL = eyeParts(-0.20, 0.00);
+                    const eyeR = eyeParts(0.20, 0.00);
+
+                    let c1 = sdCapsule(px, py, -0.16, -0.52, -0.22 + Math.sin(wt) * 0.05, -0.78 + Math.cos(wt) * 0.03, 0.024);
+                    let c2 = sdCapsule(px, py, 0.00, -0.56, Math.sin(wt + 1.1) * 0.06, -0.86, 0.026);
+                    let c3 = sdCapsule(px, py, 0.16, -0.52, 0.22 + Math.sin(wt + 2.2) * 0.05, -0.78 + Math.cos(wt + 1.4) * 0.03, 0.024);
+                    let crownT = Math.min(c1, c2, c3);
+
+                    let o1 = sdCapsule(px, py, -0.16, 0.20, -0.28 + Math.sin(wt) * 0.04, 0.42, 0.018);
+                    let o2 = sdCapsule(px, py, 0.16, 0.20, 0.28 + Math.sin(wt + 1.6) * 0.04, 0.42, 0.018);
+                    let o3 = sdCapsule(px, py, 0.00, 0.22, Math.sin(wt + 0.8) * 0.05, 0.46, 0.016);
+                    let oral = Math.min(o1, o2, o3);
+
+                    const beakDist = Math.min(leftBeak, rightBeak, serr);
+                    const headDist = Math.min(mantle, finDist, wartDist, bioDist, crownT, oral, eyeL.ring, eyeR.ring);
+                    dist = Math.min(beakDist, headDist, eyeL.white, eyeR.white);
+
+                    const eps = 0.025;
+                    if (dist < eps) {
+                        if (serr < eps) mat = 'serration';
+                        else if (leftBeak < eps || rightBeak < eps) mat = 'beak';
+                        else if (eyeL.white < 0 && eyeL.pupil < 0 && eyeL.iris < 0) mat = 'pupil';
+                        else if (eyeR.white < 0 && eyeR.pupil < 0 && eyeR.iris < 0) mat = 'pupil';
+                        else if (eyeL.white < 0 && eyeL.iris < 0) mat = 'iris';
+                        else if (eyeR.white < 0 && eyeR.iris < 0) mat = 'iris';
+                        else if (eyeL.white < 0 || eyeR.white < 0) mat = 'eye';
+                        else if (eyeL.ring < eps || eyeR.ring < eps) mat = 'eye_ring';
+                        else if (bioDist < eps) mat = 'bio';
+                        else if (oral < eps || crownT < eps) mat = 'oral';
+                        else if (wartDist < eps) mat = 'wart';
+                        else if (finDist < eps) mat = 'fin';
+                        else if (mantle < eps) mat = 'skin';
+
+                        if (Math.abs(leftAng) < 0.05 && Math.abs(rightAng) < 0.05) isSlash = true;
+                    }
+
+                    if (dist < eps) {
+                        let char = scaleChars[Math.floor(Math.random() * scaleChars.length)];
+                        let r = 200, g = 220, b = 220, a = 1.0;
+
+                        if (mat === 'beak') {
+                            const band = 0.78 + Math.sin((px + py) * 28) * 0.22;
+                            r = 210 * band; g = 170 * band; b = 90 * band;
+                            char = Math.sin(py * 40) > 0.55 ? '║' : '/';
+                            if (isSlash) { r = 255; g = 230; b = 160; char = 'X'; }
+                        } else if (mat === 'serration') {
+                            r = 240; g = 230; b = 200; char = '▾';
+                        } else if (mat === 'eye') {
+                            r = 210; g = 245; b = 230; char = '◎';
+                        } else if (mat === 'iris') {
+                            r = 40; g = 220; b = 200; char = '●';
+                        } else if (mat === 'pupil') {
+                            r = 5; g = 10; b = 18; char = '■';
+                        } else if (mat === 'eye_ring') {
+                            r = 80; g = 255; b = 230; char = 'O';
+                        } else if (mat === 'bio') {
+                            const flick = 0.65 + Math.sin(wt * 6 + px * 20) * 0.35;
+                            r = 40 * flick; g = 255 * flick; b = 230 * flick;
+                            char = Math.random() > 0.5 ? '✦' : '*';
+                        } else if (mat === 'oral') {
+                            const sh = 0.7 + Math.sin(px * 16 + wt * 3) * 0.3;
+                            r = 40 * sh; g = 150 * sh; b = 140 * sh;
+                            char = Math.random() > 0.6 ? '≈' : '~';
+                        } else if (mat === 'wart') {
+                            r = 50; g = 70; b = 55; char = '●';
+                        } else if (mat === 'fin') {
+                            const d = 0.55 + Math.abs(Math.sin(px * 10)) * 0.4;
+                            r = 20 * d; g = 90 * d; b = 100 * d;
+                            char = '≈';
+                        } else if (mat === 'skin') {
+                            const depth = 0.55 + Math.abs(Math.sin(px * 7 + py * 5)) * 0.45;
+                            const mott = Math.sin(px * 140.2 + py * 91.7);
+                            r = Math.max(0, 40 * depth + mott * 25 + 18);
+                            g = Math.max(0, 110 * depth + mott * 10);
+                            b = Math.max(0, 105 * depth + (1 - mott) * 20);
+                            if (Math.sin(px * 12 + py * 9) > 0.7) { r += 20; g += 25; char = '▓'; }
+                            else if (Math.sin(px * 5 - py * 7) > 0.65) char = '≈';
+                            else char = '#';
+                        }
+
+                        a *= (1.0 - dist / eps);
+                        if (isSlash && mat !== 'eye' && mat !== 'iris' && mat !== 'pupil') {
+                            r = Math.min(255, r + 90);
+                            g = Math.min(255, g + 130);
+                            b = Math.min(255, b + 120);
+                        }
+                        if (a > 0.01) {
+                            fctx.fillStyle = `rgba(${Math.floor(r)},${Math.floor(g)},${Math.floor(b)},${a})`;
+                            fctx.fillText(char, x, y);
+                        }
+                    } else if (dist < 0.085) {
+                        let glowA = (1.0 - dist / 0.085) * 0.45;
+                        if (isSlash) glowA *= 2.0;
+                        fctx.fillStyle = `rgba(${isSlash ? 200 : 40},${isSlash ? 255 : 220},${isSlash ? 240 : 210},${Math.min(1, glowA)})`;
+                        fctx.fillText('·', x, y);
+                    }
+                }
+            }
+            return cvs;
+        }
+
+        function computeBeakAngles(f) {
+            let leftAng, rightAng, breathOffset = 0;
+            // Left mandible: negative angle = visual CCW = swings LEFT (outward)
+            // Right mandible: positive angle = visual CW = swings RIGHT (outward)
+            if (f < IDLE_FRAMES) {
+                const bob = Math.sin((f / IDLE_FRAMES) * Math.PI * 2) * 0.02;
+                const open = 0.10 + bob;
+                leftAng = -open;
+                rightAng = open;
+                breathOffset = Math.sin((f / IDLE_FRAMES) * Math.PI * 2) * 0.012;
+            } else if (f < IDLE_FRAMES + WINDUP_FRAMES) {
+                const t = (f - IDLE_FRAMES) / WINDUP_FRAMES;
+                const easeIn = t * t;
+                const open = 0.55 + 0.38 * easeIn;
+                leftAng = -open;
+                rightAng = open;
+            } else if (f < IDLE_FRAMES + WINDUP_FRAMES + SNAP_FRAMES) {
+                const t = (f - (IDLE_FRAMES + WINDUP_FRAMES)) / SNAP_FRAMES;
+                const easeOut = 1 - (1 - t) * (1 - t) * (1 - t);
+                const open = 0.40 - 0.44 * easeOut;
+                leftAng = -open;
+                rightAng = open;
+            } else {
+                const recoverEnd = IDLE_FRAMES + WINDUP_FRAMES + SNAP_FRAMES + RECOVER_FRAMES;
+                if (f < recoverEnd) {
+                    const t = (f - (IDLE_FRAMES + WINDUP_FRAMES + SNAP_FRAMES)) / RECOVER_FRAMES;
+                    const e = t * (2 - t);
+                    const open = -0.04 + 0.14 * e;
+                    leftAng = -open;
+                    rightAng = open;
+                } else {
+                    const bf = f - recoverEnd;
+                    const pulse = Math.sin(bf / PULSE_FRAMES * Math.PI * 4);
+                    const open = 0.16 + pulse * 0.10;
+                    leftAng = -open;
+                    rightAng = open;
+                    breathOffset = Math.sin(bf / PULSE_FRAMES * Math.PI * 2) * 0.016;
+                }
+            }
+            return { leftAng, rightAng, breathOffset };
+        }
+
+        // ============================================================
+        // 4. CANVAS / INPUT
+        // ============================================================
+        let bossX = window.innerWidth / 2;
+        let bossY = Math.max(140, window.innerHeight * 0.16);
+        let targetBossX = bossX;
+        let targetBossY = bossY;
+        let patrolAngle = 0;
+        let isDashing = false;
+
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        function restBossY() {
+            return Math.max(130, Math.min(height * 0.22, 200));
+        }
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            if (!isDashing) {
+                targetBossY = restBossY();
+                bossY = restBossY();
+            }
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function mouthPos() {
+            return { x: bossX, y: bossY + 108 };
+        }
+
+        // ============================================================
+        // 5. LANE TELEGRAPHS — same vector + speed as the real attack
+        // ============================================================
+        const telegraphs = [];
+
+        function laneKinematics(x1, y1, x2, y2, speed) {
+            const dx = x2 - x1, dy = y2 - y1;
+            const dist = Math.max(1, Math.hypot(dx, dy));
+            const ux = dx / dist, uy = dy / dist;
+            const spd = Math.max(0.5, speed);
+            return {
+                x1, y1, x2, y2, dx, dy, dist, ux, uy,
+                vx: ux * spd, vy: uy * spd, speed: spd,
+                frames: Math.max(8, Math.round(dist / spd))
+            };
+        }
+
+        function spawnLaneTelegraph(x1, y1, x2, y2, speed, laneW, onComplete, extra) {
+            const k = laneKinematics(x1, y1, x2, y2, speed);
+            const el = document.createElement('div');
+            el.className = 'telegraph lane';
+            el.style.left = `${k.x1 - laneW / 2}px`;
+            el.style.top = `${k.y1}px`;
+            el.style.width = `${laneW}px`;
+            el.style.height = `${k.dist}px`;
+            const angleDeg = Math.atan2(k.dy, k.dx) * 180 / Math.PI - 90;
+            el.style.transform = `rotate(${angleDeg}deg)`;
+
+            const fill = document.createElement('div');
+            fill.className = 'telegraph-fill';
+            el.appendChild(fill);
+
+            const marks = document.createElement('div');
+            marks.className = 'telegraph-marks';
+            const nMarks = Math.max(3, Math.floor(k.dist / 58));
+            for (let i = 0; i < nMarks; i++) {
+                const s = document.createElement('div');
+                s.textContent = '▼';
+                marks.appendChild(s);
+            }
+            el.appendChild(marks);
+            document.body.appendChild(el);
+
+            telegraphs.push({
+                el, fill, kind: 'lane',
+                maxLife: k.frames, life: k.frames,
+                k, onComplete, extra: extra || null
+            });
+            return telegraphs[telegraphs.length - 1];
+        }
+
+        function spawnInstantWarning(x1, y1, x2, y2, laneW, durationFrames, onComplete, extra) {
+            const k = laneKinematics(x1, y1, x2, y2, 1);
+            const el = document.createElement('div');
+            el.className = 'telegraph instant';
+            el.style.left = `${k.x1 - laneW / 2}px`;
+            el.style.top = `${k.y1}px`;
+            el.style.width = `${laneW}px`;
+            el.style.height = `${k.dist}px`;
+            el.style.transform = `rotate(${Math.atan2(k.dy, k.dx) * 180 / Math.PI - 90}deg)`;
+
+            const fill = document.createElement('div');
+            fill.className = 'telegraph-fill';
+            fill.style.transform = 'scaleY(1)';
+            el.appendChild(fill);
+
+            const marks = document.createElement('div');
+            marks.className = 'telegraph-marks';
+            const nMarks = Math.max(4, Math.floor(k.dist / 46));
+            for (let i = 0; i < nMarks; i++) {
+                const s = document.createElement('div');
+                s.textContent = '▼';
+                marks.appendChild(s);
+            }
+            el.appendChild(marks);
+            document.body.appendChild(el);
+
+            const life = Math.max(16, durationFrames || 34);
+            telegraphs.push({
+                el, fill, kind: 'instant',
+                maxLife: life, life,
+                k, onComplete, extra: extra || null
+            });
+            return telegraphs[telegraphs.length - 1];
+        }
+
+        function clearTelegraphs() {
+            for (let i = 0; i < telegraphs.length; i++) {
+                if (telegraphs[i].el.isConnected) telegraphs[i].el.remove();
+            }
+            telegraphs.length = 0;
+        }
+
+        // ============================================================
+        // 6. GAME STATE
+        // ============================================================
+        let gameTime = 0;
+        let timelineStarted = false;
+        let currentPhase = -1;
+        let isBossDead = false;
+
+        let krakenState = 'idle';
+        let krakenFrame = 0;
+        let beakPhase = 'windup';
+        let nextAttackTime = 0;
+        let currentPattern = null;
+        let currentBurstSize = 0;
+        let currentSpeed = 1.0;
+        let currentScaleMin = 0.2;
+        let currentScaleMax = 0.4;
+
+        let prePhaseActive = true;
+        const mimics = [];
+        const HUNTER_COUNT = 12;
+        const ORBIT_RADIUS_BASE = 160;
+        const ORBIT_BREATH_AMP = 40;
+        const ORBIT_BREATH_SPEED = 0.04;
+        const ORBIT_SPEED = 0.02;
+        const HUNTER_SCALE = 0.15;
+        let breathTime = 0;
+        let activeSpecialCount = 0;
+        let attackClock = 0;
+        const pendingStrikes = [];
+        const activeBolts = [];
+
+        const phases = [
+            { time: 0,   text: "THE KRAKEN DESCENDS...", pattern: "tentacle_combo", cooldown: 3.2, burst: 8,  speed: 1.15, sMin: 0.20, sMax: 0.34, hits: 4, stagger: 22 },
+            { time: 30,  text: "BEAK SNAP!",             pattern: "beak_snap",      cooldown: 2.6, burst: 10, speed: 1.35, sMin: 0.20, sMax: 0.36 },
+            { time: 60,  text: "TENTACLE FLURRY!",       pattern: "tentacle_combo", cooldown: 2.8, burst: 12, speed: 1.45, sMin: 0.22, sMax: 0.40, hits: 6, stagger: 16 },
+            { time: 90,  text: "INK SPEW!",              pattern: "ink_spew",       cooldown: 2.6, burst: 14, speed: 1.55, sMin: 0.22, sMax: 0.40 },
+            { time: 120, text: "SWEEPING LASH!",         pattern: "sweep_lash",     cooldown: 2.5, burst: 12, speed: 1.65, sMin: 0.25, sMax: 0.44, hits: 3, stagger: 26 },
+            { time: 150, text: "CRUSHING COIL!",         pattern: "crushing_coil",  cooldown: 2.4, burst: 16, speed: 1.70, sMin: 0.26, sMax: 0.46 },
+            { time: 180, text: "ABYSSAL COMBO!",         pattern: "tentacle_combo", cooldown: 2.2, burst: 16, speed: 1.85, sMin: 0.30, sMax: 0.50, hits: 7, stagger: 13 },
+            { time: 210, text: "MAW LUNGE!",             pattern: "beak_snap",      cooldown: 2.0, burst: 16, speed: 2.00, sMin: 0.32, sMax: 0.55 },
+            { time: 240, text: "TENTACLE STORM!",        pattern: "tentacle_storm", cooldown: 1.8, burst: 20, speed: 2.15, sMin: 0.34, sMax: 0.60, hits: 9, stagger: 9 },
+            { time: 270, text: "INK TEMPEST!",           pattern: "ink_spew",       cooldown: 1.6, burst: 22, speed: 2.30, sMin: 0.36, sMax: 0.64 },
+            { time: 300, text: "THE COIL TIGHTENS!",     pattern: "crushing_coil",  cooldown: 1.5, burst: 24, speed: 2.40, sMin: 0.40, sMax: 0.70 },
+            { time: 330, text: "WHIRLPOOL GRASP!",       pattern: "whirlpool",      cooldown: 1.4, burst: 24, speed: 2.50, sMin: 0.42, sMax: 0.72 },
+            { time: 360, text: "LEVIATHAN SWEEP!",       pattern: "sweep_lash",     cooldown: 1.2, burst: 22, speed: 2.70, sMin: 0.48, sMax: 0.80, hits: 4, stagger: 16 },
+            { time: 390, text: "WORLD DROWNER!",         pattern: "tentacle_storm", cooldown: 1.0, burst: 32, speed: 3.00, sMin: 0.52, sMax: 0.88, hits: 11, stagger: 7 },
+            { time: 420, text: "THE DEEP DEVOURS!",      pattern: "beak_snap",      cooldown: 0.7, burst: 28, speed: 3.20, sMin: 0.58, sMax: 1.00 }
+        ];
+
+        function laneSpeed() {
+            return 7.2 * currentSpeed;
+        }
+
+        function cleanseAndHalt() {
+            if (isBossDead) return;
+            isBossDead = true;
+            for (let i = 0; i < mimics.length; i++) {
+                if (mimics[i].el && mimics[i].el.isConnected) mimics[i].el.remove();
+            }
+            mimics.length = 0;
+            pendingStrikes.length = 0;
+            activeBolts.length = 0;
+            resetTentacles();
+            clearTelegraphs();
+            const narrativeEl = document.getElementById('narrative');
+            if (narrativeEl) {
+                narrativeEl.innerText = "THE TIDE... RECEDES...";
+                narrativeEl.style.color = "#668888";
+                narrativeEl.style.borderColor = "rgba(80, 110, 120, 0.8)";
+                narrativeEl.style.webkitTextStroke = "2px #33444a";
+                narrativeEl.style.textShadow = "0 0 10px #000, 0 0 20px #446";
+            }
+        }
+
+        function startTimedPhases(reason) {
+            if (!prePhaseActive) return;
+            prePhaseActive = false;
+            timelineStarted = true;
+            nextAttackTime = gameTime + 1.4;
+            currentPhase = -1;
+            for (let i = mimics.length - 1; i >= 0; i--) {
+                if (mimics[i].isHunter) {
+                    const el = mimics[i].el;
+                    el.style.transition = 'opacity 0.4s';
+                    el.style.opacity = '0';
+                    setTimeout(() => { if (el.isConnected) el.remove(); }, 500);
+                    mimics.splice(i, 1);
+                }
+            }
+        }
+
+        const shatterObserver = new MutationObserver((mutations) => {
+            for (const m of mutations) {
+                if (m.type === 'attributes' && m.attributeName === 'class') {
+                    if (canvas.classList.contains('ws-shattered')) startTimedPhases('ws-shattered detected');
+                }
+            }
+        });
+        shatterObserver.observe(canvas, { attributes: true, attributeFilter: ['class'] });
+
+        // ============================================================
+        // 7. LIVE TENTACLES — ASCII SDF + spiral-curl / whiplash
+        // ============================================================
+        const TENTACLE_COUNT = 8;
+        const TENT_STEP = 7;
+        const TENT_CHARS = '▓#◇▒░≈~≡';
+        const tentacles = [];
+
+        function initTentacles() {
+            tentacles.length = 0;
+            for (let i = 0; i < TENTACLE_COUNT; i++) {
+                const t = TENTACLE_COUNT <= 1 ? 0.5 : i / (TENTACLE_COUNT - 1);
+                tentacles.push({
+                    id: i,
+                    side: t < 0.5 ? -1 : 1,
+                    t,
+                    segs: 20,
+                    length: 270 + Math.abs(t - 0.5) * 240 + (i % 2) * 28,
+                    waveAmp: 24 + Math.abs(t - 0.5) * 38,
+                    driftX: (t - 0.5) * 96,
+                    phase: i * 0.85,
+                    isClub: (i === 0 || i === TENTACLE_COUNT - 1),
+                    mode: 'idle',
+                    animT: 0,
+                    curl: 0,
+                    whipT: 0,
+                    headingX: 0,
+                    headingY: 1,
+                    lead: 0,
+                    pendingLane: null,
+                    tipX: 0, tipY: 0,
+                    lockedAttach: null,
+                    path: null,
+                    hold: 0,
+                    strikeTip: null
+                });
+            }
+        }
+
+        function resetTentacles() {
+            for (let i = 0; i < tentacles.length; i++) {
+                const t = tentacles[i];
+                t.mode = 'idle';
+                t.animT = 0;
+                t.curl = 0;
+                t.whipT = 0;
+                t.lead = 0;
+                t.pendingLane = null;
+                t.lockedAttach = null;
+                t.path = null;
+                t.hold = 0;
+                t.strikeTip = null;
+            }
+        }
+
+        function tentacleAttach(tent) {
+            return {
+                x: bossX + tent.driftX * 1.15,
+                y: bossY + 62
+            };
+        }
+
+        function pickIdleTentacle(preferSide) {
+            let best = null, bestScore = -1e9;
+            for (let i = 0; i < tentacles.length; i++) {
+                const t = tentacles[i];
+                if (t.mode !== 'idle') continue;
+                let score = Math.random();
+                if (preferSide && t.side === preferSide) score += 0.6;
+                if (score > bestScore) { bestScore = score; best = t; }
+            }
+            return best;
+        }
+
+        function bezier2(p0, p1, p2, t) {
+            const u = 1 - t;
+            return {
+                x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+                y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y
+            };
+        }
+
+        function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+        function smooth01(v) { v = clamp01(v); return v * v * (3 - 2 * v); }
+
+        function idlePose(attach, tent, time) {
+            const wave = Math.sin(time * 0.05 + tent.phase) * tent.waveAmp;
+            const wave2 = Math.cos(time * 0.033 + tent.phase * 1.4) * tent.waveAmp * 0.42;
+            const tip = { x: attach.x + wave, y: attach.y + tent.length + wave2 };
+            const ctrl = {
+                x: attach.x + wave * 0.72 + tent.side * 22,
+                y: attach.y + tent.length * 0.40
+            };
+            const pts = [];
+            for (let i = 0; i <= tent.segs; i++) pts.push(bezier2(attach, ctrl, tip, i / tent.segs));
+            return pts;
+        }
+
+        function spiralPose(attach, tent, curl) {
+            const segs = tent.segs;
+            const hx = tent.headingX, hy = tent.headingY;
+            const px = -hy * tent.side, py = hx * tent.side;
+            const c = clamp01(curl);
+            const coilR = 18 + (1 - c) * 48;
+            const cx = attach.x + px * (32 + 40 * c) + hx * 18;
+            const cy = attach.y + py * (18 + 16 * c) + hy * (26 + 10 * c);
+            const turns = 0.35 + 2.65 * c;
+            const startAng = Math.atan2(attach.y - cy, attach.x - cx);
+            const pts = [];
+            for (let i = 0; i <= segs; i++) {
+                const t = i / segs;
+                const theta = startAng + tent.side * t * turns * Math.PI * 2;
+                const r = coilR * (0.12 + t * (1.05 - 0.62 * c)) * (1 - 0.28 * t * c);
+                const sx = cx + Math.cos(theta) * r;
+                const sy = cy + Math.sin(theta) * r;
+                if (i === 0) {
+                    pts.push({ x: attach.x, y: attach.y });
+                } else if (t < 0.10) {
+                    const b = t / 0.10;
+                    pts.push({ x: attach.x + (sx - attach.x) * b, y: attach.y + (sy - attach.y) * b });
+                } else {
+                    pts.push({ x: sx, y: sy });
+                }
+            }
+            return pts;
+        }
+
+        function mixPoses(fromPts, toPts, paid, crackAmp, sidePerp) {
+            const pts = [];
+            const n = Math.min(fromPts.length, toPts.length);
+            for (let i = 0; i < n; i++) {
+                const t = n <= 1 ? 0 : i / (n - 1);
+                const m = smooth01((paid - t * 0.80) / 0.24);
+                const crack = (paid > 0.04 && paid < 0.97)
+                    ? Math.exp(-Math.pow((t - paid * 0.92) * 9.5, 2)) * crackAmp
+                    : 0;
+                pts.push({
+                    x: fromPts[i].x * (1 - m) + toPts[i].x * m + sidePerp.x * crack,
+                    y: fromPts[i].y * (1 - m) + toPts[i].y * m + sidePerp.y * crack
+                });
+            }
+            return pts;
+        }
+
+        function straightPose(attach, tent, extend) {
+            const pts = [];
+            for (let i = 0; i <= tent.segs; i++) {
+                const t = i / tent.segs;
+                const wobble = Math.sin(t * Math.PI * 3 + attackClock * 0.6) * 4 * (1 - t);
+                pts.push({
+                    x: attach.x + tent.headingX * t * extend - tent.headingY * tent.side * wobble,
+                    y: attach.y + tent.headingY * t * extend + tent.headingX * tent.side * wobble
+                });
+            }
+            return pts;
+        }
+
+        function tentaclePoints(tent, time) {
+            const attach = tent.lockedAttach || tentacleAttach(tent);
+            const idle = idlePose(attach, tent, time);
+
+            if (tent.mode === 'idle') return idle;
+
+            if (tent.mode === 'windup') {
+                return spiralPose(attach, tent, tent.curl);
+            }
+
+            const extend = tent.path ? tent.path.dist : tent.length;
+            const spiral = spiralPose(attach, tent, Math.max(0.72, tent.curl));
+            const taut = straightPose(attach, tent, extend);
+            const px = -tent.headingY * tent.side;
+            const py = tent.headingX * tent.side;
+
+            if (tent.mode === 'strike') {
+                // Stay coiled, then explode along the lane — whip crack
+                const u = clamp01(tent.whipT);
+                const paid = u < 0.38 ? u * 0.18 : 0.068 + Math.pow((u - 0.38) / 0.62, 1.55) * 0.932;
+                return mixPoses(spiral, taut, paid, 56, { x: px, y: py });
+            }
+
+            if (tent.mode === 'hold') {
+                const shiver = 1 + Math.sin(attackClock * 1.2) * 0.015;
+                const held = straightPose(attach, tent, extend * shiver);
+                return mixPoses(spiral, held, 1, 10, { x: px, y: py });
+            }
+
+            if (tent.mode === 'retract') {
+                const from = tent.strikeTip
+                    ? straightPose(attach, tent, Math.hypot(tent.strikeTip.x - attach.x, tent.strikeTip.y - attach.y))
+                    : taut;
+                return mixPoses(from, idle, smooth01(tent.animT), 8, { x: px, y: py });
+            }
+
+            return idle;
+        }
+
+        function armTentacle(tent, x1, y1, x2, y2, speed, burst, type, width, style) {
+            const k = laneKinematics(x1, y1, x2, y2, speed);
+            tent.lockedAttach = { x: x1, y: y1 };
+            tent.mode = 'windup';
+            tent.animT = 0;
+            tent.curl = 0;
+            tent.whipT = 0;
+            tent.headingX = k.ux;
+            tent.headingY = k.uy;
+            tent.hold = 0;
+            const w = width || (tent.isClub ? 80 : 58);
+            if (style === 'instant') {
+                tent.lead = 0;
+                tent.pendingLane = null;
+                spawnInstantWarning(k.x1, k.y1, k.x2, k.y2, w, 36, fireInstantWhip, {
+                    tentacle: tent, burst, type: 'snap_burst', scale: 1.05
+                });
+            } else {
+                tent.lead = 22;
+                tent.pendingLane = {
+                    k, burst, type: type || 'linear', width: w
+                };
+            }
+        }
+
+        function updateTentacles() {
+            attackClock++;
+            for (let i = 0; i < tentacles.length; i++) {
+                const t = tentacles[i];
+                if (t.mode === 'windup') {
+                    t.animT = Math.min(1, t.animT + 0.024);
+                    t.curl = t.animT * t.animT * (1.2 - 0.2 * t.animT);
+                    if (t.lead > 0) {
+                        t.lead--;
+                        if (t.lead === 0 && t.pendingLane) {
+                            const p = t.pendingLane;
+                            spawnLaneTelegraph(p.k.x1, p.k.y1, p.k.x2, p.k.y2, p.k.speed, p.width, fireLaneAttack, {
+                                tentacle: t, burst: p.burst, type: p.type
+                            });
+                            t.pendingLane = null;
+                        }
+                    }
+                } else if (t.mode === 'strike') {
+                    t.whipT = Math.min(1, t.whipT + 0.085);
+                    if (t.path) {
+                        const attach = t.lockedAttach || tentacleAttach(t);
+                        const reach = t.path.dist * t.whipT;
+                        t.tipX = attach.x + t.headingX * reach;
+                        t.tipY = attach.y + t.headingY * reach;
+                    }
+                    if (t.whipT >= 1) {
+                        t.mode = 'hold';
+                        t.hold = 10;
+                        t.strikeTip = { x: t.tipX, y: t.tipY };
+                        if (t.path) {
+                            t.tipX = t.path.x2;
+                            t.tipY = t.path.y2;
+                            t.strikeTip = { x: t.path.x2, y: t.path.y2 };
+                        }
+                        shockwaveLife = 16;
+                        shockwaveX = t.tipX;
+                        shockwaveY = t.tipY;
+                        impactShake();
+                    }
+                } else if (t.mode === 'hold') {
+                    t.hold--;
+                    if (t.hold <= 0) {
+                        t.mode = 'retract';
+                        t.animT = 0;
+                    }
+                } else if (t.mode === 'retract') {
+                    t.animT = Math.min(1, t.animT + 0.055);
+                    t.curl *= 0.86;
+                    if (t.animT >= 1) {
+                        t.mode = 'idle';
+                        t.lockedAttach = null;
+                        t.path = null;
+                        t.pendingLane = null;
+                        t.curl = 0;
+                    }
+                }
+            }
+        }
+
+        function tentRadius(tent, t) {
+            let r = (tent.isClub ? 16 : 12.5) * (1.08 - t * 0.70);
+            if (tent.isClub && t > 0.76) r = 15 + (t - 0.76) * 48;
+            return Math.max(4.5, r);
+        }
+
+        function drawAsciiTentacle(tent, pts) {
+            const charged = tent.mode === 'windup' || tent.mode === 'strike' || tent.mode === 'hold';
+            const whipping = tent.mode === 'strike';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '10px monospace';
+
+            for (let s = 0; s < pts.length - 1; s++) {
+                const t0 = s / (pts.length - 1);
+                const t1 = (s + 1) / (pts.length - 1);
+                const x1 = pts[s].x, y1 = pts[s].y;
+                const x2 = pts[s + 1].x, y2 = pts[s + 1].y;
+                const dx = x2 - x1, dy = y2 - y1;
+                const len = Math.hypot(dx, dy) || 1;
+                const r1 = tentRadius(tent, t0);
+                const r2 = tentRadius(tent, t1);
+                const steps = Math.max(1, Math.ceil(len / TENT_STEP));
+
+                for (let k = 0; k <= steps; k++) {
+                    const u = k / steps;
+                    const tt = t0 + (t1 - t0) * u;
+                    const cx = x1 + dx * u;
+                    const cy = y1 + dy * u;
+                    const cr = r1 + (r2 - r1) * u;
+                    const rowFlip = Math.floor((cy + attackClock * 0.2) / TENT_STEP) % 2;
+
+                    for (let ay = -cr; ay <= cr; ay += TENT_STEP) {
+                        const rowOff = ((Math.floor(ay / TENT_STEP) + rowFlip) % 2) * (TENT_STEP * 0.5);
+                        for (let ax = -cr + rowOff; ax <= cr; ax += TENT_STEP) {
+                            const d2 = ax * ax + ay * ay;
+                            if (d2 > cr * cr) continue;
+                            const edge = Math.sqrt(d2) / cr;
+                            const cellX = ((cx + ax) % 12 + 12) % 12;
+                            const cellY = ((cy + ay) % 14 + 14) % 14;
+                            const mott = Math.abs(Math.sin((cx + ax) * 0.11) * Math.cos((cy + ay) * 0.09));
+                            let depth = 0.52 + mott * 0.42;
+                            let rv, gv, bv, ch;
+
+                            if (charged) {
+                                const pulse = 0.75 + Math.sin(tt * 18 + attackClock * 0.35) * 0.25;
+                                rv = Math.floor((50 + 90 * pulse) * depth);
+                                gv = Math.floor((170 + 70 * pulse) * depth);
+                                bv = Math.floor((155 + 70 * pulse) * depth);
+                            } else {
+                                rv = Math.floor(40 * depth + 8);
+                                gv = Math.floor(118 * depth);
+                                bv = Math.floor(112 * depth);
+                            }
+
+                            if (cellY > 10) {
+                                rv = Math.floor(rv * 0.48);
+                                gv = Math.floor(gv * 0.48);
+                                bv = Math.floor(bv * 0.48);
+                                ch = '░';
+                            } else if (cellY < 3 && cellX > 3 && cellX < 9) {
+                                rv = Math.min(255, rv + 46);
+                                gv = Math.min(255, gv + 36);
+                                ch = '▬';
+                            } else if (mott > 0.62) {
+                                ch = '◆';
+                            } else if (mott > 0.34) {
+                                ch = '◇';
+                            } else if (whipping && edge < 0.45) {
+                                ch = Math.sin(tt * 30 + attackClock) > 0 ? '≈' : '~';
+                            } else {
+                                ch = TENT_CHARS[(s + k + Math.floor(cellX)) % TENT_CHARS.length];
+                            }
+
+                            const fade = 1.0 - edge * 0.42;
+                            rv = Math.floor(rv * fade);
+                            gv = Math.floor(gv * fade);
+                            bv = Math.floor(bv * fade);
+
+                            if (edge > 0.78) {
+                                ctx.fillStyle = charged
+                                    ? `rgba(140,255,240,${0.28 + (whipping ? 0.25 : 0)})`
+                                    : `rgba(40,160,150,0.22)`;
+                                ctx.fillText('·', cx + ax, cy + ay);
+                            } else {
+                                ctx.fillStyle = `rgba(${rv},${gv},${bv},0.94)`;
+                                ctx.fillText(ch, cx + ax, cy + ay);
+                            }
+                        }
+                    }
+                }
+
+                // Inner-edge suckers
+                if (s % 2 === 1 && t0 > 0.10 && t0 < 0.90) {
+                    const nl = len || 1;
+                    const suckR = Math.max(4, r1 * 0.38);
+                    const sx = x1 + (-dy / nl) * (r1 * 0.62) * tent.side;
+                    const sy = y1 + (dx / nl) * (r1 * 0.62) * tent.side;
+                    for (let ay = -suckR; ay <= suckR; ay += 5) {
+                        for (let ax = -suckR; ax <= suckR; ax += 5) {
+                            if (ax * ax + ay * ay > suckR * suckR) continue;
+                            const inner = (ax * ax + ay * ay) < suckR * suckR * 0.28;
+                            ctx.fillStyle = inner ? 'rgba(210,70,105,0.95)' : 'rgba(170,60,95,0.88)';
+                            ctx.fillText(inner ? '•' : '○', sx + ax, sy + ay);
+                        }
+                    }
+                }
+            }
+
+            // Whip-crack glyph burst along the uncoil front
+            if (tent.mode === 'strike' && tent.whipT > 0.35 && tent.whipT < 0.98) {
+                const fi = Math.min(pts.length - 1, Math.round(clamp01(tent.whipT) * (pts.length - 1)));
+                const p = pts[fi];
+                ctx.font = '14px monospace';
+                ctx.fillStyle = `rgba(200,255,240,${0.85})`;
+                ctx.fillText('✦', p.x, p.y);
+                ctx.font = '11px monospace';
+                ctx.fillStyle = 'rgba(120,255,230,0.7)';
+                ctx.fillText('≈', p.x + tent.headingX * 10, p.y + tent.headingY * 10);
+            }
+        }
+
+        function drawTentacles() {
+            ctx.save();
+            for (let i = 0; i < tentacles.length; i++) {
+                const tent = tentacles[i];
+                const pts = tentaclePoints(tent, attackClock);
+                if (pts.length < 2) continue;
+                drawAsciiTentacle(tent, pts);
+            }
+            ctx.restore();
+        }
+
+        initTentacles();
+
+        // ============================================================
+        // 8. ATTACK PATTERNS (telegraph kinematics === projectile kinematics)
+        // ============================================================
+        function spawnMinion(x, y, vx, vy, type, customScaleMult) {
+            const img = document.createElement('img');
+            img.src = emojiCache[Math.floor(Math.random() * emojiCache.length)];
+            const isTentBurst = (type === 'snap_burst');
+            img.className = 'matrix-image' + (isTentBurst ? ' tentacle-tint' : '');
+            img.setAttribute('data-ws-mimic', 'true');
+            activeSpecialCount++;
+
+            const depth = Math.random();
+            const baseScale = currentScaleMin + (1 - depth) * (currentScaleMax - currentScaleMin);
+            const scale = baseScale * (customScaleMult || 1.0);
+            const size = 180 * scale;
+            const zIndex = Math.floor(1000 + ((1 - depth) * 500));
+            const alpha = isTentBurst ? 0.42 : 1;
+
+            mimics.push({
+                el: img, x, y, vx, vy,
+                w: size, h: size, scale,
+                life: type === 'snap_burst' ? 70 : 320,
+                type, isHunter: false, spin: 0,
+                baseAlpha: alpha
+            });
+            img.style.cssText = `position:fixed; pointer-events:auto; width:${size}px; height:${size}px; z-index:${zIndex}; opacity:${alpha}; will-change:transform; backface-visibility:hidden;`;
+            document.body.appendChild(img);
+        }
+
+        function spawnLaneVolley(k, count, type, scaleMult) {
+            // Rigid convoy: same velocity as the telegraph, spaced backward along the lane
+            for (let i = 0; i < count; i++) {
+                const back = i * 18;
+                spawnMinion(k.x1 - k.ux * back, k.y1 - k.uy * back, k.vx, k.vy, type, scaleMult || 1.15);
+            }
+            activeBolts.push({
+                x: k.x1, y: k.y1, vx: k.vx, vy: k.vy,
+                x2: k.x2, y2: k.y2, life: k.frames + 4, max: k.frames + 4
+            });
+        }
+
+        function spawnPathBurst(k, count, scaleMult) {
+            // Instant stamp along the whole lash — kept smaller so the tentacle reads first
+            const n = Math.max(count || 6, Math.ceil(k.dist / 72));
+            const px = -k.uy, py = k.ux;
+            const magBase = currentSpeed * 3.4;
+            for (let i = 0; i < n; i++) {
+                const t = (i + 0.5) / n;
+                const sx = k.x1 + k.ux * k.dist * t + (Math.random() - 0.5) * 14;
+                const sy = k.y1 + k.uy * k.dist * t + (Math.random() - 0.5) * 14;
+                const mag = magBase + Math.random() * currentSpeed * 2.0;
+                const side = (i % 2 === 0) ? 1 : -1;
+                const spray = 0.18 + t * 0.28;
+                spawnMinion(
+                    sx, sy,
+                    px * side * mag + k.ux * mag * spray,
+                    py * side * mag + k.uy * mag * spray,
+                    'snap_burst',
+                    (scaleMult || 1.05) * (0.7 + t * 0.35)
+                );
+            }
+            activeBolts.push({
+                x: k.x1, y: k.y1, vx: k.ux * 14, vy: k.uy * 14,
+                x2: k.x2, y2: k.y2, life: 8, max: 8
+            });
+        }
+
+        function beginTentacleWhip(tent, k) {
+            if (!tent) return;
+            tent.mode = 'strike';
+            tent.whipT = 0;
+            tent.path = k;
+            tent.headingX = k.ux;
+            tent.headingY = k.uy;
+            tent.tipX = k.x1;
+            tent.tipY = k.y1;
+            tent.lockedAttach = tent.lockedAttach || tentacleAttach(tent);
+        }
+
+        function fireLaneAttack(tg) {
+            const k = tg.k;
+            const extra = tg.extra || {};
+            const count = extra.burst || Math.max(2, Math.ceil(currentBurstSize / 4));
+            const type = extra.type || 'linear';
+            if (extra.tentacle) beginTentacleWhip(extra.tentacle, k);
+            spawnLaneVolley(k, count, type, extra.scale || 1.2);
+        }
+
+        function fireInstantWhip(tg) {
+            const k = tg.k;
+            const extra = tg.extra || {};
+            const count = extra.burst || Math.max(8, currentBurstSize);
+            if (extra.tentacle) beginTentacleWhip(extra.tentacle, k);
+            spawnPathBurst(k, count, extra.scale || 1.05);
+        }
+
+        function armTentacleLane(tent, x2, y2, speed, burst, type, style) {
+            const origin = tentacleAttach(tent);
+            armTentacle(tent, origin.x, origin.y, x2, y2, speed, burst, type, null, style);
+        }
+
+        function queueSequentialStrikes(hits, stagger, targeting, instant) {
+            const spd = laneSpeed();
+            const per = instant
+                ? Math.max(8, currentBurstSize)
+                : Math.max(2, Math.ceil(currentBurstSize / Math.max(1, hits)));
+            for (let i = 0; i < hits; i++) {
+                pendingStrikes.push({
+                    delay: 2 + i * stagger,
+                    targeting,
+                    index: i,
+                    hits,
+                    speed: spd,
+                    burst: per,
+                    instant: !!instant
+                });
+            }
+        }
+
+        function resolveTarget(spec) {
+            const i = spec.index, n = spec.hits;
+            let x = mouseX, y = mouseY;
+            if (spec.targeting === 'line') {
+                x = width * (0.12 + 0.76 * ((n <= 1) ? 0.5 : i / (n - 1)));
+                y = mouseY + (Math.random() - 0.5) * 40;
+            } else if (spec.targeting === 'cross') {
+                x = mouseX + ((i % 2 === 0) ? -1 : 1) * (70 + i * 18);
+                y = mouseY + (i % 3 - 1) * 36;
+            } else if (spec.targeting === 'sweep') {
+                const dir = (Math.floor(i / 1) % 2 === 0) ? 1 : -1;
+                const yRow = Math.min(height - 80, Math.max(bossY + 180, mouseY - 40 + (i % 3) * 70));
+                return dir > 0
+                    ? { x2: width - 40, y2: yRow, prefer: -1, fromX: 50 }
+                    : { x2: 40, y2: yRow, prefer: 1, fromX: width - 50 };
+            } else {
+                // chase: each later hit tracks current mouse more tightly
+                const scatter = Math.max(8, 90 - i * 10);
+                x = mouseX + (Math.random() - 0.5) * scatter;
+                y = mouseY + (Math.random() - 0.5) * scatter * 0.7;
+            }
+            x = Math.max(50, Math.min(width - 50, x));
+            y = Math.max(bossY + 160, Math.min(height - 40, y));
+            return { x2: x, y2: y, prefer: x < bossX ? -1 : 1 };
+        }
+
+        function processPendingStrikes() {
+            for (let i = pendingStrikes.length - 1; i >= 0; i--) {
+                const s = pendingStrikes[i];
+                if (s.ink || s.spoke) continue;
+                s.delay--;
+                if (s.delay > 0) continue;
+                const tgt = resolveTarget(s);
+                const tent = pickIdleTentacle(tgt.prefer);
+                if (!tent) {
+                    s.delay = 6;
+                    continue;
+                }
+                const style = s.instant ? 'instant' : 'lane';
+                if (s.targeting === 'sweep' && tgt.fromX != null) {
+                    const attach = tentacleAttach(tent);
+                    armTentacle(tent, attach.x, attach.y, tgt.x2, tgt.y2, s.speed, s.burst, 'linear', 72, style);
+                } else {
+                    const origin = tentacleAttach(tent);
+                    const k0 = laneKinematics(origin.x, origin.y, tgt.x2, tgt.y2, s.speed);
+                    const endX = origin.x + k0.ux * (k0.dist + 170);
+                    const endY = origin.y + k0.uy * (k0.dist + 170);
+                    armTentacleLane(tent, endX, endY, s.speed, s.burst, 'linear', style);
+                }
+                pendingStrikes.splice(i, 1);
+            }
+        }
+
+        function startPattern(phase) {
+            pendingStrikes.length = 0;
+            currentPattern = phase.pattern;
+            currentBurstSize = phase.burst;
+            currentSpeed = phase.speed;
+            const hits = phase.hits || 4;
+            const stagger = phase.stagger || 16;
+            const spd = laneSpeed();
+
+            if (phase.pattern === 'tentacle_combo') {
+                krakenState = 'tentacle_combo';
+                queueSequentialStrikes(hits, stagger, 'chase', true);
+            } else if (phase.pattern === 'tentacle_storm') {
+                krakenState = 'tentacle_combo';
+                queueSequentialStrikes(hits, stagger, 'line', true);
+                for (let i = 0; i < Math.max(3, Math.floor(hits / 2)); i++) {
+                    pendingStrikes.push({
+                        delay: 8 + stagger * 2 + i * Math.max(8, stagger - 2),
+                        targeting: 'chase',
+                        index: i,
+                        hits: Math.max(3, Math.floor(hits / 2)),
+                        speed: spd,
+                        burst: Math.max(8, currentBurstSize),
+                        instant: true
+                    });
+                }
+            } else if (phase.pattern === 'sweep_lash') {
+                krakenState = 'tentacle_combo';
+                queueSequentialStrikes(hits, stagger, 'sweep');
+            } else if (phase.pattern === 'beak_snap') {
+                krakenState = 'beak_attack';
+                krakenFrame = IDLE_FRAMES;
+                beakPhase = 'windup';
+                isDashing = true;
+                targetBossX = Math.max(180, Math.min(width - 180, mouseX));
+                targetBossY = Math.max(restBossY(), Math.min(height * 0.42, mouseY - 220));
+                beginBeakLanes();
+            } else if (phase.pattern === 'ink_spew') {
+                krakenState = 'maw_pulse';
+                krakenFrame = 0;
+                beginInkLanes();
+            } else if (phase.pattern === 'crushing_coil') {
+                krakenState = 'tentacle_combo';
+                beginSpokeLanes(false);
+                queueSequentialStrikes(Math.max(3, Math.floor(hits / 2)), stagger + 6, 'chase', true);
+            } else if (phase.pattern === 'whirlpool') {
+                krakenState = 'maw_pulse';
+                krakenFrame = 0;
+                beginSpokeLanes(true);
+            }
+        }
+
+        function beginBeakLanes() {
+            const m = mouthPos();
+            const spd = laneSpeed();
+            const tx = mouseX, ty = Math.max(m.y + 140, mouseY);
+            // Center chomp — mouth straight through the player
+            const mid = laneKinematics(m.x, m.y, tx, ty, spd);
+            const endX = m.x + mid.ux * (mid.dist + 200);
+            const endY = m.y + mid.uy * (mid.dist + 200);
+            spawnLaneTelegraph(m.x, m.y, endX, endY, spd, 92, fireLaneAttack, {
+                burst: Math.max(3, Math.ceil(currentBurstSize / 3)), type: 'linear', scale: 1.35
+            });
+            // Mandible edges — same speed, slightly splayed, same origin
+            const a = Math.atan2(endY - m.y, endX - m.x);
+            for (const off of [-0.22, 0.22]) {
+                const x2 = m.x + Math.cos(a + off) * (mid.dist + 180);
+                const y2 = m.y + Math.sin(a + off) * (mid.dist + 180);
+                spawnLaneTelegraph(m.x, m.y, x2, y2, spd, 52, fireLaneAttack, {
+                    burst: Math.max(2, Math.ceil(currentBurstSize / 5)), type: 'linear'
+                });
+            }
+        }
+
+        function beginInkLanes() {
+            const m = mouthPos();
+            const spd = laneSpeed();
+            const base = Math.atan2(mouseY - m.y, mouseX - m.x);
+            const rays = Math.min(9, 5 + Math.floor(currentBurstSize / 10));
+            const spread = 0.55;
+            const per = Math.max(2, Math.ceil(currentBurstSize / rays));
+            for (let i = 0; i < rays; i++) {
+                const t = rays === 1 ? 0.5 : i / (rays - 1);
+                const ang = base + (t - 0.5) * spread * 2;
+                const x2 = m.x + Math.cos(ang) * 780;
+                const y2 = m.y + Math.sin(ang) * 780;
+                // slight sequential drip so it reads as a spew, same speed on every ray
+                const delay = i * 5;
+                pendingStrikes.push({
+                    delay,
+                    ink: true,
+                    x1: m.x, y1: m.y, x2, y2,
+                    speed: spd,
+                    burst: per
+                });
+            }
+        }
+
+        function beginSpokeLanes(tangential) {
+            const cx = mouseX, cy = Math.max(bossY + 180, mouseY);
+            const spd = laneSpeed();
+            const spokes = Math.min(14, 8 + Math.floor(currentBurstSize / 8));
+            const R = 300;
+            const per = Math.max(2, Math.ceil(currentBurstSize / spokes));
+            for (let i = 0; i < spokes; i++) {
+                const a = (Math.PI * 2 / spokes) * i + (tangential ? 0.35 : 0);
+                const x1 = cx + Math.cos(a) * R;
+                const y1 = cy + Math.sin(a) * R;
+                let x2 = cx, y2 = cy;
+                if (tangential) {
+                    x2 = cx + Math.cos(a + 1.2) * 20;
+                    y2 = cy + Math.sin(a + 1.2) * 20;
+                }
+                pendingStrikes.push({
+                    delay: i * 4,
+                    spoke: true,
+                    tentacle: null,
+                    x1, y1, x2, y2,
+                    speed: spd,
+                    burst: per
+                });
+            }
+        }
+
+        // process ink / spoke pending items that are not tentacle-combo chase items
+        function processSpecialPending() {
+            for (let i = pendingStrikes.length - 1; i >= 0; i--) {
+                const s = pendingStrikes[i];
+                if (!s.ink && !s.spoke) continue;
+                s.delay--;
+                if (s.delay > 0) continue;
+                if (s.ink) {
+                    spawnLaneTelegraph(s.x1, s.y1, s.x2, s.y2, s.speed, 48, fireLaneAttack, {
+                        burst: s.burst, type: 'linear', scale: 1.05
+                    });
+                } else if (s.spoke) {
+                    const tent = pickIdleTentacle(s.x1 < bossX ? -1 : 1);
+                    if (tent) {
+                        armTentacle(tent, s.x1, s.y1, s.x2, s.y2, s.speed, s.burst, 'linear', 52);
+                    } else {
+                        spawnLaneTelegraph(s.x1, s.y1, s.x2, s.y2, s.speed, 50, fireLaneAttack, {
+                            burst: s.burst, type: 'linear'
+                        });
+                    }
+                }
+                pendingStrikes.splice(i, 1);
+            }
+        }
+
+        function createHunter() {
+            const img = document.createElement('img');
+            img.setAttribute('data-ws-mimic', 'true');
+            activeSpecialCount++;
+            const angle = Math.random() * Math.PI * 2;
+            const data = {
+                el: img,
+                x: mouseX + Math.cos(angle) * ORBIT_RADIUS_BASE,
+                y: mouseY + Math.sin(angle) * ORBIT_RADIUS_BASE,
+                w: 180 * HUNTER_SCALE, h: 180 * HUNTER_SCALE,
+                scale: HUNTER_SCALE,
+                isHunter: true,
+                orbitAngle: (mimics.filter(m => m.isHunter).length * (Math.PI * 2 / HUNTER_COUNT)),
+                vx: 0, vy: 0, life: 99999
+            };
+            img.src = emojiCache[Math.floor(Math.random() * emojiCache.length)];
+            img.className = 'matrix-image';
+            img.style.cssText = `position:fixed; pointer-events:auto; width:180px; height:180px; z-index:1500; opacity:0.85; will-change:transform;`;
+            document.body.appendChild(img);
+            mimics.push(data);
+        }
+
+        function patternBusy() {
+            if (pendingStrikes.length > 0) return true;
+            if (telegraphs.length > 0) return true;
+            for (let i = 0; i < tentacles.length; i++) {
+                if (tentacles[i].mode !== 'idle') return true;
+            }
+            return false;
+        }
+
+        // ============================================================
+        // 9. FX + DRAW LOOP
+        // ============================================================
+        const bubbles = [];
+        function seedBubbles() {
+            bubbles.length = 0;
+            for (let i = 0; i < 30; i++) {
+                bubbles.push({
+                    x: Math.random() * (width || 800),
+                    y: Math.random() * (height || 600),
+                    r: 1 + Math.random() * 3,
+                    vy: -0.35 - Math.random() * 0.7,
+                    vx: (Math.random() - 0.5) * 0.3,
+                    a: 0.15 + Math.random() * 0.25
+                });
+            }
+        }
+        seedBubbles();
+
+        let shockwaveLife = 0, shockwaveX = 0, shockwaveY = 0;
+
+        function impactShake() {
+            const narr = document.getElementById('narrative-container');
+            let shakeCount = 0;
+            const maxShakes = 4;
+            const shakeInterval = setInterval(() => {
+                shakeCount++;
+                if (shakeCount >= maxShakes) {
+                    clearInterval(shakeInterval);
+                    if (narr) narr.style.transform = 'translateX(-50%)';
+                    document.body.style.transform = 'none';
+                    return;
+                }
+                const decay = 0.5 - shakeCount / maxShakes;
+                if (narr) {
+                    const ox = (Math.random() * 36 - 18) * decay;
+                    const oy = (Math.random() * 22 - 11) * decay;
+                    narr.style.transform = `translate(calc(-50% + ${ox}px), ${oy}px)`;
+                }
+                document.body.style.transform = `translate(${(Math.random() * 3 - 1.5) * decay}px, ${(Math.random() * 3 - 1.5) * decay}px)`;
+            }, 16);
+        }
+
+        function drawShockwave() {
+            if (shockwaveLife <= 0) return;
+            const t = 1 - shockwaveLife / 22;
+            const rad = 28 + t * 260;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(shockwaveX, shockwaveY, rad, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(160, 255, 240, ${0.42 * (1 - t)})`;
+            ctx.lineWidth = 4 * (1 - t) + 1;
+            ctx.stroke();
+            ctx.restore();
+            shockwaveLife--;
+        }
+
+        function drawBolts() {
+            for (let i = activeBolts.length - 1; i >= 0; i--) {
+                const b = activeBolts[i];
+                b.x += b.vx;
+                b.y += b.vy;
+                b.life--;
+                const a = Math.max(0, b.life / b.max);
+                ctx.save();
+                ctx.strokeStyle = `rgba(180, 255, 245, ${0.75 * a})`;
+                ctx.lineWidth = 6;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(b.x - b.vx * 3, b.y - b.vy * 3);
+                ctx.lineTo(b.x + b.vx * 1.2, b.y + b.vy * 1.2);
+                ctx.stroke();
+                ctx.restore();
+                if (b.life <= 0 || Math.hypot(b.x - b.x2, b.y - b.y2) < 18) activeBolts.splice(i, 1);
+            }
+        }
+
+        function drawBubbles() {
+            for (let i = 0; i < bubbles.length; i++) {
+                const b = bubbles[i];
+                b.y += b.vy;
+                b.x += b.vx + Math.sin(b.y * 0.02) * 0.15;
+                if (b.y < -10) { b.y = height + 10; b.x = Math.random() * width; }
+                ctx.beginPath();
+                ctx.strokeStyle = `rgba(160, 230, 240, ${b.a})`;
+                ctx.lineWidth = 1;
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        function drawKraken() {
+            if (!canvas.isConnected) return;
+            updateLogic();
+            if (isBossDead || canvas.classList.contains('ws-shattered') || canvas.style.display === 'none' || !canvas.hasAttribute('data-ws-mimic-boss')) {
+                if (!isBossDead && canvas.classList.contains('ws-shattered')) cleanseAndHalt();
+                requestAnimationFrame(drawKraken);
+                return;
+            }
+
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+            ctx.fillRect(0, 0, width, height);
+            ctx.globalCompositeOperation = 'source-over';
+
+            let frameToDraw = 0;
+            let shakeX = 0, shakeY = 0;
+            const globalShakeX = (Math.random() - 0.5) * 2.4;
+            const globalShakeY = (Math.random() - 0.5) * 2.4;
+
+            if (krakenState === 'idle' || krakenState === 'tentacle_combo') {
+                krakenFrame = (krakenFrame + 0.5) % IDLE_FRAMES;
+                frameToDraw = Math.floor(krakenFrame);
+                if (krakenState === 'tentacle_combo' && !patternBusy()) {
+                    krakenState = 'idle';
+                    isDashing = false;
+                    targetBossY = restBossY();
+                }
+            } else if (krakenState === 'beak_attack') {
+                if (beakPhase === 'windup') {
+                    krakenFrame += 0.75;
+                    const windupEnd = IDLE_FRAMES + WINDUP_FRAMES - 1;
+                    if (krakenFrame > windupEnd) krakenFrame = windupEnd;
+                    frameToDraw = Math.floor(krakenFrame);
+                    const lanesLeft = telegraphs.some(t => t.extra && !t.extra.tentacle);
+                    if (krakenFrame >= windupEnd && !lanesLeft) {
+                        beakPhase = 'snap';
+                        krakenFrame = IDLE_FRAMES + WINDUP_FRAMES;
+                        shockwaveLife = 20;
+                        const m = mouthPos();
+                        shockwaveX = m.x; shockwaveY = m.y;
+                        impactShake();
+                    }
+                } else {
+                    krakenFrame += 0.85;
+                    frameToDraw = Math.floor(krakenFrame);
+                    const attackEnd = IDLE_FRAMES + WINDUP_FRAMES + SNAP_FRAMES + RECOVER_FRAMES;
+                    if (frameToDraw >= attackEnd) {
+                        krakenState = 'idle';
+                        krakenFrame = 0;
+                        frameToDraw = 0;
+                        isDashing = false;
+                        targetBossY = restBossY();
+                    } else if (frameToDraw < IDLE_FRAMES + WINDUP_FRAMES + SNAP_FRAMES + 2) {
+                        shakeX = (Math.random() - 0.5) * 4;
+                        shakeY = (Math.random() - 0.5) * 4;
+                    }
+                }
+            } else if (krakenState === 'maw_pulse') {
+                const bfStart = IDLE_FRAMES + WINDUP_FRAMES + SNAP_FRAMES + RECOVER_FRAMES;
+                frameToDraw = bfStart + Math.floor(krakenFrame);
+                krakenFrame += 0.55;
+                if (krakenFrame >= PULSE_FRAMES && !patternBusy()) {
+                    krakenState = 'idle';
+                    krakenFrame = 0;
+                    frameToDraw = 0;
+                } else {
+                    if (krakenFrame >= PULSE_FRAMES) {
+                        krakenFrame = 0;
+                    }
+                    shakeX = (Math.random() - 0.5) * 1.2;
+                    shakeY = (Math.random() - 0.5) * 1.2;
+                }
+            }
+
+            // Freeze body movement while any tentacle is still whipping
+            let tentaclesBusy = false;
+            for (let ti = 0; ti < tentacles.length; ti++) {
+                if (tentacles[ti].mode !== 'idle') { tentaclesBusy = true; break; }
+            }
+
+            if (!isDashing && !tentaclesBusy && Math.random() < 0.012) {
+                patrolAngle += (Math.random() - 0.5) * 1.4;
+                targetBossX = mouseX + Math.sin(patrolAngle) * 120;
+                targetBossX = Math.max(200, Math.min(width - 200, targetBossX));
+                targetBossY = restBossY();
+            }
+
+            if (!tentaclesBusy) {
+                const moveSpeed = isDashing ? 0.14 : 0.045;
+                bossX += (targetBossX - bossX) * moveSpeed;
+                bossY += (targetBossY - bossY) * moveSpeed;
+            }
+
+            drawTentacles();
+
+            const finalFrame = krakenFrames[Math.min(frameToDraw, krakenFrames.length - 1)];
+            if (finalFrame) {
+                const bob = Math.sin(frameToDraw * SLITHER_SPEED) * 10;
+                ctx.save();
+                ctx.translate(bossX + shakeX + globalShakeX, bossY + shakeY + bob + globalShakeY);
+                ctx.drawImage(finalFrame, -HEAD_DRAW / 2, -HEAD_DRAW / 2, HEAD_DRAW, HEAD_DRAW);
+                ctx.restore();
+            }
+
+            drawBolts();
+            drawShockwave();
+            drawBubbles();
+
+            requestAnimationFrame(drawKraken);
+        }
+
+        // ============================================================
+        // 10. UPDATE LOGIC
+        // ============================================================
+        function updateLogic() {
+            if (typeof window.game !== 'undefined' && window.game) {
+                const remoteTime = window.game.time;
+                const isActive = window.game.active;
+
+                if (!isActive || (remoteTime < 0.5 && (isBossDead || !prePhaseActive))) {
+                    if (isBossDead || !prePhaseActive || gameTime > 0) {
+                        isBossDead = false;
+                        prePhaseActive = true;
+                        timelineStarted = false;
+                        gameTime = 0;
+                        currentPhase = -1;
+                        activeSpecialCount = 0;
+                        krakenState = 'idle';
+                        isDashing = false;
+                        pendingStrikes.length = 0;
+                        activeBolts.length = 0;
+                        resetTentacles();
+                        updateLogic._soloArm = 0;
+
+                        const narr = document.getElementById('narrative');
+                        const progBar = document.getElementById('progress-bar-fill');
+                        if (narr) {
+                            narr.innerText = "THE TRENCH AWAKENS";
+                            narr.style.color = "#c8fff6";
+                            narr.style.webkitTextStroke = "2px #006e78";
+                            narr.style.borderColor = "rgba(0, 220, 210, 0.75)";
+                        }
+                        if (progBar) progBar.style.width = "0%";
+
+                        for (let i = mimics.length - 1; i >= 0; i--) {
+                            if (mimics[i].el.isConnected) mimics[i].el.remove();
+                        }
+                        mimics.length = 0;
+                        clearTelegraphs();
+                        for (let i = 0; i < HUNTER_COUNT; i++) createHunter();
+                        canvas.classList.remove('ws-shattered', 'ws-mimic-hidden');
+                        canvas.style.display = '';
+                    }
+                } else {
+                    gameTime = remoteTime;
+                    if (gameTime > 0.5 && prePhaseActive) startTimedPhases("Sync");
+                }
+            } else if (timelineStarted && !prePhaseActive) {
+                gameTime += 0.016;
+            } else if (!timelineStarted && prePhaseActive && !window.game) {
+                if (typeof updateLogic._soloArm === 'undefined') updateLogic._soloArm = 0;
+                updateLogic._soloArm += 0.016;
+                if (updateLogic._soloArm > 2.0) startTimedPhases('standalone');
+            }
+
+            const progBar = document.getElementById('progress-bar-fill');
+            if (progBar) {
+                const percent = Math.min(100, (gameTime / 480) * 100);
+                progBar.style.width = percent + "%";
+                if (!prePhaseActive && !isBossDead) {
+                    progBar.style.boxShadow = `0 0 ${10 + Math.sin(gameTime * 10) * 5}px #00c8c0`;
+                }
+            }
+
+            if (!prePhaseActive && !isBossDead) {
+                let activePhase = phases[0];
+                for (let p of phases) if (gameTime >= p.time) activePhase = p;
+
+                if (currentPhase !== activePhase) {
+                    currentPhase = activePhase;
+                    currentScaleMin = activePhase.sMin;
+                    currentScaleMax = activePhase.sMax;
+                    const narrativeEl = document.getElementById('narrative');
+                    if (narrativeEl) {
+                        narrativeEl.innerText = activePhase.text;
+                        narrativeEl.style.transform = `skewX(${Math.random() * 10 - 5}deg)`;
+                        setTimeout(() => narrativeEl.style.transform = 'none', 200);
+                    }
+                }
+
+                if (krakenState === 'idle' && gameTime >= nextAttackTime) {
+                    nextAttackTime = gameTime + activePhase.cooldown;
+                    startPattern(activePhase);
+                }
+            }
+
+            processPendingStrikes();
+            processSpecialPending();
+            updateTentacles();
+
+            for (let i = telegraphs.length - 1; i >= 0; i--) {
+                const t = telegraphs[i];
+                t.life--;
+                const progress = 1 - (t.life / t.maxLife);
+                if (t.kind === 'instant') {
+                    if (t.fill) t.fill.style.transform = 'scaleY(1)';
+                } else if (t.kind === 'lane') {
+                    t.fill.style.transform = `scaleY(${progress})`;
+                } else {
+                    t.fill.style.transform = `scale(${progress})`;
+                }
+                if (t.life <= 0) {
+                    if (t.onComplete) t.onComplete(t);
+                    if (t.el.isConnected) t.el.remove();
+                    telegraphs.splice(i, 1);
+                }
+            }
+
+            breathTime += ORBIT_BREATH_SPEED;
+            const currentRadius = ORBIT_RADIUS_BASE + Math.sin(breathTime) * ORBIT_BREATH_AMP;
+
+            for (let i = mimics.length - 1; i >= 0; i--) {
+                const m = mimics[i];
+                if (m.isHunter) {
+                    m.orbitAngle += ORBIT_SPEED;
+                    const tX = mouseX + Math.cos(m.orbitAngle) * currentRadius;
+                    const tY = mouseY + Math.sin(m.orbitAngle) * currentRadius;
+                    m.x += (tX - m.x) * 0.1;
+                    m.y += (tY - m.y) * 0.1;
+                    m.el.style.transform = `translate3d(${m.x - 90}px, ${m.y - 90}px, 0) scale(${m.scale})`;
+                    continue;
+                }
+
+                // Linear attacks keep constant velocity — same heading & speed as the telegraph
+                if (m.type === 'snap_burst') {
+                    m.vx *= 0.88;
+                    m.vy *= 0.88;
+                    m.scale *= 0.92;
+                }
+
+                m.x += m.vx;
+                m.y += m.vy;
+                m.life--;
+                if (m.type === 'snap_burst') {
+                    const lifeFrac = Math.max(0, m.life / 70);
+                    m.el.style.opacity = String((m.baseAlpha || 0.42) * lifeFrac);
+                }
+                m.el.style.transform = `translate3d(${m.x - m.w / 2}px, ${m.y - m.h / 2}px, 0) scale(${m.scale})`;
+
+                const out = (m.x < -300 || m.x > width + 300 || m.y < -300 || m.y > height + 300);
+                if (m.life <= 0 || out) {
+                    if (m.el.getAttribute('data-ws-mimic') === 'true') activeSpecialCount--;
+                    m.el.remove();
+                    mimics.splice(i, 1);
+                }
+            }
+        }
+
+        // ============================================================
+        // 11. ASYNC INIT (head frames only — tentacles are live)
+        // ============================================================
+        function asyncBatchRender(callback) {
+            const BATCH_SIZE = 4;
+            const loadBar = document.getElementById('loading-bar-fill');
+            const loadStatus = document.getElementById('loading-status');
+            let done = 0;
+
+            function renderHeadBatch(startIdx) {
+                const end = Math.min(startIdx + BATCH_SIZE, totalFrames);
+                for (let f = startIdx; f < end; f++) {
+                    const a = computeBeakAngles(f);
+                    krakenFrames.push(renderKrakenFrame(a.leftAng, a.rightAng, a.breathOffset, f));
+                    done++;
+                }
+                const pct = Math.floor((done / totalFrames) * 100);
+                loadBar.style.width = pct + '%';
+                loadStatus.textContent = `Sculpting the descending maw... ${Math.min(end, totalFrames)}/${totalFrames}`;
+                if (end < totalFrames) setTimeout(() => renderHeadBatch(end), 16);
+                else {
+                    loadBar.style.width = '100%';
+                    loadStatus.textContent = 'The deep is ready.';
+                    setTimeout(callback, 280);
+                }
+            }
+            renderHeadBatch(0);
+        }
+
+        asyncBatchRender(() => {
+            const loadScreen = document.getElementById('loading-screen');
+            loadScreen.style.opacity = '0';
+            setTimeout(() => loadScreen.remove(), 500);
+            seedBubbles();
+            for (let i = 0; i < HUNTER_COUNT; i++) createHunter();
+            drawKraken();
+        });
+    </script>
+</body>
+
+</html>

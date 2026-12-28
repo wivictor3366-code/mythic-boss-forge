@@ -1,0 +1,520 @@
+import { useRef, useState } from 'react';
+import {
+  Download,
+  Droplets,
+  Flame,
+  RefreshCw,
+  RotateCcw,
+  SlidersHorizontal,
+  Swords,
+  Waves,
+  Wind,
+  Zap,
+} from 'lucide-react';
+import { COLOR_THEME_PRESETS, TEXT_SET_PRESETS } from '../engine/presets';
+import type {
+  ColorThemePreset,
+  CreatureId,
+  RebuildOptions,
+  TextSetMode,
+} from '../engine/types';
+
+interface BossArenaViewProps {
+  creature: CreatureId;
+  bossHtml: string;
+  bossTitle: string;
+  bossSubtitle: string;
+  activePresetId: string;
+  options: RebuildOptions;
+  textSetName: string;
+  theme: ColorThemePreset;
+  onSelectCreature: (creature: CreatureId) => void;
+  onChangeBossTitle: (title: string) => void;
+  onChangeBossSubtitle: (subtitle: string) => void;
+  onSelectTextPreset: (presetId: string) => void;
+  onChangeCustomChars: (chars: string) => void;
+  onChangeMode: (mode: TextSetMode) => void;
+  onChangeContrast: (contrast: number) => void;
+  onChangeThreshold: (threshold: number) => void;
+  onToggleInvert: () => void;
+  onSelectTheme: (themeId: string) => void;
+  onResetDefaults: () => void;
+  onDownloadBossHtml: () => void;
+}
+
+type BossCommand =
+  | 'TENTACLE_LASH'
+  | 'BARBED_SWEEP'
+  | 'INK_SPEW'
+  | 'CRUSHING_COIL'
+  | 'WHIRLPOOL'
+  | 'TIDAL_PILLARS'
+  | 'TRI_BITE'
+  | 'TAIL_WHIP'
+  | 'CLAW_STOMP'
+  | 'VENOM_DELUGE'
+  | 'TALON_LUNGE'
+  | 'GALE_BLAST'
+  | 'SKY_DIVE'
+  | 'ROAR_BURST'
+  | 'RESET';
+
+const KRAKEN_TRIGGERS: Array<{
+  cmd: BossCommand;
+  label: string;
+  icon: typeof Swords;
+}> = [
+  { cmd: 'TENTACLE_LASH', label: 'Tentacle Lash', icon: Swords },
+  { cmd: 'BARBED_SWEEP', label: 'Barbed Sweep', icon: Wind },
+  { cmd: 'INK_SPEW', label: 'Ink Spew', icon: Droplets },
+  { cmd: 'CRUSHING_COIL', label: 'Crushing Coil', icon: Zap },
+  { cmd: 'WHIRLPOOL', label: 'Whirlpool', icon: Waves },
+  { cmd: 'TIDAL_PILLARS', label: 'Tidal Pillars', icon: Flame },
+];
+
+const HYDRA_TRIGGERS: Array<{
+  cmd: BossCommand;
+  label: string;
+  icon: typeof Swords;
+}> = [
+  { cmd: 'TRI_BITE', label: 'Tri-Head Bite', icon: Swords },
+  { cmd: 'TAIL_WHIP', label: 'Tail Cleave', icon: Wind },
+  { cmd: 'CLAW_STOMP', label: 'Limb Trample', icon: Zap },
+  { cmd: 'VENOM_DELUGE', label: 'Venom Deluge', icon: Flame },
+];
+
+const GRIFFIN_TRIGGERS: Array<{
+  cmd: BossCommand;
+  label: string;
+  icon: typeof Swords;
+}> = [
+  { cmd: 'TALON_LUNGE', label: 'Talon Lunge', icon: Swords },
+  { cmd: 'GALE_BLAST', label: 'Gale Blast', icon: Wind },
+  { cmd: 'SKY_DIVE', label: 'Sky Dive', icon: Zap },
+  { cmd: 'ROAR_BURST', label: 'Roar Burst', icon: Flame },
+];
+
+export function BossArenaView({
+  creature,
+  bossHtml,
+  bossTitle,
+  bossSubtitle,
+  activePresetId,
+  options,
+  textSetName,
+  theme,
+  onSelectCreature,
+  onChangeBossTitle,
+  onChangeBossSubtitle,
+  onSelectTextPreset,
+  onChangeCustomChars,
+  onChangeMode,
+  onChangeContrast,
+  onChangeThreshold,
+  onToggleInvert,
+  onSelectTheme,
+  onResetDefaults,
+  onDownloadBossHtml,
+}: BossArenaViewProps) {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [lastTriggered, setLastTriggered] = useState<BossCommand | null>(null);
+  const [showVisualsPanel, setShowVisualsPanel] = useState(true);
+
+  const isKraken = creature === 'kraken';
+  const isHydra = creature === 'hydra';
+  const attackTriggers = isKraken
+    ? KRAKEN_TRIGGERS
+    : isHydra
+      ? HYDRA_TRIGGERS
+      : GRIFFIN_TRIGGERS;
+  const bakedFrameCount = isKraken || isHydra ? 64 : 62;
+  const fileSizeKb = Math.round(new Blob([bossHtml]).size / 1024);
+
+  const sendCommand = (cmd: BossCommand) => {
+    setLastTriggered(cmd === 'RESET' ? null : cmd);
+    iframeRef.current?.contentWindow?.postMessage(
+      { action: 'BOSS_ARENA_CMD', cmd },
+      '*'
+    );
+  };
+
+  return (
+    <section
+      aria-label="Standalone Boss File Builder and Live Arena Preview"
+      className="flex flex-col rounded-lg border border-white/8 bg-[#14171E] overflow-hidden"
+    >
+      {/* Top Bar: Boss Branding & Export */}
+      <div className="flex flex-col gap-3 border-b border-white/8 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <h1 className="font-display text-sm font-semibold text-[#F1F3F5]">
+              Standalone Boss Encounter File
+            </h1>
+            <span className="font-mono text-xs tabular-nums text-[#8E99AB]">
+              {bakedFrameCount} baked frames · {fileSizeKb} KB · {textSetName} · {theme.name}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-[#8E99AB]">
+            {isKraken
+              ? 'Single self-contained HTML arena pairing your rebuilt Kraken with 6 live coiling/whipping ASCII tentacles, exact vector-matched lane telegraphs, and abyssal tide patterns.'
+              : isHydra
+                ? 'Single self-contained HTML arena pairing your rebuilt 3-headed Hydra with jade-green VFX, exact head-origin kinematic lane telegraphs, tail lash, and seismic fissures.'
+                : 'Single self-contained HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and typewriter lore.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div
+            role="group"
+            aria-label="Select boss creature"
+            className="flex items-center rounded-md bg-[#0E1014] p-0.5 border border-white/8"
+          >
+            {(
+              [
+                { id: 'kraken', label: 'Kraken' },
+                { id: 'hydra', label: 'Hydra' },
+                { id: 'griffin', label: 'Griffin' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={creature === opt.id}
+                onClick={() => {
+                  setLastTriggered(null);
+                  onSelectCreature(opt.id);
+                }}
+                className={`rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  creature === opt.id
+                    ? 'bg-[#222733] text-[#F1F3F5]'
+                    : 'text-[#8E99AB] hover:text-[#D5DCE6]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={showVisualsPanel}
+            onClick={() => setShowVisualsPanel((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              showVisualsPanel
+                ? 'border-[#E5A93B]/65 bg-[#E5A93B]/12 text-[#F2C76E]'
+                : 'border-white/10 bg-[#181C24] text-[#D5DCE6] hover:bg-[#222733]'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Final HTML Visuals</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#181C24] px-3 py-2 text-xs font-medium text-[#D5DCE6] transition-colors hover:bg-[#222733] whitespace-nowrap shrink-0"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-[#9AA5B8]" aria-hidden="true" />
+            <span>Reload</span>
+          </button>
+          <button
+            type="button"
+            onClick={onDownloadBossHtml}
+            className="inline-flex items-center gap-2 rounded-md bg-[#E5A93B] px-4 py-2 text-xs font-semibold text-[#0E1014] transition-colors hover:bg-[#EEB954] whitespace-nowrap shrink-0"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Download Boss .html</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Boss Identity & Live Attack Trigger Strip */}
+      <div className="flex flex-col gap-3 border-b border-white/8 bg-[#101319] px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:w-[460px]">
+          <label className="flex items-center gap-2 text-xs text-[#9AA5B8]">
+            <span className="shrink-0 font-medium text-[#C9D1DF]">Title</span>
+            <input
+              type="text"
+              value={bossTitle}
+              maxLength={48}
+              onChange={(e) => onChangeBossTitle(e.target.value)}
+              placeholder={
+                isKraken
+                  ? 'Abyssal Kraken'
+                  : isHydra
+                    ? 'Venom Hydra'
+                    : 'Gilded Griffin'
+              }
+              className="min-w-0 flex-1 rounded-md border border-white/10 bg-[#0E1014] px-2.5 py-1.5 text-xs text-[#F1F3F5] placeholder:text-[#5F697D] focus:border-[#E5A93B] focus:outline-none"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-xs text-[#9AA5B8]">
+            <span className="shrink-0 font-medium text-[#C9D1DF]">Subtitle</span>
+            <input
+              type="text"
+              value={bossSubtitle}
+              maxLength={64}
+              onChange={(e) => onChangeBossSubtitle(e.target.value)}
+              placeholder={
+                isKraken
+                  ? 'Lash of the Abyssal Trench'
+                  : isHydra
+                    ? 'Tri-Headed Mire Sovereign'
+                    : 'Sovereign of the Sun Spire'
+              }
+              className="min-w-0 flex-1 rounded-md border border-white/10 bg-[#0E1014] px-2.5 py-1.5 text-xs text-[#F1F3F5] placeholder:text-[#5F697D] focus:border-[#E5A93B] focus:outline-none"
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[11px] font-medium text-[#8E99AB] whitespace-nowrap">
+            Test Pattern:
+          </span>
+          {attackTriggers.map(({ cmd, label, icon: Icon }) => {
+            const isActive = lastTriggered === cmd;
+            return (
+              <button
+                key={cmd}
+                type="button"
+                onClick={() => sendCommand(cmd)}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'border-[#E5A93B]/75 bg-[#E5A93B]/15 text-[#F2C76E]'
+                    : 'border-white/8 bg-[#14171E] text-[#C9D1DF] hover:border-white/18 hover:text-[#F1F3F5]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 text-[#E5A93B]" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => sendCommand('RESET')}
+            className="inline-flex items-center gap-1.5 rounded-md border border-white/8 bg-[#14171E] px-2.5 py-1.5 text-xs font-medium text-[#9AA5B8] transition-colors hover:border-white/18 hover:text-[#F1F3F5] whitespace-nowrap shrink-0"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Split: Live Sandboxed Preview + Final HTML Visual Customizer */}
+      <div className="flex flex-col lg:flex-row">
+        <div className="relative h-[520px] min-w-0 flex-1 bg-[#04070A] lg:h-[640px]">
+          <iframe
+            key={`${creature}-${reloadNonce}`}
+            ref={iframeRef}
+            title={`Live Standalone ${bossTitle} Encounter Preview`}
+            srcDoc={bossHtml}
+            className="h-full w-full border-0 block"
+          />
+        </div>
+
+        {showVisualsPanel && (
+          <aside
+            aria-label="Final HTML visual settings"
+            data-testid="boss-visual-customizer"
+            className="w-full border-t border-white/8 bg-[#101319] p-3.5 space-y-3 lg:w-[320px] lg:shrink-0 lg:border-t-0 lg:border-l lg:h-[640px] lg:overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[#F1F3F5]">
+                Final HTML Visuals
+              </h2>
+              <button
+                type="button"
+                onClick={onResetDefaults}
+                className="inline-flex items-center gap-1 text-[11px] text-[#8E99AB] hover:text-[#F1F3F5] whitespace-nowrap"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Defaults</span>
+              </button>
+            </div>
+
+            {/* 1. Text Set Picker */}
+            <div className="space-y-2">
+              <label
+                htmlFor="boss-textset-select"
+                className="block text-xs font-medium text-[#C9D1DF]"
+              >
+                Text Set
+              </label>
+              <select
+                id="boss-textset-select"
+                value={activePresetId}
+                onChange={(e) => {
+                  if (e.target.value !== 'custom') {
+                    onSelectTextPreset(e.target.value);
+                  }
+                }}
+                className="w-full rounded-md border border-white/12 bg-[#0E1014] px-2.5 py-2 text-xs text-[#F1F3F5] focus:border-[#E5A93B] focus:outline-none"
+              >
+                {TEXT_SET_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.samplePreview})
+                  </option>
+                ))}
+                {activePresetId === 'custom' && (
+                  <option value="custom">Custom Text Set</option>
+                )}
+              </select>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] text-[#9AA5B8]">Mode</span>
+                <div
+                  role="group"
+                  aria-label="Final HTML text mapping mode"
+                  className="flex items-center rounded bg-[#0E1014] p-0.5 border border-white/8"
+                >
+                  {(
+                    [
+                      { id: 'word-flow', label: 'Word Flow' },
+                      { id: 'ramp', label: 'Ramp' },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-pressed={options.mode === m.id}
+                      onClick={() => onChangeMode(m.id)}
+                      className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        options.mode === m.id
+                          ? 'bg-[#222733] text-[#F1F3F5]'
+                          : 'text-[#8E99AB] hover:text-[#D5DCE6]'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <input
+                type="text"
+                aria-label="Custom characters or phrase for final HTML"
+                value={options.mode === 'original' ? '' : options.chars}
+                disabled={options.mode === 'original'}
+                onChange={(e) => onChangeCustomChars(e.target.value)}
+                placeholder={
+                  options.mode === 'original'
+                    ? 'Switch to Word Flow or Ramp to edit'
+                    : 'Type phrase or glyph ramp...'
+                }
+                className="w-full rounded-md border border-white/12 bg-[#0E1014] px-2.5 py-1.5 font-mono text-xs text-[#F1F3F5] placeholder:text-[#5F697D] focus:border-[#E5A93B] focus:outline-none disabled:opacity-50"
+              />
+            </div>
+
+            {/* 2. Ink Palette Swatches */}
+            <div className="space-y-1.5 border-t border-white/8 pt-2.5">
+              <span className="block text-xs font-medium text-[#C9D1DF]">
+                Ink Palette &amp; Arena Color
+              </span>
+              <div className="grid grid-cols-1 gap-1">
+                {COLOR_THEME_PRESETS.map((preset) => {
+                  const isSelected = preset.id === theme.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => onSelectTheme(preset.id)}
+                      className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1 text-left transition-colors ${
+                        isSelected
+                          ? 'border-[#E5A93B]/75 bg-[#E5A93B]/10 text-[#F1F3F5]'
+                          : 'border-white/6 bg-[#14171E] text-[#B8C2D3] hover:border-white/15 hover:text-[#F1F3F5]'
+                      }`}
+                    >
+                      <span className="text-xs font-medium truncate">
+                        {preset.name}
+                      </span>
+                      <span className="flex items-center gap-1 shrink-0" aria-hidden="true">
+                        {preset.palette.map((hex) => (
+                          <span
+                            key={hex}
+                            className="h-3 w-3 rounded-[2px] border border-white/15"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. Shading, Trim & Invert */}
+            <div className="space-y-2.5 border-t border-white/8 pt-2.5">
+              <div>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <label htmlFor="boss-contrast-slider" className="text-[#C9D1DF]">
+                    Shading Contrast
+                  </label>
+                  <span className="font-mono tabular-nums text-[#9AA5B8]">
+                    {options.contrast.toFixed(2)}×
+                  </span>
+                </div>
+                <input
+                  id="boss-contrast-slider"
+                  type="range"
+                  min={0.6}
+                  max={1.8}
+                  step={0.05}
+                  value={options.contrast}
+                  onChange={(e) => onChangeContrast(Number(e.target.value))}
+                  className="h-1.5 w-full cursor-pointer accent-[#E5A93B]"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <label htmlFor="boss-trim-slider" className="text-[#C9D1DF]">
+                    Trim Wind Specks
+                  </label>
+                  <span className="font-mono tabular-nums text-[#9AA5B8]">
+                    {Math.round(options.minDensityThreshold * 100)}%
+                  </span>
+                </div>
+                <input
+                  id="boss-trim-slider"
+                  type="range"
+                  min={0}
+                  max={0.35}
+                  step={0.05}
+                  value={options.minDensityThreshold}
+                  onChange={(e) => onChangeThreshold(Number(e.target.value))}
+                  className="h-1.5 w-full cursor-pointer accent-[#E5A93B]"
+                />
+              </div>
+
+              <label className="flex items-center justify-between gap-2 text-xs text-[#C9D1DF] cursor-pointer">
+                <span>Invert Luminance Ramp</span>
+                <input
+                  type="checkbox"
+                  checked={options.invertDensity}
+                  onChange={onToggleInvert}
+                  className="h-4 w-4 accent-[#E5A93B]"
+                />
+              </label>
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Bottom Bank Summary */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 bg-[#101319] px-4 py-2.5 text-[11px] text-[#8E99AB]">
+        <span className="font-mono tabular-nums">
+          {isKraken
+            ? 'Baked Banks: Kraken Idle (16f) · Tentacle Lash (12f) · Barbed Sweep (12f) · Ink Spew (12f) · Maelstrom (12f) + 6 Live Tentacles'
+            : isHydra
+              ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Limb Trample (12f) · Venom Deluge (12f)'
+              : 'Baked Banks: Idle Wing Cycle (16f) · Talon Lunge (12f) · Gale Blast (12f) · Sky Dive (12f) · Roar Burst (10f)'}
+        </span>
+        <span>
+          Exact vector-matched lane telegraphs · Click inside arena to enable WebAudio SFX
+        </span>
+      </div>
+    </section>
+  );
+}

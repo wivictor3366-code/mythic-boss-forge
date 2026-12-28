@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Akkorokamui - Lash of the Crimson Bay</title>
+    <style>
+        :root {
+            --blood: #ff294f;
+            --amber: #ffd06a;
+            --abyss: #040109;
+            --flash: 0;
+            --flash-x: 50%;
+            --flash-y: 45%;
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--abyss);
+            color: #ffd7df;
+            font-family: "Courier New", monospace;
+            cursor: crosshair;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: -8%;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse at 50% -5%, rgba(132, 14, 48, 0.7), transparent 43%),
+                radial-gradient(ellipse at 15% 75%, rgba(35, 3, 58, 0.72), transparent 48%),
+                radial-gradient(ellipse at 88% 66%, rgba(64, 3, 38, 0.5), transparent 43%),
+                linear-gradient(180deg, #150311 0%, #05010a 50%, #020106 100%);
+            animation: abyssDrift 22s ease-in-out infinite alternate;
+        }
+
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 19;
+            pointer-events: none;
+            background:
+                repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(0, 0, 0, 0.17) 3px),
+                radial-gradient(circle at center, transparent 0%, rgba(4, 1, 9, 0.18) 46%, rgba(4, 1, 9, 0.9) 100%);
+        }
+
+        @keyframes abyssDrift {
+            from { transform: scale(1.04) translate3d(-1.5%, 0, 0); }
+            to { transform: scale(1.1) translate3d(1.5%, -1.5%, 0); }
+        }
+
+        #ruins {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.35;
+            background:
+                linear-gradient(86deg, transparent 8%, rgba(40, 17, 32, 0.7) 8.4%, rgba(10, 5, 14, 0.9) 10%, transparent 10.4%) 0 100% / 27% 44% no-repeat,
+                linear-gradient(94deg, transparent 85%, rgba(40, 17, 32, 0.6) 86%, rgba(10, 5, 14, 0.9) 89%, transparent 90%) 100% 100% / 34% 55% no-repeat,
+                linear-gradient(0deg, rgba(2, 1, 5, 0.95) 0%, rgba(8, 2, 12, 0.75) 11%, transparent 12%);
+        }
+
+        #boss-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            background: transparent;
+            filter: brightness(1.22) contrast(1.18)
+                drop-shadow(0 0 12px rgba(255, 36, 78, 0.65))
+                drop-shadow(0 0 28px rgba(100, 0, 52, 0.45));
+        }
+
+        #flash-veil {
+            position: fixed;
+            inset: 0;
+            z-index: 18;
+            pointer-events: none;
+            opacity: calc(var(--flash) * 0.72);
+            mix-blend-mode: screen;
+            background: radial-gradient(circle at var(--flash-x) var(--flash-y),
+                rgba(255, 228, 164, 0.68), rgba(255, 42, 78, 0.22) 26%, transparent 62%);
+        }
+
+        #brand {
+            position: fixed;
+            top: 20px;
+            left: 34px;
+            z-index: 40;
+            pointer-events: none;
+            text-shadow: 0 0 18px rgba(255, 40, 78, 0.55);
+        }
+
+        #brand .eyebrow {
+            margin: 0 0 5px;
+            color: rgba(255, 178, 192, 0.64);
+            font-family: Georgia, serif;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.48em;
+        }
+
+        #brand h1 {
+            margin: 0;
+            color: #ffe9ed;
+            font-family: Georgia, serif;
+            font-size: clamp(24px, 3.1vw, 44px);
+            font-weight: 900;
+            letter-spacing: 0.18em;
+        }
+
+        #brand .subtitle {
+            margin: 5px 0 0;
+            color: rgba(255, 212, 126, 0.72);
+            font-size: 10px;
+            letter-spacing: 0.35em;
+        }
+
+        #pattern-readout {
+            position: fixed;
+            top: 22px;
+            right: 34px;
+            z-index: 40;
+            text-align: right;
+            pointer-events: none;
+        }
+
+        #pattern-readout .label {
+            margin: 0;
+            color: rgba(255, 192, 204, 0.5);
+            font-size: 9px;
+            letter-spacing: 0.3em;
+        }
+
+        #pattern-readout .value {
+            margin: 4px 0 12px;
+            color: rgba(255, 229, 172, 0.9);
+            font-family: Georgia, serif;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+
+        #narrative-container {
+            position: fixed;
+            bottom: 21%;
+            left: 50%;
+            z-index: 50;
+            width: 92%;
+            transform: translateX(-50%);
+            text-align: center;
+            pointer-events: none;
+        }
+
+        #narrative {
+            display: inline-block;
+            padding: 15px 30px;
+            border: 2px solid rgba(255, 48, 82, 0.78);
+            color: #ffd9df;
+            background: rgba(28, 2, 12, 0.76);
+            box-shadow: 0 0 22px rgba(255, 22, 67, 0.2), inset 0 0 28px rgba(90, 0, 30, 0.32);
+            font-family: Georgia, serif;
+            font-size: clamp(25px, 4.3vw, 62px);
+            font-weight: 900;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            -webkit-text-stroke: 1.5px #ff294f;
+            text-shadow: 0 0 10px #000, 0 0 20px #ff294f, 0 0 44px #9a002e;
+            transition: color 0.4s, border-color 0.4s, opacity 0.4s;
+        }
+
+        #timer-container {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            z-index: 50;
+            width: min(420px, 84vw);
+            transform: translateX(-50%);
+            pointer-events: none;
+        }
+
+        #timer-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            color: rgba(255, 192, 204, 0.6);
+            font-size: 9px;
+            letter-spacing: 0.28em;
+        }
+
+        #progress-bar-bg {
+            height: 10px;
+            border: 1px solid rgba(255, 42, 76, 0.85);
+            background: rgba(55, 0, 18, 0.82);
+            overflow: hidden;
+        }
+
+        #progress-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #a90034, #ff3b59, #ffd05e);
+            box-shadow: 0 0 14px #ff294f;
+            transition: width 0.15s linear;
+        }
+
+        #timer-note {
+            margin: 8px 0 0;
+            color: rgba(255, 192, 204, 0.4);
+            font-size: 9px;
+            letter-spacing: 0.28em;
+            text-align: center;
+        }
+
+        #myth-note {
+            position: fixed;
+            bottom: 28px;
+            left: 28px;
+            z-index: 40;
+            max-width: 235px;
+            color: rgba(255, 192, 204, 0.31);
+            font-size: 9px;
+            line-height: 1.65;
+            letter-spacing: 0.15em;
+            pointer-events: none;
+        }
+
+        .mimic {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 25;
+            width: 42px;
+            height: 42px;
+            color: #ff5a76;
+            font-family: Georgia, serif;
+            font-size: 32px;
+            font-weight: 900;
+            line-height: 42px;
+            text-align: center;
+            pointer-events: auto;
+            will-change: transform, opacity;
+            text-shadow: 0 0 7px #ff294f, 0 0 18px #8a002b;
+        }
+
+        #loading-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background:
+                radial-gradient(circle at 50% 42%, rgba(255, 196, 72, 0.2) 0 3%, rgba(140, 17, 43, 0.35) 4% 15%, transparent 33%),
+                radial-gradient(circle at 50% 42%, #13030d 0, #050108 58%);
+            color: #ff6b82;
+            transition: opacity 0.55s;
+        }
+
+        #loading-eye {
+            width: min(260px, 55vw);
+            aspect-ratio: 1;
+            margin-bottom: -90px;
+            border-radius: 50%;
+            background:
+                radial-gradient(ellipse at 50% 50%, #08030a 0 7%, #3c170d 8% 10%, #ffd75f 11% 18%, #ff7a25 25%, #6e111f 41%, transparent 42%),
+                radial-gradient(circle, #9b1738, #21030f 64%);
+            filter: drop-shadow(0 0 26px rgba(255, 45, 76, 0.5));
+            opacity: 0.48;
+            animation: loadPulse 1.8s ease-in-out infinite;
+        }
+
+        #loading-kicker {
+            position: relative;
+            margin-bottom: 10px;
+            color: rgba(255, 224, 160, 0.7);
+            font-family: Georgia, serif;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.48em;
+        }
+
+        #loading-title {
+            position: relative;
+            margin-bottom: 28px;
+            color: #ff9aaa;
+            font-family: Georgia, serif;
+            font-size: clamp(28px, 5vw, 54px);
+            font-weight: 900;
+            letter-spacing: 0.16em;
+            text-align: center;
+            text-shadow: 0 0 14px #ff294f, 0 0 34px #8d002c;
+            animation: loadPulse 1.5s ease-in-out infinite;
+        }
+
+        #loading-bar-bg {
+            position: relative;
+            width: min(400px, 78vw);
+            height: 12px;
+            border: 1px solid #ff3156;
+            border-radius: 6px;
+            background: rgba(58, 2, 20, 0.9);
+            overflow: hidden;
+        }
+
+        #loading-bar-fill {
+            width: 0%;
+            height: 100%;
+            border-radius: 6px;
+            background: linear-gradient(90deg, #c00038, #ff405e, #ffd362);
+            box-shadow: 0 0 12px #ff294f;
+            transition: width 0.1s;
+        }
+
+        #loading-status {
+            position: relative;
+            margin-top: 14px;
+            color: rgba(255, 112, 138, 0.76);
+            font-size: 10px;
+            letter-spacing: 0.18em;
+        }
+
+        @keyframes loadPulse {
+            0%, 100% { opacity: 0.68; transform: scale(0.99); }
+            50% { opacity: 1; transform: scale(1.01); }
+        }
+
+        @media (max-width: 700px) {
+            #brand { top: 14px; left: 16px; }
+            #brand .eyebrow { font-size: 8px; letter-spacing: 0.3em; }
+            #brand .subtitle { font-size: 8px; letter-spacing: 0.22em; }
+            #pattern-readout, #myth-note { display: none; }
+            #narrative-container { bottom: 20%; }
+            #narrative { padding: 12px 16px; }
+            #timer-container { bottom: 18px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="ruins"></div>
+    <canvas id="boss-canvas" data-ws-mimic-boss="true"></canvas>
+    <div id="flash-veil"></div>
+
+    <header id="brand">
+        <p class="eyebrow">AINU KAMUY / STRAIT OF BLOOD</p>
+        <h1>AKKOROKAMUI</h1>
+        <p class="subtitle">LASH OF THE CRIMSON BAY</p>
+    </header>
+
+    <aside id="pattern-readout">
+        <p class="label">LEYLINE</p>
+        <p class="value" id="move-readout">GYRE</p>
+        <p class="label">PATTERN</p>
+        <p class="value" id="attack-readout">OMEN</p>
+    </aside>
+
+    <div id="narrative-container"><div id="narrative">THE BAY TURNS RED...</div></div>
+
+    <div id="timer-container">
+        <div id="timer-labels"><span>RED TIDE</span><span id="progress-text">0%</span></div>
+        <div id="progress-bar-bg"><div id="progress-bar-fill"></div></div>
+        <p id="timer-note">IT DOES NOT CHASE. THE TIDE ARRIVES.</p>
+    </div>
+
+    <p id="myth-note">"THE WATER TURNED TO BLOOD, AND THE STRINGS OF THE GOD ROSE FROM THE BAY."</p>
+
+    <div id="loading-screen">
+        <div id="loading-eye"></div>
+        <div id="loading-kicker">AWAKENING THE KAMUY</div>
+        <div id="loading-title">THE BAY TURNS RED</div>
+        <div id="loading-bar-bg"><div id="loading-bar-fill"></div></div>
+        <div id="loading-status">The deep inhales...</div>
+    </div>
+
+    <script>
+        // 1. Core math and canvas
+        const canvas = document.getElementById('boss-canvas');
+        const ctx = canvas.getContext('2d');
+        const narrative = document.getElementById('narrative');
+        const narrativeContainer = document.getElementById('narrative-container');
+        const progressFill = document.getElementById('progress-bar-fill');
+        const progressText = document.getElementById('progress-text');
+        const moveReadout = document.getElementById('move-readout');
+        const attackReadout = document.getElementById('attack-readout');
+
+        let width = 0, height = 0;
+        let bossX = 0, bossY = 0, targetX = 0, targetY = 0;
+
+        function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+        function lerp(a, b, t) { return a + (b - a) * t; }
+        function rand(a, b) { return a + Math.random() * (b - a); }
+        function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+        function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+        function sdCircle(px, py, r) { return Math.sqrt(px * px + py * py) - r; }
+        function sdEllipse(px, py, rx, ry) {
+            const q = Math.sqrt((px * px) / (rx * rx) + (py * py) / (ry * ry));
+            return (q - 1) * Math.min(rx, ry);
+        }
+        function sdCapsule(px, py, ax, ay, bx, by, r) {
+            const pax = px - ax, pay = py - ay, bax = bx - ax, bay = by - ay;
+            const dot = bax * bax + bay * bay;
+            const h = dot > 0 ? clamp((pax * bax + pay * bay) / dot, 0, 1) : 0;
+            const dx = pax - bax * h, dy = pay - bay * h;
+            return Math.sqrt(dx * dx + dy * dy) - r;
+        }
+        function smin(a, b, k) {
+            const h = Math.max(k - Math.abs(a - b), 0) / k;
+            return Math.min(a, b) - h * h * k * 0.25;
+        }
+        function resize() {
+            width = canvas.width = innerWidth;
+            height = canvas.height = innerHeight;
+            if (!bossX) { bossX = targetX = width * 0.5; bossY = targetY = height * 0.42; }
+        }
+        addEventListener('resize', resize);
+        resize();
+
+        // 2. Seven barbed tentacles. The beak is decorative; it never snaps.
+        const tentacles = [];
+        function resetTentacles() {
+            tentacles.length = 0;
+            for (let i = 0; i < 7; i++) {
+                const f = i / 6;
+                const angle = lerp(Math.PI * 0.15, Math.PI * 0.85, f);
+                const side = Math.abs(f - 0.5);
+                tentacles.push({
+                    id: i, restAngle: angle, length: 290 + side * 155 + (i % 2) * 38,
+                    width: 34 - side * 7, phase: i * 0.91,
+                    attachX: Math.cos(angle) * 82, attachY: 64 + Math.sin(angle) * 38,
+                    front: i >= 2 && i <= 4, state: 'idle', anim: 0,
+                    attackAngle: angle, impacted: false
+                });
+            }
+        }
+        resetTentacles();
+
+        function sampleTentacle(t, s, now) {
+            const ax = t.attachX, ay = t.attachY;
+            if (t.state === 'coil') {
+                const p = t.anim, spiral = s * Math.PI * 2.35 * p;
+                const radius = t.length * s * (1 - 0.73 * p);
+                const a = t.restAngle + spiral * 0.43 + p * 0.18;
+                return { x: ax + Math.cos(a) * radius, y: ay + Math.sin(a) * radius };
+            }
+            if (t.state === 'whip') {
+                const p = easeOutCubic(t.anim);
+                const extension = t.length * (1.02 + Math.sin(t.anim * Math.PI) * 0.25 + p * 0.24);
+                const curl = (s - 0.5) * (1.5 - p * 1.3) + Math.sin(s * Math.PI) * (1 - p) * 0.44;
+                const a = t.attackAngle + curl;
+                return { x: ax + Math.cos(a) * extension * s, y: ay + Math.sin(a) * extension * s };
+            }
+            if (t.state === 'slam') {
+                const p = t.anim;
+                const lift = p < 0.42 ? p / 0.42 : p < 0.56 ? 1 : Math.max(0, 1 - (p - 0.56) / 0.16);
+                const smash = p < 0.42 ? 0 : p < 0.58 ? (p - 0.42) / 0.16 : 1;
+                const out = t.length * (0.34 + smash * 0.72);
+                return { x: ax + Math.cos(t.attackAngle) * out * s,
+                    y: ay + Math.sin(t.attackAngle) * out * s * 0.28 - lift * 220 * s + smash * 230 * s };
+            }
+            const wave = Math.sin(now * 1.25 + t.phase) * 0.35 * s;
+            const curl = Math.sin(now * 1.9 + s * 4.5 + t.phase) * 0.38 * s;
+            const breathe = 0.92 + Math.sin(now * 0.82 + t.phase) * 0.07;
+            const a = t.restAngle + wave + curl;
+            const idle = { x: ax + Math.cos(a) * t.length * breathe * s, y: ay + Math.sin(a) * t.length * breathe * s };
+            if (t.state === 'recover') {
+                const fromA = t.attackAngle + (s - 0.5) * 0.25;
+                return { x: lerp(ax + Math.cos(fromA) * t.length * 0.72 * s, idle.x, t.anim),
+                    y: lerp(ay + Math.sin(fromA) * t.length * 0.72 * s, idle.y, t.anim) };
+            }
+            return idle;
+        }
+
+        function tentacleRadius(t, s) {
+            let r = t.width * (0.34 + 0.66 * Math.pow(1 - s, 0.7));
+            if (t.state === 'whip') r *= 0.86 + Math.sin(t.anim * Math.PI) * 0.2;
+            if (s > 0.9) r = Math.max(4, r * 0.52);
+            return r;
+        }
+
+        function commandLash(count, forcedAngles) {
+            let available = tentacles.filter(t => t.state === 'idle');
+            if (available.length < count) {
+                tentacles.forEach(t => { if (t.state === 'recover') { t.state = 'idle'; t.anim = 0; } });
+                available = tentacles.filter(t => t.state === 'idle');
+            }
+            available.sort(() => Math.random() - 0.5);
+            available.slice(0, count).forEach((t, i) => {
+                t.state = 'coil'; t.anim = 0; t.impacted = false;
+                t.attackAngle = forcedAngles ? forcedAngles[i % forcedAngles.length] : pick([0.12, 0.52, 0.9, 2.24, 2.62, 3.02]);
+            });
+        }
+
+        function commandSlam(count) {
+            tentacles.filter(t => t.state === 'idle').sort(() => Math.random() - 0.5).slice(0, count).forEach(t => {
+                t.state = 'slam'; t.anim = 0; t.impacted = false; t.attackAngle = t.restAngle;
+            });
+        }
+
+        function updateTentacles(dt) {
+            tentacles.forEach(t => {
+                if (t.state === 'idle') return;
+                const speed = t.state === 'coil' ? 1.85 : t.state === 'whip' ? 3.2 : t.state === 'slam' ? 1.55 : 1.25;
+                t.anim += dt * speed;
+                if (t.state === 'whip' && t.anim > 0.2 && !t.impacted) { t.impacted = true; lashImpact(t); }
+                if (t.state === 'slam' && t.anim > 0.56 && !t.impacted) { t.impacted = true; slamImpact(t); }
+                if (t.anim >= 1) {
+                    if (t.state === 'coil') { t.state = 'whip'; t.anim = 0; }
+                    else if (t.state === 'whip' || t.state === 'slam') { t.state = 'recover'; t.anim = 0; }
+                    else { t.state = 'idle'; t.anim = 0; }
+                }
+            });
+        }
+
+        // 3. SDF mantle rendered from text glyphs and cached offscreen.
+        const mantleCanvas = document.createElement('canvas');
+        mantleCanvas.width = mantleCanvas.height = 700;
+        const mctx = mantleCanvas.getContext('2d');
+        let mantleStamp = -1;
+        const scaleChars = ['#', '%', 'S', 's', '=', '@', 'x'];
+
+        function headSample(px, py, now) {
+            let mantle = sdEllipse(px, py + 0.02, 0.47, 0.54);
+            mantle = smin(mantle, sdCircle(px - 0.01, py + 0.3, 0.29), 0.1);
+            let crown = 10;
+            for (let i = 0; i < 7; i++) {
+                const a = -1.1 + i * 0.37, sway = Math.sin(now * 1.3 + i * 0.7) * 0.04;
+                const len = 0.25 + (i % 2) * 0.07 + (i === 3 ? 0.09 : 0);
+                const x0 = Math.sin(a) * 0.23, y0 = -0.43;
+                crown = Math.min(crown, sdCapsule(px, py, x0, y0, Math.sin(a + sway) * (0.23 + len), y0 - len * 0.88, 0.032));
+            }
+            let lappet = 10;
+            [-1, 1].forEach(side => {
+                const wave = Math.sin(now * 1.6 + side) * 0.045;
+                lappet = Math.min(lappet, sdCapsule(px, py, side * 0.36, -0.04, side * 0.61, 0.14 + wave, 0.04),
+                    sdCapsule(px, py, side * 0.34, 0.1, side * 0.56, 0.36 + wave, 0.027));
+            });
+            const ex = px - 0.09, ey = py + 0.055;
+            const eye = sdCircle(ex, ey, 0.145);
+            const eyeRing = Math.abs(Math.sqrt(ex * ex + ey * ey) - 0.175) - 0.015;
+            const pupil = sdCapsule(ex, ey, -0.072, 0.006, 0.072, -0.006, 0.026);
+            const glint = sdCircle(ex + 0.045, ey + 0.05, 0.021);
+            const beak = Math.min(sdCapsule(px, py, -0.02, 0.17, 0.09, 0.29, 0.032),
+                sdCapsule(px, py, -0.01, 0.23, 0.07, 0.36, 0.025));
+            let pore = 10;
+            for (let i = 0; i < 8; i++) {
+                const a = i * 0.76 + now * 0.04, r = 0.19 + (i % 3) * 0.065;
+                pore = Math.min(pore, sdCircle(px - Math.cos(a) * r, py - Math.sin(a) * r * 0.8 + 0.02, 0.011));
+            }
+            let smallEye = 10, smallPupil = 10;
+            [[-0.23, 0.1], [0.3, 0.13], [-0.12, 0.27], [0.18, 0.25]].forEach(p => {
+                smallEye = Math.min(smallEye, sdCircle(px - p[0], py - p[1], 0.039));
+                smallPupil = Math.min(smallPupil, sdCircle(px - p[0], py - p[1], 0.012));
+            });
+            const dist = Math.min(mantle, crown, lappet, eye, eyeRing, beak, pore, smallEye);
+            let mat = 'mantle';
+            if (pupil < 0.025 && eye < 0.02) mat = 'pupil';
+            else if (glint < 0.02 && eye < 0.02) mat = 'glint';
+            else if (eye < 0) mat = 'eye';
+            else if (eyeRing < 0.025) mat = 'eye_ring';
+            else if (smallPupil < 0.02) mat = 'small_pupil';
+            else if (smallEye < 0.025) mat = 'small_eye';
+            else if (crown < 0.025) mat = 'crown';
+            else if (beak < 0.025) mat = 'beak';
+            else if (lappet < 0.025) mat = 'lappet';
+            else if (pore < 0.02) mat = 'pore';
+            return { dist, mat };
+        }
+
+        function renderMantleFrame(now, flash) {
+            const stamp = Math.floor(now * 10) + (flash > 0.25 ? 10000 : 0);
+            if (stamp === mantleStamp) return;
+            mantleStamp = stamp;
+            mctx.clearRect(0, 0, 700, 700);
+            mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.font = '10px monospace';
+            const breath = 1 + Math.sin(now * 1.35) * 0.035;
+            for (let y = -300; y <= 300; y += 7) {
+                for (let x = -300; x <= 300; x += 7) {
+                    const px = x / 300 / breath, py = y / 300 / breath;
+                    const sample = headSample(px, py, now);
+                    if (sample.dist > 0.075) continue;
+                    let r = 215, g = 42, b = 72, a = 1, ch = '#';
+                    if (sample.dist >= 0.026) { a = (1 - sample.dist / 0.075) * 0.4; r = 255; g = 72; b = 92; ch = '.'; }
+                    else if (sample.mat === 'eye') { const f = 0.82 + Math.sin(now * 6 + px * 18) * 0.18; r = 255 * f; g = 210 * f; b = 65; ch = 'O'; }
+                    else if (sample.mat === 'eye_ring') { r = 255; g = 170; b = 65; ch = '0'; }
+                    else if (sample.mat === 'pupil') { r = 12; g = 5; b = 16; ch = '-'; }
+                    else if (sample.mat === 'glint') { r = 255; g = 250; b = 220; ch = '*'; }
+                    else if (sample.mat === 'small_eye') { r = 255; g = 145; b = 55; ch = 'o'; }
+                    else if (sample.mat === 'small_pupil') { r = 10; g = 4; b = 14; ch = '.'; }
+                    else if (sample.mat === 'crown') { const f = 0.84 + Math.sin(py * 42) * 0.16; r = 255 * f; g = 228 * f; b = 188 * f; ch = Math.sin(py * 50) > 0.5 ? 'I' : '|'; }
+                    else if (sample.mat === 'beak') { r = 66; g = 20; b = 28; ch = py > 0.28 ? 'v' : '^'; }
+                    else if (sample.mat === 'lappet') { const f = 0.7 + Math.sin(px * 16 + py * 10) * 0.3; r = 200 * f; g = 28 * f; b = 78 * f; ch = '~'; }
+                    else if (sample.mat === 'pore') { const f = 0.65 + Math.sin(now * 7 + px * 26) * 0.35; r = 70 * f; g = 220 * f; b = 210 * f; ch = '.'; }
+                    else {
+                        const depth = 0.58 + Math.abs(Math.sin(px * 9 + py * 7)) * 0.42;
+                        const grain = Math.sin(px * 123.4 + py * 567.8);
+                        r = Math.min(255, 205 * depth + grain * 25 + 32);
+                        g = Math.max(0, 36 * depth - Math.abs(grain) * 9); b = Math.max(22, 72 * depth + 18);
+                        ch = scaleChars[Math.abs(Math.floor((px + py) * 13)) % scaleChars.length];
+                    }
+                    r = Math.min(255, r + flash * 75); g = Math.min(255, g + flash * 42);
+                    mctx.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+                    mctx.fillText(ch, x + 350, y + 350);
+                }
+            }
+        }
+
+        function drawTentacle(t, now, flash) {
+            const points = [];
+            for (let i = 0; i <= 22; i++) points.push(sampleTentacle(t, i / 22, now));
+            ctx.beginPath(); ctx.moveTo(points[0].x, points[0].y);
+            points.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
+            ctx.strokeStyle = `rgba(${80 + flash * 80},2,30,0.82)`;
+            ctx.lineWidth = t.width * 1.55; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            points.slice(1).forEach((p, i) => {
+                const s = (i + 1) / 22, prev = points[i];
+                const dx = p.x - prev.x, dy = p.y - prev.y, len = Math.sqrt(dx * dx + dy * dy) || 1;
+                const nx = -dy / len, ny = dx / len, radius = tentacleRadius(t, s);
+                ctx.font = `${Math.max(8, 13 - s * 4)}px monospace`;
+                for (let off = -radius; off <= radius; off += 8) {
+                    const edge = Math.abs(off) / Math.max(1, radius);
+                    const groove = 0.62 + Math.abs(Math.sin(s * 15 + now + t.phase)) * 0.38;
+                    let cr = Math.min(255, 210 * groove + 32 + flash * 55), cg = 34 * groove + flash * 32, cb = 72 * groove;
+                    if (edge > 0.7) { cr *= 0.58; cg *= 0.45; cb *= 0.55; }
+                    let ch = edge < 0.2 ? '=' : pick(['#', 's', '%', 'x']);
+                    if (i % 3 === 0 && off > 3 && off < radius * 0.8 && s < 0.9) { ch = i % 2 ? 'o' : '0'; cr = 255; cg = 160; cb = 145; }
+                    if (s > 0.92) { ch = t.attackAngle < Math.PI / 2 ? '>' : '<'; cr = 255; cg = 230; cb = 190; }
+                    ctx.fillStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},0.94)`;
+                    ctx.fillText(ch, p.x + nx * off, p.y + ny * off);
+                }
+            });
+        }
+
+        function drawWebbing(now) {
+            ctx.font = '10px monospace'; ctx.textAlign = 'center';
+            for (let i = 0; i < tentacles.length - 1; i++) {
+                const a = sampleTentacle(tentacles[i], 0.17, now), b = sampleTentacle(tentacles[i + 1], 0.17, now);
+                for (let j = 0; j <= 7; j++) {
+                    const p = j / 7;
+                    ctx.fillStyle = `rgba(150,15,50,${0.25 + Math.sin(now * 2 + i) * 0.07})`;
+                    ctx.fillText(j % 2 ? '~' : '=', lerp(a.x, b.x, p), lerp(a.y, b.y, p) + Math.sin(p * 3 + now) * 4);
+                }
+            }
+        }
+
+        function drawOralArms(now, flash) {
+            ctx.font = '11px monospace'; ctx.textAlign = 'center';
+            for (let i = 0; i < 4; i++) for (let s = 0; s < 11; s++) {
+                const x = (i - 1.5) * 18 + Math.sin(now * 3 + i + s * 0.7) * (5 + s * 1.2), y = 73 + s * 10;
+                ctx.fillStyle = `rgba(${210 + flash * 35},${35 + s * 3},72,0.88)`;
+                ctx.fillText(s > 8 ? 's' : '~', x, y);
+            }
+        }
+
+        function drawMonster(now, flash, hidden) {
+            if (hidden > 0.94) return;
+            const scale = clamp(Math.min(width / 980, height / 720), 0.62, 1.08);
+            ctx.save(); ctx.translate(bossX, bossY); ctx.rotate(lean); ctx.scale(scale, scale); ctx.globalAlpha = 1 - hidden;
+            tentacles.forEach(t => { if (!t.front) drawTentacle(t, now, flash); });
+            drawWebbing(now); renderMantleFrame(now, flash); ctx.drawImage(mantleCanvas, -350, -350); drawOralArms(now, flash);
+            tentacles.forEach(t => { if (t.front) drawTentacle(t, now, flash); });
+            ctx.restore();
+        }
+
+        // 4. Telegraphs and DOM mimic shards
+        const telegraphs = [], mimics = [], shardChars = ['s', 'x', 'o', '~', '*', '0', '+'];
+        let scaleMin = 0.2, scaleMax = 0.4, currentSpeed = 1.2, currentBurst = 8;
+
+        function spawnTelegraph(x, y, w, h, shape, duration, trigger, angle) {
+            telegraphs.push({ x, y, w, h, shape, duration, life: duration, trigger, angle: angle || 0 });
+        }
+        function spawnMimic(x, y, vx, vy, type, sizeMult) {
+            const el = document.createElement('span');
+            el.className = 'mimic'; el.setAttribute('data-ws-mimic', 'true'); el.textContent = pick(shardChars);
+            document.body.appendChild(el);
+            const depth = Math.random(), baseScale = scaleMin + (1 - depth) * (scaleMax - scaleMin);
+            mimics.push({ el, x, y, vx, vy, type, scale: baseScale * (sizeMult || 1),
+                life: type === 'lash' ? 62 : type === 'hunter' ? 999999 : 330,
+                rot: rand(-1, 1), orbit: 0, radius: 0, isHunter: false });
+        }
+        function createHunter(i) {
+            spawnMimic(bossX, bossY, 0, 0, 'hunter', 0.75);
+            const m = mimics[mimics.length - 1];
+            m.isHunter = true; m.orbit = i / 10 * Math.PI * 2; m.radius = 145 + (i % 3) * 30; m.el.style.opacity = '0.82';
+        }
+        function clearMimics() { mimics.forEach(m => m.el.remove()); mimics.length = 0; }
+
+        function lashImpact(t) {
+            flash = 1; shakeNarrative();
+            for (let i = 0; i < Math.max(4, currentBurst / 2); i++) {
+                const s = 0.24 + i / Math.max(5, currentBurst / 2) * 0.72;
+                const p = sampleTentacle(t, s, absoluteTime), scale = clamp(Math.min(width / 980, height / 720), 0.62, 1.08);
+                const a = t.attackAngle + Math.PI / 2 * (i % 2 ? 1 : -1), mag = currentSpeed * 4.5 + Math.random() * currentSpeed * 2;
+                spawnMimic(bossX + p.x * scale, bossY + p.y * scale, Math.cos(a) * mag, Math.sin(a) * mag, 'lash', 1.7);
+            }
+        }
+        function slamImpact(t) {
+            flash = Math.max(flash, 0.85); shakeNarrative();
+            const p = sampleTentacle(t, 1, absoluteTime), scale = clamp(Math.min(width / 980, height / 720), 0.62, 1.08);
+            const x = bossX + p.x * scale, y = bossY + p.y * scale;
+            for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; spawnMimic(x, y, Math.cos(a) * currentSpeed * 4, Math.sin(a) * currentSpeed * 4, 'blood', 1.3); }
+        }
+
+        function drawTelegraphs(dt) {
+            for (let i = telegraphs.length - 1; i >= 0; i--) {
+                const t = telegraphs[i]; t.life -= dt;
+                const p = 1 - t.life / t.duration;
+                ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.angle); ctx.setLineDash([10, 8]);
+                ctx.lineWidth = 2.5; ctx.strokeStyle = `rgba(255,55,88,${0.45 + p * 0.45})`;
+                ctx.fillStyle = `rgba(255,30,70,${0.04 + p * 0.18})`; ctx.shadowColor = '#ff294f'; ctx.shadowBlur = 14;
+                if (t.shape === 'circle') {
+                    ctx.beginPath(); ctx.arc(0, 0, t.w / 2, 0, Math.PI * 2); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(0, 0, t.w / 2 * p, 0, Math.PI * 2); ctx.fill();
+                } else if (t.shape === 'ring') {
+                    ctx.beginPath(); ctx.arc(0, 0, t.w / 2, 0, Math.PI * 2); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(0, 0, t.w / 2 * p, 0, Math.PI * 2); ctx.stroke();
+                } else {
+                    ctx.strokeRect(-t.w / 2, -t.h / 2, t.w, t.h);
+                    if (t.shape === 'slash') ctx.fillRect(-t.w / 2, -t.h / 2, t.w * p, t.h);
+                    else ctx.fillRect(-t.w / 2, t.h / 2 - t.h * p, t.w, t.h * p);
+                }
+                ctx.restore();
+                if (t.life <= 0) { t.trigger(t.x, t.y); telegraphs.splice(i, 1); }
+            }
+        }
+
+        function updateMimics() {
+            for (let i = mimics.length - 1; i >= 0; i--) {
+                const m = mimics[i];
+                if (m.isHunter) {
+                    m.orbit += 0.018;
+                    const tx = bossX + Math.cos(m.orbit) * m.radius, ty = bossY + Math.sin(m.orbit) * m.radius * 0.62;
+                    m.x += (tx - m.x) * 0.1; m.y += (ty - m.y) * 0.1;
+                    m.el.style.transform = `translate3d(${m.x - 21}px,${m.y - 21}px,0) scale(${m.scale})`;
+                    continue;
+                }
+                if (m.type === 'lash') { m.vx *= 0.88; m.vy *= 0.88; m.scale *= 0.91; }
+                else if (m.type === 'ink') { m.vx *= 0.984; m.vy *= 0.984; m.vy -= 0.01; }
+                else if (m.type === 'hook') m.vy += 0.018;
+                else if (m.type === 'pillar') m.vy *= 0.99;
+                else if (m.type === 'spiral') {
+                    const a = Math.atan2(m.y - height / 2, m.x - width / 2) + 0.035, mag = Math.sqrt(m.vx * m.vx + m.vy * m.vy);
+                    m.vx = Math.cos(a + Math.PI) * mag; m.vy = Math.sin(a + Math.PI) * mag;
+                }
+                m.x += m.vx; m.y += m.vy; m.life--; m.rot += 0.04;
+                m.el.style.opacity = String(clamp(m.life / 45, 0, 1));
+                m.el.style.transform = `translate3d(${m.x - 21}px,${m.y - 21}px,0) rotate(${m.rot}rad) scale(${m.scale})`;
+                const out = m.x < -250 || m.x > width + 250 || m.y < -250 || m.y > height + 250;
+                if (m.life <= 0 || (out && m.life < 310)) { m.el.remove(); mimics.splice(i, 1); }
+            }
+        }
+
+        // 5. Fixed leyline movement: no mouse listener and no player tracking.
+        let moveMode = 'gyre', gyreAngle = 0.3, tideTime = 0, lean = 0, previousX = bossX;
+        let hiddenAmount = 0, sinkState = 'idle', sinkTimer = 0;
+        function leylinePoint() {
+            return { x: pick([0.24, 0.38, 0.5, 0.62, 0.76]) * width, y: pick([0.3, 0.42, 0.56, 0.68]) * height };
+        }
+        function updateMovement(dt) {
+            const cx = width * 0.5, cy = height * 0.42;
+            if (moveMode === 'planted') { targetX = cx; targetY = cy; }
+            else if (moveMode === 'gyre') {
+                gyreAngle += 0.32 * dt;
+                const radius = Math.min(width * 0.22, 220) + Math.sin(absoluteTime * 0.42) * 42;
+                targetX = cx + Math.cos(gyreAngle) * radius; targetY = cy + Math.sin(gyreAngle) * radius * 0.58;
+            } else if (moveMode === 'tide') {
+                tideTime += 0.3 * dt;
+                targetX = cx + Math.sin(tideTime) * width * 0.28; targetY = cy + Math.sin(tideTime * 2.05) * 65;
+            } else if (moveMode === 'lissajous') {
+                targetX = cx + Math.sin(absoluteTime * 0.38) * width * 0.25;
+                targetY = cy + Math.sin(absoluteTime * 0.25 + 1.15) * height * 0.15;
+            } else if (moveMode === 'sink_rise') {
+                if (sinkState === 'idle') {
+                    sinkTimer += dt; gyreAngle += 0.22 * dt;
+                    targetX = cx + Math.cos(gyreAngle) * Math.min(170, width * 0.2); targetY = cy + Math.sin(gyreAngle) * 85;
+                    if (sinkTimer > 4.4) { sinkState = 'sinking'; sinkTimer = 0; }
+                } else if (sinkState === 'sinking') {
+                    hiddenAmount = clamp(hiddenAmount + dt * 0.9, 0, 1); targetY += dt * 420;
+                    if (hiddenAmount >= 1) { sinkState = 'hidden'; sinkTimer = 0; const p = leylinePoint(); bossX = targetX = p.x; bossY = targetY = p.y + 90; }
+                } else if (sinkState === 'hidden') {
+                    sinkTimer += dt; if (sinkTimer > 0.55) { sinkState = 'rising'; sinkTimer = 0; }
+                } else {
+                    hiddenAmount = clamp(hiddenAmount - dt * 1.1, 0, 1); targetY -= dt * 170;
+                    if (hiddenAmount <= 0) { sinkState = 'idle'; sinkTimer = 0; }
+                }
+            }
+            const marginX = Math.min(220, width * 0.28);
+            targetX = clamp(targetX, marginX, width - marginX); targetY = clamp(targetY, 145, height - 150);
+            previousX = bossX;
+            bossX = lerp(bossX, targetX, moveMode === 'planted' ? 0.045 : 0.028);
+            bossY = lerp(bossY, targetY, moveMode === 'planted' ? 0.045 : 0.028);
+            lean = lerp(lean, clamp((bossX - previousX) * 0.045, -0.25, 0.25), 0.06);
+        }
+
+        // 6. Seven-minute escalating timeline.
+        const phases = [
+            { time: 0, text: 'THE BAY TURNS RED...', pattern: 'tentacle_lash', cooldown: 2.6, burst: 8, speed: 1.2, min: 0.2, max: 0.34, move: 'gyre' },
+            { time: 30, text: 'HOOK TIDE!', pattern: 'barbed_sweep', cooldown: 3.0, burst: 12, speed: 1.5, min: 0.2, max: 0.36, move: 'tide' },
+            { time: 60, text: 'INK VEIL!', pattern: 'ink_burst', cooldown: 2.5, burst: 16, speed: 1.8, min: 0.22, max: 0.4, move: 'lissajous' },
+            { time: 90, text: 'CROWN SLAM!', pattern: 'crown_slam', cooldown: 2.2, burst: 14, speed: 2.0, min: 0.24, max: 0.44, move: 'planted' },
+            { time: 120, text: 'WHIPLASH STORM!', pattern: 'tentacle_lash', cooldown: 1.9, burst: 14, speed: 1.9, min: 0.28, max: 0.5, move: 'gyre' },
+            { time: 150, text: 'DROWNING GYRE!', pattern: 'whirlpool', cooldown: 2.1, burst: 20, speed: 2.4, min: 0.3, max: 0.52, move: 'gyre' },
+            { time: 180, text: 'PILLARS OF THE DEEP!', pattern: 'tidal_pillars', cooldown: 2.0, burst: 18, speed: 2.4, min: 0.32, max: 0.55, move: 'tide' },
+            { time: 210, text: 'BARBED CRESCENT!', pattern: 'barbed_sweep', cooldown: 1.6, burst: 20, speed: 2.8, min: 0.34, max: 0.58, move: 'lissajous' },
+            { time: 240, text: 'CRIMSON LASH!', pattern: 'tentacle_lash', cooldown: 1.4, burst: 18, speed: 2.3, min: 0.38, max: 0.64, move: 'gyre' },
+            { time: 270, text: 'ABYSSAL INK!', pattern: 'ink_burst', cooldown: 1.5, burst: 28, speed: 3.0, min: 0.4, max: 0.68, move: 'sink_rise' },
+            { time: 300, text: 'SEVENFOLD SLAM!', pattern: 'crown_slam', cooldown: 1.3, burst: 24, speed: 3.2, min: 0.42, max: 0.72, move: 'planted' },
+            { time: 330, text: 'MAELSTROM!', pattern: 'whirlpool', cooldown: 1.2, burst: 36, speed: 3.4, min: 0.45, max: 0.76, move: 'gyre' },
+            { time: 360, text: 'THE BAY DEVOURS!', pattern: 'tidal_pillars', cooldown: 1.0, burst: 28, speed: 3.2, min: 0.5, max: 0.82, move: 'tide' },
+            { time: 390, text: 'WORLD TIDE!', pattern: 'barbed_sweep', cooldown: 0.85, burst: 40, speed: 3.8, min: 0.52, max: 0.88, move: 'lissajous' },
+            { time: 420, text: 'ROAR OF THE KAMUY!', pattern: 'tentacle_lash', cooldown: 0.55, burst: 26, speed: 3.2, min: 0.58, max: 1.0, move: 'sink_rise' }
+        ];
+        let absoluteTime = 0, gameTime = 0, timelineStarted = false, prePhaseActive = true;
+        let currentPhase = null, nextAttackTime = 0, isBossDead = false, flash = 0;
+
+        function startTimedPhases() {
+            if (!prePhaseActive) return;
+            prePhaseActive = false; timelineStarted = true; nextAttackTime = gameTime + 1.2;
+            mimics.filter(m => m.isHunter).forEach(m => { m.el.style.transition = 'opacity 0.4s'; m.el.style.opacity = '0'; });
+            setTimeout(() => { for (let i = mimics.length - 1; i >= 0; i--) if (mimics[i].isHunter) { mimics[i].el.remove(); mimics.splice(i, 1); } }, 460);
+        }
+        function resetEncounter() {
+            isBossDead = false; prePhaseActive = true; timelineStarted = false; gameTime = 0; currentPhase = null;
+            hiddenAmount = 0; sinkState = 'idle'; flash = 0;
+            narrative.textContent = 'KAMUY.'; narrative.style.color = '#ffd9df'; narrative.style.borderColor = 'rgba(255,48,82,0.78)';
+            clearMimics(); telegraphs.length = 0; resetTentacles();
+            for (let i = 0; i < 10; i++) createHunter(i);
+            canvas.classList.remove('ws-shattered', 'ws-mimic-hidden'); canvas.style.display = '';
+        }
+        function cleanseAndHalt() {
+            if (isBossDead) return;
+            isBossDead = true; clearMimics(); telegraphs.length = 0;
+            narrative.textContent = 'THE TIDE... RECEDES...'; narrative.style.color = '#99a0a8';
+            narrative.style.borderColor = 'rgba(130,130,145,0.7)'; narrative.style.webkitTextStroke = '1.5px #484c54';
+        }
+
+        function triggerPattern(phase) {
+            const b = phase.burst, speed = phase.speed;
+            if (phase.pattern === 'tentacle_lash') commandLash(gameTime > 240 ? 3 : gameTime > 100 ? 2 : 1);
+            else if (phase.pattern === 'barbed_sweep') {
+                const y = pick([0.31, 0.47, 0.63]) * height, dir = Math.random() > 0.5 ? 1 : -1;
+                spawnTelegraph(width / 2, y, width * 0.94, 110, 'slash', 1.0, (x, cy) => {
+                    for (let i = 0; i < b; i++) { const f = i / b, sx = dir > 0 ? f * width : (1 - f) * width; spawnMimic(sx, cy + rand(-18, 18), dir * speed * 6, rand(-0.6, 0.6), 'hook', 1.1); }
+                });
+                commandLash(Math.min(3, tentacles.filter(t => t.state === 'idle').length), [dir > 0 ? 0.08 : Math.PI - 0.08]);
+            } else if (phase.pattern === 'ink_burst') {
+                for (let i = 0; i < b; i++) { const a = i / b * Math.PI * 2 + gameTime, mag = speed * 3.5 + Math.random() * 1.4; spawnMimic(bossX, bossY, Math.cos(a) * mag, Math.sin(a) * mag, 'ink', 1.15); }
+            } else if (phase.pattern === 'crown_slam') {
+                const center = leylinePoint();
+                for (let i = 0; i < 5; i++) {
+                    const a = i / 5 * Math.PI * 2, tx = center.x + Math.cos(a) * 165, ty = center.y + Math.sin(a) * 115;
+                    spawnTelegraph(tx, ty, 165, 165, 'circle', 1.05, (x, y) => {
+                        const count = Math.ceil(b / 5);
+                        for (let j = 0; j < count; j++) { const aa = j / count * Math.PI * 2; spawnMimic(x, y, Math.cos(aa) * speed * 4, Math.sin(aa) * speed * 4, 'blood', 1.2); }
+                    });
+                }
+                commandSlam(Math.min(4, tentacles.filter(t => t.state === 'idle').length));
+            } else if (phase.pattern === 'whirlpool') {
+                const x = width * 0.5 + Math.sin(gameTime * 0.7) * Math.min(100, width * 0.12), y = height * 0.5 + Math.cos(gameTime * 0.45) * 45;
+                spawnTelegraph(x, y, 410, 410, 'ring', 1.15, (cx, cy) => {
+                    for (let i = 0; i < b; i++) { const a = i / b * Math.PI * 2; spawnMimic(cx + Math.cos(a) * 205, cy + Math.sin(a) * 205, -Math.cos(a) * speed * 4.2, -Math.sin(a) * speed * 4.2, 'spiral', 1.1); }
+                });
+                commandLash(Math.min(3, tentacles.filter(t => t.state === 'idle').length), [0.45, 1.55, 2.7]);
+            } else if (phase.pattern === 'tidal_pillars') {
+                const count = Math.min(6, 3 + Math.floor(gameTime / 140));
+                for (let i = 0; i < count; i++) {
+                    const x = (i + 0.5) / count * width + rand(-22, 22);
+                    spawnTelegraph(x, height * 0.67, 86, height * 0.62, 'column', 0.95, cx => {
+                        for (let j = 0; j < Math.ceil(b / count); j++) spawnMimic(cx + rand(-15, 15), height + 20, rand(-0.35, 0.35), -speed * 5.4 - j * 0.4, 'pillar', 1.15);
+                    });
+                }
+                commandSlam(Math.min(3, tentacles.filter(t => t.state === 'idle').length));
+            }
+        }
+
+        function setPhase(phase) {
+            currentPhase = phase; currentSpeed = phase.speed; currentBurst = phase.burst; scaleMin = phase.min; scaleMax = phase.max;
+            moveMode = phase.move; if (moveMode !== 'sink_rise') { sinkState = 'idle'; hiddenAmount = 0; }
+            narrative.textContent = phase.text; moveReadout.textContent = phase.move.replace(/_/g, ' '); attackReadout.textContent = phase.pattern.replace(/_/g, ' ');
+            narrative.style.transform = `skewX(${rand(-4, 4)}deg)`; setTimeout(() => { narrative.style.transform = 'none'; }, 190);
+        }
+
+        function updateTimeline(dt) {
+            if (window.game) {
+                const remoteTime = window.game.time, active = window.game.active;
+                if (!active || (remoteTime < 0.5 && (isBossDead || !prePhaseActive))) { if (isBossDead || !prePhaseActive || gameTime > 0) resetEncounter(); }
+                else { gameTime = remoteTime; if (gameTime > 0.5 && prePhaseActive) startTimedPhases(); }
+            } else if (timelineStarted && !prePhaseActive) gameTime += dt;
+            else if (prePhaseActive && absoluteTime > 3.2) startTimedPhases();
+            const percent = Math.min(100, gameTime / 480 * 100);
+            progressFill.style.width = `${percent}%`; progressText.textContent = `${Math.floor(percent)}%`;
+            if (!prePhaseActive && !isBossDead) {
+                let active = phases[0]; phases.forEach(p => { if (gameTime >= p.time) active = p; });
+                if (currentPhase !== active) setPhase(active);
+                if (gameTime >= nextAttackTime) { nextAttackTime = gameTime + active.cooldown; triggerPattern(active); }
+            }
+        }
+
+        // 7. Impacts and main draw loop
+        function shakeNarrative() {
+            let count = 0; const max = 6;
+            const id = setInterval(() => {
+                count++;
+                if (count >= max) { clearInterval(id); narrativeContainer.style.transform = 'translateX(-50%)'; document.body.style.transform = 'none'; return; }
+                const decay = 0.55 - count / max, ox = rand(-24, 24) * decay, oy = rand(-14, 14) * decay;
+                narrativeContainer.style.transform = `translate(calc(-50% + ${ox}px),${oy}px) rotate(${rand(-2, 2) * decay}deg)`;
+                document.body.style.transform = `translate(${rand(-2, 2) * decay}px,${rand(-2, 2) * decay}px)`;
+            }, 16);
+        }
+        function drawWaterDust(now) {
+            ctx.font = '11px monospace'; ctx.textAlign = 'center';
+            for (let i = 0; i < 30; i++) {
+                const x = ((now * (8 + i % 4) + i * 137) % (width + 40)) - 20;
+                const y = ((now * (14 + i % 5) + i * 91) % (height + 40)) - 20;
+                ctx.fillStyle = `rgba(255,92,124,${0.055 + (i % 5) * 0.022})`; ctx.fillText(i % 4 === 0 ? 'o' : '.', x, y);
+            }
+        }
+        let previousFrame = performance.now();
+        function draw(nowMs) {
+            const dt = Math.min(0.033, (nowMs - previousFrame) / 1000 || 0.016);
+            previousFrame = nowMs; absoluteTime += dt;
+            if (canvas.classList.contains('ws-shattered')) cleanseAndHalt();
+            updateTimeline(dt);
+            ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(255,255,255,0.38)'; ctx.fillRect(0, 0, width, height); ctx.globalCompositeOperation = 'source-over';
+            if (!isBossDead && canvas.style.display !== 'none' && canvas.hasAttribute('data-ws-mimic-boss')) {
+                updateMovement(dt); updateTentacles(dt); drawTelegraphs(dt); drawMonster(absoluteTime, flash, hiddenAmount); drawWaterDust(absoluteTime);
+            }
+            updateMimics(); flash = Math.max(0, flash - dt * 1.8);
+            document.documentElement.style.setProperty('--flash', String(flash));
+            document.documentElement.style.setProperty('--flash-x', `${bossX / Math.max(1, width) * 100}%`);
+            document.documentElement.style.setProperty('--flash-y', `${bossY / Math.max(1, height) * 100}%`);
+            requestAnimationFrame(draw);
+        }
+
+        // 8. Asset-free loading rite
+        const loading = document.getElementById('loading-screen');
+        const loadFill = document.getElementById('loading-bar-fill');
+        const loadStatus = document.getElementById('loading-status');
+        const loadStages = [[12, 'The clay of the bay darkens...'], [31, 'Binding the strings of the kamuy...'],
+            [52, 'Seven barbs take form...'], [73, 'The crown of Lotan settles...'],
+            [88, 'Ink fills the old channels...'], [100, 'The water is blood.']];
+        let loadIndex = 0;
+        function advanceLoad() {
+            const stage = loadStages[loadIndex++]; loadFill.style.width = `${stage[0]}%`; loadStatus.textContent = stage[1];
+            if (loadIndex < loadStages.length) setTimeout(advanceLoad, 150 + loadIndex * 45);
+            else setTimeout(() => {
+                loading.style.opacity = '0'; setTimeout(() => loading.remove(), 560);
+                for (let i = 0; i < 10; i++) createHunter(i);
+                requestAnimationFrame(draw);
+            }, 320);
+        }
+        setTimeout(advanceLoad, 120);
+    </script>
+</body>
+</html>
