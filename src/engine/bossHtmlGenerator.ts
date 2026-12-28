@@ -9,6 +9,10 @@ import {
   synthesizeKrakenAttackFrames,
 } from './krakenAttackSynthesizer';
 import { extractKrakenTentacleRibbons } from './krakenRig';
+import {
+  PHOENIX_ATTACK_PRESETS,
+  synthesizePhoenixAttackFrames,
+} from './phoenixAttackSynthesizer';
 import { FRAME_CLIP_PRESETS } from './presets';
 import { shadeToColor } from './remapper';
 import type { ColorThemePreset, CreatureId, RebuiltFrame } from './types';
@@ -104,6 +108,22 @@ export function resolveBossArenaPalette(theme: ColorThemePreset): BossArenaPalet
   ];
 
   switch (theme.id) {
+    case 'solar-inferno':
+      return {
+        bgCenter: '#2E0A04',
+        bgEdge: '#070101',
+        vignetteRgba: 'rgba(10, 1, 0, 0.88)',
+        scanlineRgba: 'rgba(255, 131, 43, 0.048)',
+        accentHex: '#FF832B',
+        accentBrightHex: '#FFF0A8',
+        accentRgb: '255, 131, 43',
+        dangerHex: '#FF3B1F',
+        dangerRgb: '255, 59, 31',
+        hudText: '#FFF3D6',
+        hudSubtle: 'rgba(255, 198, 132, 0.78)',
+        inkColors: makeInks('#FF6A1A', '#FFF4B8'),
+        isLight: false,
+      };
     case 'abyssal-trench':
       return {
         bgCenter: '#06202C',
@@ -327,6 +347,24 @@ export function decodeFrameCompact(
   };
 }
 
+const PHOENIX_STORY_PHASES = [
+  '"Ashes stir in the solar kiln—behold the undying flame of rebirth!"',
+  '"Hold fast! My beak draws breath for a sweeping flamethrower torrent!"',
+  '"Watch my wings fold into cinders… what dies in fire returns as supernova!"',
+  '"Twin wing firewalls sweep the horizon—leap the heat or burn to ash!"',
+  '"From zenith to floor, a solar comet carves straight through thy shadow!"',
+  '"Still standing amid falling embers? Fire always tests worthy gold."',
+  '"The ash cyclone tightens—every spark remembers the kiln that forged it!"',
+  '"Inhale the furnace… feel the pressurized flame jet sweep thy footing!"',
+  '"Fold to ash, spark the core, and witness a blinding supernova rebirth!"',
+  '"Every feather is scripted in living flame and molten memory."',
+  '"Ember rain falls from the crown while my pinions ignite the sky!"',
+  '"Think not the pyre fades—each collapse fuels a fiercer detonation!"',
+  '"Flamethrower, firewall, comet, and supernova—endure the full solar storm!"',
+  '"One final rebirth from the incandescent core—look not away!"',
+  '"Seven minutes inside the kiln… even the eternal flame bows before thee."',
+];
+
 const KRAKEN_STORY_PHASES = [
   '"The trench opens—feel my own coils uncurl from the abyssal floor."',
   '"Read the current before my tentacle cracks straight through thy footing!"',
@@ -390,19 +428,24 @@ export function generateBossHtml(options: BossHtmlOptions): string {
   const creature: CreatureId = options.creature ?? 'griffin';
   const { allRebuiltFrames, theme, textSetName } = options;
 
+  const isPhoenix = creature === 'phoenix';
   const isKraken = creature === 'kraken';
   const isHydra = creature === 'hydra';
 
-  const defaultTitle = isKraken
-    ? 'Abyssal Kraken'
-    : isHydra
-      ? 'Venom Hydra'
-      : 'Gilded Griffin';
-  const defaultSubtitle = isKraken
-    ? 'Lash of the Abyssal Trench'
-    : isHydra
-      ? 'Tri-Headed Mire Sovereign'
-      : 'Sovereign of the Sun Spire';
+  const defaultTitle = isPhoenix
+    ? 'Solar Phoenix'
+    : isKraken
+      ? 'Abyssal Kraken'
+      : isHydra
+        ? 'Venom Hydra'
+        : 'Gilded Griffin';
+  const defaultSubtitle = isPhoenix
+    ? 'Pyre of the Endless Rebirth'
+    : isKraken
+      ? 'Lash of the Abyssal Trench'
+      : isHydra
+        ? 'Tri-Headed Mire Sovereign'
+        : 'Sovereign of the Sun Spire';
 
   const bossTitle = (options.bossTitle ?? defaultTitle).trim() || defaultTitle;
   const bossSubtitle =
@@ -424,7 +467,37 @@ export function generateBossHtml(options: BossHtmlOptions): string {
   let refCols: number;
   let refRows: number;
 
-  if (isKraken) {
+  if (isPhoenix) {
+    const flamethrower = synthesizePhoenixAttackFrames(allRebuiltFrames, 'phoenix-flamethrower', false);
+    const supernova = synthesizePhoenixAttackFrames(allRebuiltFrames, 'phoenix-revive-supernova', false);
+    const wingBlaze = synthesizePhoenixAttackFrames(allRebuiltFrames, 'phoenix-wing-firewall', false);
+    const solarDive = synthesizePhoenixAttackFrames(allRebuiltFrames, 'phoenix-solar-dive', false);
+
+    atkBanks = {
+      idle: idleFrames,
+      flamethrower,
+      supernova,
+      wingBlaze,
+      solarDive,
+    };
+    fpsMap = {
+      idle: idleClip.recommendedFps,
+      flamethrower: PHOENIX_ATTACK_PRESETS[0].recommendedFps,
+      supernova: PHOENIX_ATTACK_PRESETS[1].recommendedFps,
+      wingBlaze: PHOENIX_ATTACK_PRESETS[2].recommendedFps,
+      solarDive: PHOENIX_ATTACK_PRESETS[3].recommendedFps,
+    };
+    attackOrder = [
+      'FLAMETHROWER',
+      'REVIVE_SUPERNOVA',
+      'WING_FIREWALL',
+      'SOLAR_DIVE',
+      'EMBER_RAIN',
+      'ASH_CYCLONE',
+    ];
+    refCols = flamethrower[0]?.cols ?? 148;
+    refRows = flamethrower[0]?.rows ?? 85;
+  } else if (isKraken) {
     const lash = synthesizeKrakenAttackFrames(allRebuiltFrames, 'kraken-tentacle-lash', false);
     const sweep = synthesizeKrakenAttackFrames(allRebuiltFrames, 'kraken-barbed-sweep', false);
     const ink = synthesizeKrakenAttackFrames(allRebuiltFrames, 'kraken-ink-spew', false);
@@ -536,21 +609,27 @@ export function generateBossHtml(options: BossHtmlOptions): string {
   const storyConfig = {
     slug: bossSlug,
     isLight: arenaPalette.isLight,
-    intro: isKraken
-      ? `"The abyssal trench opens—behold the coils of ${bossTitle}!"`
-      : isHydra
-        ? `"Three jade throats awaken—step into the mire of ${bossTitle}!"`
-        : `"Behold the gilded wings of ${bossTitle}—stand fast beneath the spire!"`,
-    defeat: isKraken
-      ? '"The tide recedes… the abyssal trench falls silent at last…"'
-      : isHydra
-        ? '"All three crowns sink… the jade mire grows still…"'
-        : '"The gilded wings fold into silence… the spire yields to thee…"',
-    phases: isKraken
-      ? KRAKEN_STORY_PHASES
-      : isHydra
-        ? HYDRA_STORY_PHASES
-        : GRIFFIN_STORY_PHASES,
+    intro: isPhoenix
+      ? `"The solar pyre ignites—behold the blazing rebirth of ${bossTitle}!"`
+      : isKraken
+        ? `"The abyssal trench opens—behold the coils of ${bossTitle}!"`
+        : isHydra
+          ? `"Three jade throats awaken—step into the mire of ${bossTitle}!"`
+          : `"Behold the gilded wings of ${bossTitle}—stand fast beneath the spire!"`,
+    defeat: isPhoenix
+      ? '"The supernova fades to warm embers… the undying flame rests at last…"'
+      : isKraken
+        ? '"The tide recedes… the abyssal trench falls silent at last…"'
+        : isHydra
+          ? '"All three crowns sink… the jade mire grows still…"'
+          : '"The gilded wings fold into silence… the spire yields to thee…"',
+    phases: isPhoenix
+      ? PHOENIX_STORY_PHASES
+      : isKraken
+        ? KRAKEN_STORY_PHASES
+        : isHydra
+          ? HYDRA_STORY_PHASES
+          : GRIFFIN_STORY_PHASES,
     extra: {},
     autoCycleSec: 0,
   };
@@ -562,11 +641,13 @@ export function generateBossHtml(options: BossHtmlOptions): string {
   const encodedPayloadJson = safeJsonForScriptTag(bankPayload);
   const storyConfigJson = safeJsonForScriptTag(storyConfig);
 
-  const faviconPath = isKraken
-    ? `<circle cx="32" cy="24" r="13" fill="none" stroke="${arenaPalette.accentHex}" stroke-width="3.5"/><path d="M18 35 Q12 48 16 54 M26 37 Q24 50 28 56 M38 37 Q40 50 36 56 M46 35 Q52 48 48 54" fill="none" stroke="${arenaPalette.accentBrightHex}" stroke-width="3" stroke-linecap="round"/>`
-    : isHydra
-      ? `<path d="M12 46 Q18 22 24 28 Q32 10 32 28 Q40 22 52 46" fill="none" stroke="${arenaPalette.accentHex}" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="24" r="3.5" fill="${arenaPalette.accentBrightHex}"/><circle cx="32" cy="14" r="4" fill="${arenaPalette.accentBrightHex}"/><circle cx="44" cy="24" r="3.5" fill="${arenaPalette.accentBrightHex}"/>`
-      : `<path d="M12 44 L22 18 L32 30 L42 18 L52 44 Z" fill="none" stroke="${arenaPalette.accentHex}" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="40" r="5" fill="${arenaPalette.accentBrightHex}"/>`;
+  const faviconPath = isPhoenix
+    ? `<path d="M8 38 Q18 14 32 28 Q46 14 56 38 Q44 34 32 52 Q20 34 8 38 Z" fill="none" stroke="${arenaPalette.accentHex}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="32" cy="24" r="5" fill="${arenaPalette.accentBrightHex}"/>`
+    : isKraken
+      ? `<circle cx="32" cy="24" r="13" fill="none" stroke="${arenaPalette.accentHex}" stroke-width="3.5"/><path d="M18 35 Q12 48 16 54 M26 37 Q24 50 28 56 M38 37 Q40 50 36 56 M46 35 Q52 48 48 54" fill="none" stroke="${arenaPalette.accentBrightHex}" stroke-width="3" stroke-linecap="round"/>`
+      : isHydra
+        ? `<path d="M12 46 Q18 22 24 28 Q32 10 32 28 Q40 22 52 46" fill="none" stroke="${arenaPalette.accentHex}" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="24" r="3.5" fill="${arenaPalette.accentBrightHex}"/><circle cx="32" cy="14" r="4" fill="${arenaPalette.accentBrightHex}"/><circle cx="44" cy="24" r="3.5" fill="${arenaPalette.accentBrightHex}"/>`
+        : `<path d="M12 44 L22 18 L32 30 L42 18 L52 44 Z" fill="none" stroke="${arenaPalette.accentHex}" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="40" r="5" fill="${arenaPalette.accentBrightHex}"/>`;
 
   const faviconSvg = encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${arenaPalette.bgEdge}"/>${faviconPath}</svg>`
@@ -1347,7 +1428,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
 </head>
 <body data-ws-mimic-boss="true">
   <div id="loading-screen">
-    <div id="loading-sigil" aria-hidden="true">${isKraken ? '◈' : isHydra ? '❖' : '✦'}</div>
+    <div id="loading-sigil" aria-hidden="true">${isPhoenix ? '☀' : isKraken ? '◈' : isHydra ? '❖' : '✦'}</div>
     <div id="loading-title">${escapedTitle}</div>
     <div id="loading-bar-bg"><div id="loading-bar-fill"></div></div>
     <div id="loading-status">FORGING ${creature.toUpperCase()} SPRITE BANKS...</div>
@@ -1359,8 +1440,8 @@ export function generateBossHtml(options: BossHtmlOptions): string {
   </div>
 
   <aside id="pattern-readout">
-    <p class="ro-label">${isKraken ? 'LEYLINE' : 'STANCE'}</p>
-    <p class="ro-val" id="move-readout">${isKraken ? 'GYRE' : isHydra ? 'COILED' : 'SOARING'}</p>
+    <p class="ro-label">${isPhoenix ? 'PYRE' : isKraken ? 'LEYLINE' : 'STANCE'}</p>
+    <p class="ro-val" id="move-readout">${isPhoenix ? 'BLAZING' : isKraken ? 'GYRE' : isHydra ? 'COILED' : 'SOARING'}</p>
     <p class="ro-label">PATTERN</p>
     <p class="ro-val" id="attack-readout">IDLE</p>
   </aside>
@@ -1613,6 +1694,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
     (function () {
       const BOSS_DATA = JSON.parse(document.getElementById('griffin-boss-data').textContent);
       const CREATURE = BOSS_DATA.meta.creature || 'griffin';
+      const IS_PHOENIX = CREATURE === 'phoenix';
       const IS_KRAKEN = CREATURE === 'kraken';
       const IS_HYDRA = CREATURE === 'hydra';
 
@@ -1891,11 +1973,13 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       }
 
       function buildProjectileGlyphCache() {
-        const glyphs = IS_KRAKEN
-          ? ['◈', '≈', '🌀', '✦', '⚡', '◉', '※', '❖']
-          : IS_HYDRA
-            ? ['❖', '»', '≈', '◈', '⚡', '✦', '✧', '※']
-            : ['✦', '»', '⚔', '◈', '⚡', '❖', '✧', '※'];
+        const glyphs = IS_PHOENIX
+          ? ['☀', '✦', '✹', '※', '❖', '✧', '⚡', '◈']
+          : IS_KRAKEN
+            ? ['◈', '≈', '🌀', '✦', '⚡', '◉', '※', '❖']
+            : IS_HYDRA
+              ? ['❖', '»', '≈', '◈', '⚡', '✦', '✧', '※']
+              : ['✦', '»', '⚔', '◈', '⚡', '❖', '✧', '※'];
         const inks = BOSS_DATA.meta.inks;
         const size = 64;
         for (let i = 0; i < glyphs.length; i++) {
@@ -2539,6 +2623,245 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         fxCtx.restore();
       }
 
+      // ============================================================
+      // SOLAR PHOENIX LIVE FLAMETHROWER CONE & REVIVE SUPERNOVA VFX
+      // ============================================================
+      const flameStream = {
+        active: false,
+        life: 0,
+        maxLife: 110,
+        startAngle: 0,
+        endAngle: 0,
+        angle: 0,
+        reach: 620,
+        emitAcc: 0
+      };
+      const supernovaFx = {
+        phase: 'none', // 'none' | 'collapse' | 'ember' | 'burst'
+        timer: 0,
+        cx: 0,
+        cy: 0,
+        rings: []
+      };
+      const flameEmbers = [];
+
+      function resetPhoenixFx() {
+        flameStream.active = false;
+        flameStream.life = 0;
+        flameStream.emitAcc = 0;
+        supernovaFx.phase = 'none';
+        supernovaFx.timer = 0;
+        supernovaFx.rings.length = 0;
+        flameEmbers.length = 0;
+      }
+
+      function phoenixBeakOrigin() {
+        return originAt(0.04, -0.30);
+      }
+
+      function updateAndDrawPhoenixFx(step) {
+        if (!IS_PHOENIX) return;
+        const inks = BOSS_DATA.meta.inks;
+
+        // 1. Active Sweeping Flamethrower Jet
+        if (flameStream.active) {
+          flameStream.life -= step;
+          const prog = clamp01(1 - flameStream.life / Math.max(1, flameStream.maxLife));
+          const ease = prog < 0.5 ? 2 * prog * prog : 1 - Math.pow(-2 * prog + 2, 2) / 2;
+          flameStream.angle = flameStream.startAngle + (flameStream.endAngle - flameStream.startAngle) * ease;
+
+          const beak = phoenixBeakOrigin();
+          const reach = flameStream.reach * (0.28 + Math.min(1, prog * 5) * 0.72);
+          const cos = Math.cos(flameStream.angle);
+          const sin = Math.sin(flameStream.angle);
+          const px = -sin;
+          const py = cos;
+
+          // Layered blazing cone gradient on fxCanvas
+          fxCtx.save();
+          const tipX = beak.x + cos * reach;
+          const tipY = beak.y + sin * reach;
+          const coneHalf = Math.max(32, 86 * layout.arenaScale);
+          const grad = fxCtx.createLinearGradient(beak.x, beak.y, tipX, tipY);
+          grad.addColorStop(0, '#FFF9D6');
+          grad.addColorStop(0.24, '#FFA436');
+          grad.addColorStop(0.62, 'rgba(255, 72, 24, 0.72)');
+          grad.addColorStop(1, 'rgba(180, 20, 8, 0)');
+
+          fxCtx.beginPath();
+          fxCtx.moveTo(beak.x + px * 8, beak.y + py * 8);
+          fxCtx.lineTo(tipX + px * coneHalf, tipY + py * coneHalf);
+          fxCtx.lineTo(tipX - px * coneHalf, tipY - py * coneHalf);
+          fxCtx.lineTo(beak.x - px * 8, beak.y - py * 8);
+          fxCtx.closePath();
+          fxCtx.fillStyle = grad;
+          fxCtx.globalAlpha = 0.78;
+          fxCtx.fill();
+
+          // White-hot pressurized inner flame core
+          const innerHalf = coneHalf * 0.36;
+          fxCtx.beginPath();
+          fxCtx.moveTo(beak.x + px * 4, beak.y + py * 4);
+          fxCtx.lineTo(beak.x + cos * reach * 0.78 + px * innerHalf, beak.y + sin * reach * 0.78 + py * innerHalf);
+          fxCtx.lineTo(beak.x + cos * reach * 0.78 - px * innerHalf, beak.y + sin * reach * 0.78 - py * innerHalf);
+          fxCtx.lineTo(beak.x - px * 4, beak.y - py * 4);
+          fxCtx.closePath();
+          fxCtx.fillStyle = '#FFF7C8';
+          fxCtx.globalAlpha = 0.72;
+          fxCtx.fill();
+
+          // Billowing ASCII flame tongues along the jet (lightweight ~26 glyphs)
+          const flameChars = ['*', '▓', '~', '^', '✦', '░'];
+          fxCtx.font = '700 ' + Math.round(Math.max(12, 18 * layout.arenaScale)) + 'px ' + MONO_STACK;
+          fxCtx.textAlign = 'center';
+          fxCtx.textBaseline = 'middle';
+          for (let i = 0; i < 24; i++) {
+            const frac = ((i / 24) + (attackClock * 0.045)) % 1;
+            const d = 18 + frac * reach * 0.94;
+            const wobble = Math.sin(attackClock * 0.35 + i * 2.1) * coneHalf * (0.2 + frac * 0.78);
+            const gx = beak.x + cos * d + px * wobble;
+            const gy = beak.y + sin * d + py * wobble;
+            fxCtx.fillStyle = frac < 0.25 ? '#FFF8D0' : frac < 0.65 ? '#FF922E' : '#FF3D1F';
+            fxCtx.globalAlpha = (1 - frac * 0.75) * 0.92;
+            fxCtx.fillText(flameChars[i % flameChars.length], gx, gy);
+          }
+          fxCtx.restore();
+
+          // Spawn scorching projectiles along exact live flame angle (scaled by ICON_SPEED_SCALE)
+          flameStream.emitAcc += step;
+          if (flameStream.emitAcc >= 7) {
+            flameStream.emitAcc = 0;
+            const jetSpd = 8.8 * Math.max(0.62, layout.arenaScale) * ICON_SPEED_SCALE;
+            const jitter = (Math.random() - 0.5) * 0.14;
+            const a = flameStream.angle + jitter;
+            spawnProjectile(
+              beak.x + Math.cos(a) * 18,
+              beak.y + Math.sin(a) * 18,
+              Math.cos(a) * jetSpd,
+              Math.sin(a) * jetSpd,
+              28,
+              Math.floor(Math.random() * 4),
+              11,
+              150,
+              false
+            );
+            // Trail embers
+            if (flameEmbers.length < 48) {
+              flameEmbers.push({
+                x: beak.x + cos * (reach * (0.25 + Math.random() * 0.65)) + px * (Math.random() - 0.5) * coneHalf,
+                y: beak.y + sin * (reach * (0.25 + Math.random() * 0.65)) + py * (Math.random() - 0.5) * coneHalf,
+                vx: cos * 1.4 + (Math.random() - 0.5) * 1.6,
+                vy: sin * 1.4 - 1.2 - Math.random() * 1.4,
+                life: 24 + Math.random() * 18,
+                max: 42,
+                ch: Math.random() > 0.5 ? '✦' : '*'
+              });
+            }
+          }
+
+          if (flameStream.life <= 0) {
+            flameStream.active = false;
+          }
+        }
+
+        // 2. Ash-Collapse Ember Core & Supernova Rebirth Shockwaves
+        if (supernovaFx.phase === 'collapse' || supernovaFx.phase === 'ember') {
+          supernovaFx.timer += step;
+          const pulse = 0.65 + 0.35 * Math.sin(supernovaFx.timer * 0.42);
+          const coreR = Math.max(24, (supernovaFx.phase === 'collapse' ? 56 : 38) * layout.arenaScale * pulse);
+          fxCtx.save();
+          const grad = fxCtx.createRadialGradient(boss.x, boss.y, 4, boss.x, boss.y, coreR * 2.2);
+          grad.addColorStop(0, '#FFFFFF');
+          grad.addColorStop(0.35, '#FFB340');
+          grad.addColorStop(0.7, 'rgba(255, 58, 20, 0.55)');
+          grad.addColorStop(1, 'rgba(255, 30, 0, 0)');
+          fxCtx.fillStyle = grad;
+          fxCtx.beginPath();
+          fxCtx.arc(boss.x, boss.y, coreR * 2.2, 0, Math.PI * 2);
+          fxCtx.fill();
+
+          // Inward-spiraling ash & cinder glyphs collapsing into rebirth core
+          fxCtx.font = '700 ' + Math.round(Math.max(11, 16 * layout.arenaScale)) + 'px ' + MONO_STACK;
+          fxCtx.textAlign = 'center';
+          fxCtx.textBaseline = 'middle';
+          for (let i = 0; i < 16; i++) {
+            const ang = (i / 16) * Math.PI * 2 + supernovaFx.timer * 0.09;
+            const rad = Math.max(12, (170 - (supernovaFx.timer * 3.8 + i * 9) % 155) * layout.arenaScale);
+            fxCtx.fillStyle = i % 2 === 0 ? '#FFF0A8' : '#FF6B24';
+            fxCtx.globalAlpha = 0.85;
+            fxCtx.fillText(i % 2 === 0 ? '✦' : '·', boss.x + Math.cos(ang) * rad, boss.y + Math.sin(ang) * rad);
+          }
+          fxCtx.restore();
+        }
+
+        // Expanding Supernova Blast Rings & Solar Flare Rays
+        for (let i = supernovaFx.rings.length - 1; i >= 0; i--) {
+          const rg = supernovaFx.rings[i];
+          rg.r += rg.dr * step;
+          rg.life -= step;
+          const alpha = clamp01(rg.life / rg.max);
+
+          fxCtx.save();
+          // Blinding solar bloom at center
+          const bloomR = rg.r * 0.72;
+          const bGrad = fxCtx.createRadialGradient(rg.cx, rg.cy, 6, rg.cx, rg.cy, Math.max(20, bloomR));
+          bGrad.addColorStop(0, 'rgba(255, 250, 210, ' + (alpha * 0.85).toFixed(3) + ')');
+          bGrad.addColorStop(0.42, 'rgba(255, 130, 38, ' + (alpha * 0.55).toFixed(3) + ')');
+          bGrad.addColorStop(1, 'rgba(255, 38, 12, 0)');
+          fxCtx.fillStyle = bGrad;
+          fxCtx.beginPath();
+          fxCtx.arc(rg.cx, rg.cy, Math.max(20, bloomR), 0, Math.PI * 2);
+          fxCtx.fill();
+
+          // Outer incandescent shockwave ring
+          fxCtx.strokeStyle = rg.color || inks[5];
+          fxCtx.globalAlpha = alpha * 0.9;
+          fxCtx.lineWidth = Math.max(3, 10 * alpha * layout.arenaScale);
+          fxCtx.beginPath();
+          fxCtx.arc(rg.cx, rg.cy, rg.r, 0, Math.PI * 2);
+          fxCtx.stroke();
+
+          // 12 Supernova solar flare beams
+          if (rg.rays) {
+            fxCtx.strokeStyle = '#FFF3B8';
+            fxCtx.globalAlpha = alpha * 0.72;
+            fxCtx.lineWidth = Math.max(2, 4 * alpha * layout.arenaScale);
+            for (let k = 0; k < 12; k++) {
+              const a = (k / 12) * Math.PI * 2 + rg.spin;
+              fxCtx.beginPath();
+              fxCtx.moveTo(rg.cx + Math.cos(a) * rg.r * 0.25, rg.cy + Math.sin(a) * rg.r * 0.25);
+              fxCtx.lineTo(rg.cx + Math.cos(a) * rg.r * 1.18, rg.cy + Math.sin(a) * rg.r * 1.18);
+              fxCtx.stroke();
+            }
+          }
+          fxCtx.restore();
+
+          if (rg.life <= 0) supernovaFx.rings.splice(i, 1);
+        }
+
+        // 3. Drifting fiery sparks
+        if (flameEmbers.length > 0) {
+          fxCtx.save();
+          fxCtx.font = '700 ' + Math.round(Math.max(10, 14 * layout.arenaScale)) + 'px ' + MONO_STACK;
+          fxCtx.textAlign = 'center';
+          fxCtx.textBaseline = 'middle';
+          for (let i = flameEmbers.length - 1; i >= 0; i--) {
+            const em = flameEmbers[i];
+            em.x += em.vx * step;
+            em.y += em.vy * step;
+            em.life -= step;
+            if (em.life <= 0) {
+              flameEmbers.splice(i, 1);
+              continue;
+            }
+            fxCtx.fillStyle = em.life > em.max * 0.5 ? '#FFF0A8' : '#FF5A1F';
+            fxCtx.globalAlpha = clamp01(em.life / em.max);
+            fxCtx.fillText(em.ch, em.x, em.y);
+          }
+          fxCtx.restore();
+        }
+      }
+
       function drawArenaFx() {
         fxCtx.clearRect(0, 0, vw, vh);
         const inks = BOSS_DATA.meta.inks;
@@ -2555,8 +2878,8 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           }
           fxCtx.beginPath();
           fxCtx.arc(pt.x, pt.y, pt.r * Math.max(0.65, layout.arenaScale), 0, Math.PI * 2);
-          fxCtx.fillStyle = inks[2];
-          fxCtx.globalAlpha = IS_KRAKEN ? 0.20 : 0.14;
+          fxCtx.fillStyle = IS_PHOENIX ? (i % 2 === 0 ? inks[4] : inks[5]) : inks[2];
+          fxCtx.globalAlpha = IS_PHOENIX ? 0.28 : IS_KRAKEN ? 0.20 : 0.14;
           fxCtx.fill();
         }
         fxCtx.restore();
@@ -2580,6 +2903,8 @@ export function generateBossHtml(options: BossHtmlOptions): string {
 
         // Detached Kraken frame-rigged whiplash limbs (zero extra tentacles in IDLE!)
         drawDetachedFrameTentacles();
+        // Solar Phoenix live flamethrower cone & supernova rebirth waves
+        updateAndDrawPhoenixFx(window.wpStep);
       }
 
       // ============================================================
@@ -2690,6 +3015,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         pendingStrikes.length = 0;
         activeBolts.length = 0;
         resetFrameTentacles();
+        resetPhoenixFx();
       }
 
       function spawnOrbitingHunters() {
@@ -2763,9 +3089,201 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         const laneSpd = 8.4 * Math.min(1.45, intensity) * speedScale;
 
         // ============================================================
+        // SOLAR PHOENIX PATTERNS (Flamethrower + Revive Supernova + Fiery Arsenal)
+        // ============================================================
+        if (attackName === 'FLAMETHROWER') {
+          switchBank('flamethrower', true);
+          window.WPBossAudio.roar();
+          setReadout('FLAMETHROWER', 'INFERNO');
+          const beak = phoenixBeakOrigin();
+          const aimAng = Math.atan2(mouseY - beak.y, mouseX - beak.x);
+          const sweepArc = layout.isPortraitMobile ? 0.46 : 0.58;
+          const dir = Math.random() > 0.5 ? 1 : -1;
+          const startAng = aimAng - sweepArc * dir;
+          const endAng = aimAng + sweepArc * dir;
+          const reach = Math.min(Math.hypot(vw, vh) * 0.78, 720 * Math.max(0.65, layout.arenaScale));
+
+          // Telegraph start & end cone boundaries before unleashing the burning flame torrent
+          const xStart = beak.x + Math.cos(startAng) * reach;
+          const yStart = beak.y + Math.sin(startAng) * reach;
+          const xMid = beak.x + Math.cos(aimAng) * reach;
+          const yMid = beak.y + Math.sin(aimAng) * reach;
+          spawnInstantWarning(beak.x, beak.y, xStart, yStart, 64, 22, () => {
+            window.WPBossAudio.roar();
+            addScreenShake(10 * layout.arenaScale, 26);
+            setFlash(0.68, beak.x, beak.y);
+            flameStream.active = true;
+            flameStream.maxLife = 96;
+            flameStream.life = 96;
+            flameStream.startAngle = startAng;
+            flameStream.endAngle = endAng;
+            flameStream.angle = startAng;
+            flameStream.reach = reach;
+            flameStream.emitAcc = 6;
+          });
+          spawnLaneTelegraph(beak.x, beak.y, xMid, yMid, laneSpd * 0.96, 56, (tg) => {
+            spawnLaneVolley(tg.k, 5, 30, 0, 10);
+          });
+          boss.actionPayload = { intensity, aimAng };
+
+        } else if (attackName === 'REVIVE_SUPERNOVA') {
+          switchBank('supernova', true);
+          window.WPBossAudio.windup();
+          setReadout('REVIVE SUPERNOVA', 'REBIRTH');
+          supernovaFx.phase = 'collapse';
+          supernovaFx.timer = 0;
+          supernovaFx.cx = boss.x;
+          supernovaFx.cy = boss.y;
+          if (narrativeEl) {
+            narrativeEl.innerText = '"Ashes gather… witness my blinding supernova rebirth!"';
+          }
+
+          // Expanding supernova warning ring centered on the collapsing Phoenix core
+          spawnCircleTelegraph(boss.x, boss.y, 260, 42, (tg) => {
+            // REVIVE EXPLOSION SUPERNOVA!
+            supernovaFx.phase = 'burst';
+            window.WPBossAudio.slam();
+            window.WPBossAudio.roar();
+            addScreenShake(22 * layout.arenaScale, 28);
+            setFlash(1.0, tg.cx, tg.cy);
+            canvas.classList.add('boss-hit-flash');
+            setTimeout(() => canvas.classList.remove('boss-hit-flash'), 240);
+
+            // Triple expanding incandescent shockwave rings + 12 solar flare beams
+            supernovaFx.rings.push({
+              cx: tg.cx, cy: tg.cy, r: 28,
+              dr: 13.5 * Math.max(0.62, layout.arenaScale),
+              life: 44, max: 44, color: '#FFF6B8', rays: true, spin: 0
+            });
+            supernovaFx.rings.push({
+              cx: tg.cx, cy: tg.cy, r: 16,
+              dr: 9.2 * Math.max(0.62, layout.arenaScale),
+              life: 52, max: 52, color: '#FF7A24', rays: false, spin: 0.25
+            });
+
+            // Dual radial supernova bursts (outer fast solar ring + inner ember ring, -20% speed applied!)
+            const count1 = layout.isPortraitMobile ? 12 : 16;
+            for (let i = 0; i < count1; i++) {
+              const a = (i / count1) * Math.PI * 2;
+              const spd = 6.6 * speedScale;
+              spawnProjectile(tg.cx, tg.cy, Math.cos(a) * spd, Math.sin(a) * spd, 34, i % 4, 10, 260, false);
+            }
+            pendingStrikes.push({
+              delay: 14,
+              fn: () => {
+                const count2 = layout.isPortraitMobile ? 10 : 14;
+                for (let i = 0; i < count2; i++) {
+                  const a = (i / count2) * Math.PI * 2 + 0.22;
+                  const spd = 4.9 * speedScale;
+                  spawnProjectile(tg.cx, tg.cy, Math.cos(a) * spd, Math.sin(a) * spd, 30, (i + 2) % 6, -9, 280, true);
+                }
+                supernovaFx.phase = 'none';
+              }
+            });
+          });
+          boss.actionPayload = { intensity, originX: boss.x, originY: boss.y };
+
+        } else if (attackName === 'WING_FIREWALL') {
+          switchBank('wingBlaze', true);
+          window.WPBossAudio.windup();
+          setReadout('WING FIREWALL', 'BLAZE');
+          const bands = [0.44, 0.64, 0.80];
+          for (let i = 0; i < 2; i++) {
+            const yBand = Math.max(
+              layout.safeTopY + 28,
+              Math.min(layout.safeBottomY, vh * bands[(i + Math.floor(encounterTime)) % bands.length])
+            );
+            const dir = i % 2 === 0 ? 1 : -1;
+            const x1 = dir > 0 ? 22 : vw - 22;
+            const x2 = dir > 0 ? vw - 22 : 22;
+            pendingStrikes.push({
+              delay: i * 16,
+              fn: () => {
+                spawnLaneTelegraph(x1, yBand, x2, yBand, laneSpd * 1.05, 68, (tg) => {
+                  window.WPBossAudio.slash();
+                  addScreenShake(10 * layout.arenaScale, 12);
+                  setFlash(0.62, vw * 0.5, yBand);
+                  spawnLaneVolley(tg.k, 6, 32, 2, 10 * dir);
+                });
+              }
+            });
+          }
+          boss.actionPayload = { intensity };
+
+        } else if (attackName === 'SOLAR_DIVE') {
+          switchBank('solarDive', true);
+          window.WPBossAudio.windup();
+          setReadout('SOLAR DIVE', 'COMET');
+          const targetX = Math.max(layout.safePadX, Math.min(vw - layout.safePadX, mouseX));
+          const targetY = Math.max(layout.safeTopY + 28, Math.min(layout.safeBottomY, mouseY));
+          boss.facing = targetX >= boss.x ? 1 : -1;
+          spawnCircleTelegraph(targetX, targetY, 165, 40, (tg) => {
+            window.WPBossAudio.slam();
+            addScreenShake(16 * layout.arenaScale, 20);
+            setFlash(0.95, tg.cx, tg.cy);
+            supernovaFx.rings.push({
+              cx: tg.cx, cy: tg.cy, r: 22,
+              dr: 10.5 * Math.max(0.62, layout.arenaScale),
+              life: 32, max: 32, color: '#FF9838', rays: false, spin: 0
+            });
+            const count = layout.isPortraitMobile ? 10 : 14;
+            for (let i = 0; i < count; i++) {
+              const a = (i / count) * Math.PI * 2;
+              const spd = (i % 2 === 0 ? 6.2 : 4.4) * speedScale;
+              spawnProjectile(tg.cx, tg.cy, Math.cos(a) * spd, Math.sin(a) * spd, 32, i % 4, 9, 250, false);
+            }
+          });
+          boss.actionPayload = { originX: boss.x, originY: boss.y, targetX, targetY, intensity };
+
+        } else if (attackName === 'EMBER_RAIN') {
+          switchBank('wingBlaze', true);
+          window.WPBossAudio.roar();
+          setReadout('EMBER RAIN', 'PYRE');
+          const count = layout.isPortraitMobile ? 4 : 6;
+          for (let i = 0; i < count; i++) {
+            const px = vw * (0.12 + 0.76 * (i / Math.max(1, count - 1))) + (Math.random() - 0.5) * 24 * layout.arenaScale;
+            pendingStrikes.push({
+              delay: i * 7,
+              fn: () => {
+                spawnLaneTelegraph(px, layout.safeTopY * 0.4, px, vh + 10, laneSpd * 1.02, 58, (tg) => {
+                  window.WPBossAudio.slash();
+                  setFlash(0.42, px, layout.safeTopY);
+                  spawnLaneVolley(tg.k, 4, 30, i % 4, 8);
+                });
+              }
+            });
+          }
+          boss.actionPayload = { intensity };
+
+        } else if (attackName === 'ASH_CYCLONE') {
+          switchBank('supernova', true);
+          window.WPBossAudio.roar();
+          setReadout('ASH CYCLONE', 'CYCLONE');
+          const R = scaledRadius(285);
+          const cx = Math.max(R * 0.65, Math.min(vw - R * 0.65, mouseX));
+          const cy = Math.max(layout.safeTopY + R * 0.35, Math.min(layout.safeBottomY - R * 0.2, mouseY));
+          const spokes = layout.isPortraitMobile ? 7 : 9;
+          for (let i = 0; i < spokes; i++) {
+            const a = (Math.PI * 2 / spokes) * i + 0.2;
+            const x1 = cx + Math.cos(a) * R;
+            const y1 = cy + Math.sin(a) * R;
+            const x2 = cx + Math.cos(a + 1.45) * (R * 0.55);
+            const y2 = cy + Math.sin(a + 1.45) * (R * 0.55);
+            pendingStrikes.push({
+              delay: i * 4,
+              fn: () => {
+                spawnLaneTelegraph(x1, y1, x2, y2, laneSpd * 0.94, 44, (tg) => {
+                  spawnLaneVolley(tg.k, 3, 28, 1, -9);
+                });
+              }
+            });
+          }
+          boss.actionPayload = { intensity };
+
+        // ============================================================
         // KRAKEN PATTERNS (Actual Frame-Rigged Tentacles + Mobile-Adaptive Telegraphs)
         // ============================================================
-        if (attackName === 'TENTACLE_LASH') {
+        } else if (attackName === 'TENTACLE_LASH') {
           switchBank('lash', true);
           window.WPBossAudio.windup();
           boss.moveMode = 'gyre';
@@ -3178,7 +3696,23 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           }
         }
 
-        if (boss.state === 'CLAW_STOMP' || boss.state === 'SKY_DIVE') {
+        if (boss.state === 'REVIVE_SUPERNOVA') {
+          if (boss.frameIdx <= 1) {
+            // Shrink into smoldering ash ember before revival burst
+            boss.scale += (0.58 - boss.scale) * Math.min(1, 0.14 * step);
+            boss.tilt = Math.sin(attackClock * 0.35) * 0.06;
+          } else if (boss.frameIdx >= 2 && boss.frameIdx <= 4) {
+            // Blazing supernova expansion on rebirth!
+            boss.scale += (1.18 - boss.scale) * Math.min(1, 0.24 * step);
+            boss.tilt *= 0.8;
+          } else {
+            boss.scale += (1 - boss.scale) * Math.min(1, 0.14 * step);
+            boss.tilt *= 0.84;
+          }
+        } else if (boss.state === 'FLAMETHROWER') {
+          boss.scale += (1.06 - boss.scale) * Math.min(1, 0.12 * step);
+          boss.tilt = Math.sin(attackClock * 0.2) * 0.04;
+        } else if (boss.state === 'CLAW_STOMP' || boss.state === 'SKY_DIVE' || boss.state === 'SOLAR_DIVE') {
           if (boss.frameIdx <= 2 && p) {
             const apexY = Math.max(layout.safeTopY, p.originY - 96 * layout.arenaScale);
             boss.y += (apexY - boss.y) * Math.min(1, 0.16 * step);
@@ -3450,7 +3984,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         boss.moveMode = 'gyre';
         boss.attackCooldown = Math.round(68 * ATTACK_COOLDOWN_SCALE);
         boss.attackIndex = 0;
-        setReadout('IDLE', IS_KRAKEN ? 'GYRE' : IS_HYDRA ? 'COILED' : 'SOARING');
+        setReadout('IDLE', IS_PHOENIX ? 'BLAZING' : IS_KRAKEN ? 'GYRE' : IS_HYDRA ? 'COILED' : 'SOARING');
         switchBank('idle', true);
         spawnOrbitingHunters();
         if (progressFill) progressFill.style.width = '0%';

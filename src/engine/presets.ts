@@ -10,6 +10,14 @@ export const TEXT_SET_PRESETS: TextSetPreset[] = [
     samplePreview: 'GRIFFIN·',
   },
   {
+    id: 'word-phoenix',
+    name: 'Phoenix Solar Flow',
+    description: 'Weaves solar pyre and rebirth runes across wings, flame crest, and supernova tail plumes.',
+    mode: 'word-flow',
+    chars: 'PHOENIX·FLAME·ASH·REBIRTH·NOVA·PYRE·',
+    samplePreview: 'PHOENIX·',
+  },
+  {
     id: 'word-kraken',
     name: 'Kraken Abyss Flow',
     description: 'Weaves abyssal trench runes across the mantle, beak, curling tentacles, and whirlpool base.',
@@ -92,6 +100,13 @@ export const TEXT_SET_PRESETS: TextSetPreset[] = [
 ];
 
 export const COLOR_THEME_PRESETS: ColorThemePreset[] = [
+  {
+    id: 'solar-inferno',
+    name: 'Solar Inferno',
+    stageBg: '#120504',
+    isLight: false,
+    palette: ['#7C1B0E', '#D93D1A', '#FF832B', '#FFF0A8'],
+  },
   {
     id: 'abyssal-trench',
     name: 'Abyssal Trench',

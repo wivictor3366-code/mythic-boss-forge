@@ -43,6 +43,12 @@ interface BossArenaViewProps {
 }
 
 type BossCommand =
+  | 'FLAMETHROWER'
+  | 'REVIVE_SUPERNOVA'
+  | 'WING_FIREWALL'
+  | 'SOLAR_DIVE'
+  | 'EMBER_RAIN'
+  | 'ASH_CYCLONE'
   | 'TENTACLE_LASH'
   | 'BARBED_SWEEP'
   | 'INK_SPEW'
@@ -58,6 +64,19 @@ type BossCommand =
   | 'SKY_DIVE'
   | 'ROAR_BURST'
   | 'RESET';
+
+const PHOENIX_TRIGGERS: Array<{
+  cmd: BossCommand;
+  label: string;
+  icon: typeof Swords;
+}> = [
+  { cmd: 'FLAMETHROWER', label: 'Flamethrower', icon: Flame },
+  { cmd: 'REVIVE_SUPERNOVA', label: 'Revive Supernova', icon: Zap },
+  { cmd: 'WING_FIREWALL', label: 'Wing Firewall', icon: Wind },
+  { cmd: 'SOLAR_DIVE', label: 'Solar Dive', icon: Swords },
+  { cmd: 'EMBER_RAIN', label: 'Ember Rain', icon: Droplets },
+  { cmd: 'ASH_CYCLONE', label: 'Ash Cyclone', icon: Waves },
+];
 
 const KRAKEN_TRIGGERS: Array<{
   cmd: BossCommand;
@@ -121,14 +140,17 @@ export function BossArenaView({
   const [lastTriggered, setLastTriggered] = useState<BossCommand | null>(null);
   const [showVisualsPanel, setShowVisualsPanel] = useState(true);
 
+  const isPhoenix = creature === 'phoenix';
   const isKraken = creature === 'kraken';
   const isHydra = creature === 'hydra';
-  const attackTriggers = isKraken
-    ? KRAKEN_TRIGGERS
-    : isHydra
-      ? HYDRA_TRIGGERS
-      : GRIFFIN_TRIGGERS;
-  const bakedFrameCount = isKraken || isHydra ? 64 : 62;
+  const attackTriggers = isPhoenix
+    ? PHOENIX_TRIGGERS
+    : isKraken
+      ? KRAKEN_TRIGGERS
+      : isHydra
+        ? HYDRA_TRIGGERS
+        : GRIFFIN_TRIGGERS;
+  const bakedFrameCount = isPhoenix || isKraken || isHydra ? 64 : 62;
   const fileSizeKb = Math.round(new Blob([bossHtml]).size / 1024);
 
   const sendCommand = (cmd: BossCommand) => {
@@ -156,11 +178,13 @@ export function BossArenaView({
             </span>
           </div>
           <p className="mt-0.5 text-xs text-[#8E99AB]">
-            {isKraken
-              ? 'Single self-contained HTML arena pairing your rebuilt Kraken with 6 live coiling/whipping ASCII tentacles, exact vector-matched lane telegraphs, and abyssal tide patterns.'
-              : isHydra
-                ? 'Single self-contained HTML arena pairing your rebuilt 3-headed Hydra with jade-green VFX, exact head-origin kinematic lane telegraphs, tail lash, and seismic fissures.'
-                : 'Single self-contained HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and typewriter lore.'}
+            {isPhoenix
+              ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a sweeping pressurized Flamethrower, Ash-Collapse Revive Supernova explosion, and False Phoenix-style typewriter lore.'
+              : isKraken
+                ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
+                : isHydra
+                  ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with jade-green VFX, exact head-origin kinematic lane telegraphs, tail lash, and seismic fissures.'
+                  : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and typewriter lore.'}
           </p>
         </div>
 
@@ -172,6 +196,7 @@ export function BossArenaView({
           >
             {(
               [
+                { id: 'phoenix', label: 'Phoenix' },
                 { id: 'kraken', label: 'Kraken' },
                 { id: 'hydra', label: 'Hydra' },
                 { id: 'griffin', label: 'Griffin' },
@@ -240,11 +265,13 @@ export function BossArenaView({
               maxLength={48}
               onChange={(e) => onChangeBossTitle(e.target.value)}
               placeholder={
-                isKraken
-                  ? 'Abyssal Kraken'
-                  : isHydra
-                    ? 'Venom Hydra'
-                    : 'Gilded Griffin'
+                isPhoenix
+                  ? 'Solar Phoenix'
+                  : isKraken
+                    ? 'Abyssal Kraken'
+                    : isHydra
+                      ? 'Venom Hydra'
+                      : 'Gilded Griffin'
               }
               className="min-w-0 flex-1 rounded-md border border-white/10 bg-[#0E1014] px-2.5 py-1.5 text-xs text-[#F1F3F5] placeholder:text-[#5F697D] focus:border-[#E5A93B] focus:outline-none"
             />
@@ -257,11 +284,13 @@ export function BossArenaView({
               maxLength={64}
               onChange={(e) => onChangeBossSubtitle(e.target.value)}
               placeholder={
-                isKraken
-                  ? 'Lash of the Abyssal Trench'
-                  : isHydra
-                    ? 'Tri-Headed Mire Sovereign'
-                    : 'Sovereign of the Sun Spire'
+                isPhoenix
+                  ? 'Pyre of the Endless Rebirth'
+                  : isKraken
+                    ? 'Lash of the Abyssal Trench'
+                    : isHydra
+                      ? 'Tri-Headed Mire Sovereign'
+                      : 'Sovereign of the Sun Spire'
               }
               className="min-w-0 flex-1 rounded-md border border-white/10 bg-[#0E1014] px-2.5 py-1.5 text-xs text-[#F1F3F5] placeholder:text-[#5F697D] focus:border-[#E5A93B] focus:outline-none"
             />
@@ -505,14 +534,16 @@ export function BossArenaView({
       {/* Bottom Bank Summary */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 bg-[#101319] px-4 py-2.5 text-[11px] text-[#8E99AB]">
         <span className="font-mono tabular-nums">
-          {isKraken
-            ? 'Baked Banks: Kraken Idle (16f) · Tentacle Lash (12f) · Barbed Sweep (12f) · Ink Spew (12f) · Maelstrom (12f) + 6 Live Tentacles'
-            : isHydra
-              ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Limb Trample (12f) · Venom Deluge (12f)'
-              : 'Baked Banks: Idle Wing Cycle (16f) · Talon Lunge (12f) · Gale Blast (12f) · Sky Dive (12f) · Roar Burst (10f)'}
+          {isPhoenix
+            ? 'Baked Banks: Phoenix Idle (16f) · Flamethrower (12f) · Revive Supernova (12f) · Wing Blaze (12f) · Solar Dive (12f)'
+            : isKraken
+              ? 'Baked Banks: Kraken Idle (16f) · Tentacle Lash (12f) · Barbed Sweep (12f) · Ink Spew (12f) · Maelstrom (12f) · Frame-Rigged Whiplash'
+              : isHydra
+                ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Limb Trample (12f) · Venom Deluge (12f)'
+                : 'Baked Banks: Idle Wing Cycle (16f) · Talon Lunge (12f) · Gale Blast (12f) · Sky Dive (12f) · Roar Burst (10f)'}
         </span>
         <span>
-          Exact vector-matched lane telegraphs · Click inside arena to enable WebAudio SFX
+          2× adaptive portrait &amp; landscape scaling · False Phoenix typewriter HUD · Click arena for SFX
         </span>
       </div>
     </section>

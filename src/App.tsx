@@ -34,6 +34,11 @@ import {
   KRAKEN_ATTACK_PRESETS,
   synthesizeKrakenAttackFrames,
 } from './engine/krakenAttackSynthesizer';
+import {
+  DEFAULT_PHOENIX_ATTACK_ID,
+  PHOENIX_ATTACK_PRESETS,
+  synthesizePhoenixAttackFrames,
+} from './engine/phoenixAttackSynthesizer';
 import { parseGriffinTxt } from './engine/parser';
 import {
   COLOR_THEME_PRESETS,
@@ -55,6 +60,7 @@ import type {
 } from './engine/types';
 
 const CREATURE_ASSET_URLS: Record<CreatureId, string> = {
+  phoenix: '/assets/aistudio/phoenix_865f210c.txt',
   kraken: '/assets/aistudio/kraken_7eac4235.txt',
   hydra: '/assets/aistudio/hydra_79abbedf.txt',
   griffin: '/assets/aistudio/griffin_03e9df7c.txt',
@@ -70,6 +76,13 @@ const CREATURE_DEFAULTS: Record<
     bossSubtitle: string;
   }
 > = {
+  phoenix: {
+    textPresetId: 'word-phoenix',
+    themeId: 'solar-inferno',
+    attackId: DEFAULT_PHOENIX_ATTACK_ID,
+    bossTitle: 'Solar Phoenix',
+    bossSubtitle: 'Pyre of the Endless Rebirth',
+  },
   kraken: {
     textPresetId: 'word-kraken',
     themeId: 'abyssal-trench',
@@ -105,7 +118,7 @@ function triggerDownload(blob: Blob, filename: string) {
 }
 
 export default function App() {
-  const [creature, setCreature] = useState<CreatureId>('kraken');
+  const [creature, setCreature] = useState<CreatureId>('phoenix');
   const parsedCacheRef = useRef<Partial<Record<CreatureId, ParsedSpriteSet>>>({});
   const [parsedSet, setParsedSet] = useState<ParsedSpriteSet | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -113,8 +126,8 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('studio');
 
-  // Text rebuild state (defaults to Kraken Abyss Flow + Abyssal Trench)
-  const initialDefaults = CREATURE_DEFAULTS.kraken;
+  // Text rebuild state (defaults to Phoenix Solar Flow + Solar Inferno)
+  const initialDefaults = CREATURE_DEFAULTS.phoenix;
   const defaultPreset =
     TEXT_SET_PRESETS.find((p) => p.id === initialDefaults.textPresetId) ??
     TEXT_SET_PRESETS[0];
@@ -138,8 +151,8 @@ export default function App() {
 
   // Animation clip & attack synthesis state
   const defaultAttack =
-    KRAKEN_ATTACK_PRESETS.find((a) => a.id === initialDefaults.attackId) ??
-    KRAKEN_ATTACK_PRESETS[0];
+    PHOENIX_ATTACK_PRESETS.find((a) => a.id === initialDefaults.attackId) ??
+    PHOENIX_ATTACK_PRESETS[0];
   const defaultClip =
     FRAME_CLIP_PRESETS.find((c) => c.id === DEFAULT_CLIP_ID) ?? FRAME_CLIP_PRESETS[0];
 
@@ -234,11 +247,13 @@ export default function App() {
 
   const currentAttackPresets = useMemo(
     () =>
-      creature === 'kraken'
-        ? KRAKEN_ATTACK_PRESETS
-        : creature === 'hydra'
-          ? HYDRA_ATTACK_PRESETS
-          : ATTACK_PRESETS,
+      creature === 'phoenix'
+        ? PHOENIX_ATTACK_PRESETS
+        : creature === 'kraken'
+          ? KRAKEN_ATTACK_PRESETS
+          : creature === 'hydra'
+            ? HYDRA_ATTACK_PRESETS
+            : ATTACK_PRESETS,
     [creature]
   );
 
@@ -307,6 +322,13 @@ export default function App() {
   const activeFrames = useMemo(() => {
     if (allRebuiltFrames.length === 0) return [];
     if (animationKind === 'attack') {
+      if (creature === 'phoenix') {
+        return synthesizePhoenixAttackFrames(
+          allRebuiltFrames,
+          activeAttackPreset.id,
+          rebuildOptions.flipX
+        );
+      }
       if (creature === 'kraken') {
         return synthesizeKrakenAttackFrames(
           allRebuiltFrames,
@@ -454,11 +476,13 @@ export default function App() {
     const preset =
       TEXT_SET_PRESETS.find((p) => p.id === defs.textPresetId) ?? TEXT_SET_PRESETS[0];
     const presetsList =
-      nextCreature === 'kraken'
-        ? KRAKEN_ATTACK_PRESETS
-        : nextCreature === 'hydra'
-          ? HYDRA_ATTACK_PRESETS
-          : ATTACK_PRESETS;
+      nextCreature === 'phoenix'
+        ? PHOENIX_ATTACK_PRESETS
+        : nextCreature === 'kraken'
+          ? KRAKEN_ATTACK_PRESETS
+          : nextCreature === 'hydra'
+            ? HYDRA_ATTACK_PRESETS
+            : ATTACK_PRESETS;
     const firstAtk =
       presetsList.find((a) => a.id === defs.attackId) ?? presetsList[0];
 
@@ -510,11 +534,13 @@ export default function App() {
         prev.chars.trim().length > 0
           ? prev.chars
           : mode === 'word-flow'
-            ? creature === 'kraken'
-              ? 'KRAKEN·TIDE·LASH·INK·COIL·ABYSS·'
-              : creature === 'hydra'
-                ? 'HYDRA·FANG·COIL·VENOM·'
-                : 'GRIFFIN·WING·CLAW·GOLD·'
+            ? creature === 'phoenix'
+              ? 'PHOENIX·FLAME·ASH·REBIRTH·NOVA·PYRE·'
+              : creature === 'kraken'
+                ? 'KRAKEN·TIDE·LASH·INK·COIL·ABYSS·'
+                : creature === 'hydra'
+                  ? 'HYDRA·FANG·COIL·VENOM·'
+                  : 'GRIFFIN·WING·CLAW·GOLD·'
             : '·∙░▒▓█',
     }));
   };
@@ -660,11 +686,13 @@ export default function App() {
         bossSubtitle,
       });
     const fallbackSlug =
-      creature === 'kraken'
-        ? 'Abyssal_Kraken'
-        : creature === 'hydra'
-          ? 'Venom_Hydra'
-          : 'Gilded_Griffin';
+      creature === 'phoenix'
+        ? 'Solar_Phoenix'
+        : creature === 'kraken'
+          ? 'Abyssal_Kraken'
+          : creature === 'hydra'
+            ? 'Venom_Hydra'
+            : 'Gilded_Griffin';
     const safeSlug =
       bossTitle
         .trim()

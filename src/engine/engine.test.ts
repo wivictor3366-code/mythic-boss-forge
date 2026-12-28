@@ -36,6 +36,15 @@ import {
   synthesizeKrakenAttackFrames,
 } from './krakenAttackSynthesizer';
 import {
+  classifyPhoenixAnatomy,
+  type PhoenixPartId,
+} from './phoenixRig';
+import {
+  DEFAULT_PHOENIX_ATTACK_ID,
+  PHOENIX_ATTACK_PRESETS,
+  synthesizePhoenixAttackFrames,
+} from './phoenixAttackSynthesizer';
+import {
   decodeFrameCompact,
   encodeFrameCompact,
   generateBossHtml,
@@ -54,6 +63,10 @@ const HYDRA_PATH = path.resolve(
 const KRAKEN_PATH = path.resolve(
   process.cwd(),
   'public/assets/aistudio/kraken_7eac4235.txt'
+);
+const PHOENIX_PATH = path.resolve(
+  process.cwd(),
+  'public/assets/aistudio/phoenix_865f210c.txt'
 );
 
 test('parseGriffinTxt parses all 48 frames with uniform tight bounding box', () => {
@@ -838,6 +851,129 @@ test('generateBossHtml compiles 64-frame Abyssal Kraken standalone HTML boss wit
   assert.equal(payload.banks.ink.length, 12);
   assert.equal(payload.banks.maelstrom.length, 12);
 });
+
+test('phoenixRig classifies all 6 Phoenix parts and synthesizes 4 articulated attacks cleanly', () => {
+  const raw = fs.readFileSync(PHOENIX_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+
+  assert.equal(parsed.frames.length, 48);
+  assert.equal(parsed.rows, 65);
+  assert.equal(parsed.cols, 102);
+
+  const frame0 = parsed.frames[0];
+  const counts: Record<PhoenixPartId, number> = {
+    head: 0,
+    wingL: 0,
+    wingR: 0,
+    torso: 0,
+    tailPlumes: 0,
+    talons: 0,
+  };
+  for (let r = 0; r < frame0.rows; r++) {
+    for (let c = 0; c < frame0.cols; c++) {
+      if (frame0.densities[r * frame0.cols + c] > 0) {
+        counts[classifyPhoenixAnatomy(r, c)]++;
+      }
+    }
+  }
+  for (const [part, count] of Object.entries(counts)) {
+    assert.ok(count > 100, `Phoenix anatomical region ${part} should contain >100 cells, got ${count}`);
+  }
+
+  const allRebuilt = parsed.frames.map((frame) =>
+    rebuildFrame(frame, {
+      mode: 'word-flow',
+      chars: 'PHOENIX·FLAME·ASH·REBIRTH·NOVA·PYRE·',
+      contrast: 1.15,
+      invertDensity: false,
+      minDensityThreshold: 0,
+      flipX: false,
+    })
+  );
+
+  assert.equal(PHOENIX_ATTACK_PRESETS.length, 4);
+  for (const preset of PHOENIX_ATTACK_PRESETS) {
+    const frames = synthesizePhoenixAttackFrames(allRebuilt, preset.id, false);
+    assert.equal(frames.length, preset.frameCount);
+
+    let windup = 0;
+    let active = 0;
+    let recovery = 0;
+    for (const f of frames) {
+      assert.equal(f.cols, parsed.cols + 46);
+      assert.equal(f.rows, parsed.rows + 20);
+      assert.ok(f.vfxMask && f.vfxMask.length === f.rows * f.cols);
+      assert.ok(f.rigOverlay && f.rigOverlay.bones.length >= 10);
+      if (f.phase === 'windup') {
+        windup++;
+        assert.equal(f.hitbox, null);
+      } else if (f.phase === 'active') {
+        active++;
+        assert.ok(f.hitbox && f.hitbox.w > 0 && f.hitbox.h > 0);
+      } else {
+        recovery++;
+        assert.equal(f.hitbox, null);
+      }
+    }
+    assert.ok(windup >= 2 && active >= 4 && recovery >= 4);
+  }
+
+  const normal = synthesizePhoenixAttackFrames(allRebuilt, DEFAULT_PHOENIX_ATTACK_ID, false);
+  const flipped = synthesizePhoenixAttackFrames(allRebuilt, DEFAULT_PHOENIX_ATTACK_ID, true);
+  assert.ok(normal[3].hitbox && flipped[3].hitbox);
+  assert.ok(
+    Math.abs(flipped[3].hitbox.x - (1 - normal[3].hitbox.x - normal[3].hitbox.w)) < 0.002
+  );
+});
+
+test('generateBossHtml compiles 64-frame Solar Phoenix standalone HTML boss with flamethrower, revive supernova, and 20% pacing tuning', () => {
+  const raw = fs.readFileSync(PHOENIX_PATH, 'utf8');
+  const parsed = parseGriffinTxt(raw);
+  const theme =
+    COLOR_THEME_PRESETS.find((t) => t.id === 'solar-inferno') ?? COLOR_THEME_PRESETS[0];
+  const allRebuilt = parsed.frames.map((frame) =>
+    rebuildFrame(frame, {
+      mode: 'word-flow',
+      chars: 'PHOENIX·FLAME·ASH·REBIRTH·NOVA·PYRE·',
+      contrast: 1.15,
+      invertDensity: false,
+      minDensityThreshold: 0,
+      flipX: false,
+    })
+  );
+
+  const html = generateBossHtml({
+    creature: 'phoenix',
+    allRebuiltFrames: allRebuilt,
+    theme,
+    textSetName: 'Phoenix Solar Flow',
+    bossTitle: 'Solar Phoenix',
+    bossSubtitle: 'Pyre of the Endless Rebirth',
+  });
+
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('FLAMETHROWER'));
+  assert.ok(html.includes('REVIVE_SUPERNOVA'));
+  assert.ok(html.includes('WING_FIREWALL'));
+  assert.ok(html.includes('SOLAR_DIVE'));
+  assert.ok(html.includes('updateAndDrawPhoenixFx'));
+  assert.ok(html.includes('const ICON_SPEED_SCALE = 0.8;'));
+  assert.ok(html.includes('const ATTACK_COOLDOWN_SCALE = 1.2;'));
+  assert.ok(html.includes('id="wp-boss-story-style"'));
+
+  const match = html.match(
+    /<script id="griffin-boss-data" type="application\/json">([\s\S]*?)<\/script>/
+  );
+  assert.ok(match && match[1]);
+  const payload = JSON.parse(match[1]);
+  assert.equal(payload.meta.creature, 'phoenix');
+  assert.equal(payload.banks.idle.length, 16);
+  assert.equal(payload.banks.flamethrower.length, 12);
+  assert.equal(payload.banks.supernova.length, 12);
+  assert.equal(payload.banks.wingBlaze.length, 12);
+  assert.equal(payload.banks.solarDive.length, 12);
+});
+
 
 
 

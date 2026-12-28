@@ -88,21 +88,24 @@ export function InspectorSidebar({
             Boss Creature Rig
           </h2>
           <span className="font-mono text-[11px] tabular-nums text-[#8E99AB]">
-            {creature === 'kraken'
-              ? '7-part · 4 arms'
-              : creature === 'hydra'
-                ? '8-limb · 3 heads'
-                : '7-limb · winged'}
+            {creature === 'phoenix'
+              ? '5-part · solar wings'
+              : creature === 'kraken'
+                ? '7-part · 4 arms'
+                : creature === 'hydra'
+                  ? '8-limb · 3 heads'
+                  : '7-limb · winged'}
           </span>
         </div>
         <div
           role="group"
           aria-label="Select boss creature"
           data-testid="creature-switcher"
-          className="grid grid-cols-3 gap-1 rounded-md bg-[#0E1014] p-1 border border-white/8"
+          className="grid grid-cols-4 gap-1 rounded-md bg-[#0E1014] p-1 border border-white/8"
         >
           {(
             [
+              { id: 'phoenix', label: 'Phoenix' },
               { id: 'kraken', label: 'Kraken' },
               { id: 'hydra', label: 'Hydra' },
               { id: 'griffin', label: 'Griffin' },
@@ -115,7 +118,7 @@ export function InspectorSidebar({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelectCreature(item.id)}
-                className={`rounded px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#E5A93B] ${
+                className={`rounded px-1.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#E5A93B] ${
                   isSelected
                     ? 'bg-[#E5A93B] text-[#0E1014] font-semibold'
                     : 'text-[#9AA5B8] hover:text-[#F1F3F5]'
@@ -225,11 +228,13 @@ export function InspectorSidebar({
               ? `Streams your text across the ${creature} silhouette with density-driven casing and shading.`
               : options.mode === 'ramp'
                 ? 'Maps source brightness from leftmost (sparse) to rightmost (dense) glyph.'
-                : creature === 'kraken'
-                  ? 'Displaying the unmodified source characters from kraken_7eac4235.txt.'
-                  : creature === 'hydra'
-                    ? 'Displaying the unmodified source characters from hydra_79abbedf.txt.'
-                    : 'Displaying the unmodified source characters from griffin_03e9df7c.txt.'}
+                : creature === 'phoenix'
+                  ? 'Displaying the unmodified source characters from phoenix_865f210c.txt.'
+                  : creature === 'kraken'
+                    ? 'Displaying the unmodified source characters from kraken_7eac4235.txt.'
+                    : creature === 'hydra'
+                      ? 'Displaying the unmodified source characters from hydra_79abbedf.txt.'
+                      : 'Displaying the unmodified source characters from griffin_03e9df7c.txt.'}
           </p>
         </div>
 
@@ -359,7 +364,7 @@ export function InspectorSidebar({
                     : 'text-[#8E99AB] hover:text-[#D5DCE6]'
                 }`}
               >
-                {creature === 'griffin' ? 'Wing Cycles' : 'Idle Cycles'}
+                {creature === 'griffin' || creature === 'phoenix' ? 'Wing Cycles' : 'Idle Cycles'}
               </button>
             </div>
           </div>

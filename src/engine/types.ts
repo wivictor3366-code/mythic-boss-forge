@@ -83,7 +83,7 @@ export interface AttackPreset {
   recommendedFps: number;
 }
 
-export type CreatureId = 'kraken' | 'hydra' | 'griffin';
+export type CreatureId = 'phoenix' | 'kraken' | 'hydra' | 'griffin';
 
 export interface RigPoint {
   /** Normalized 0..1 coordinates inside the frame cell */
