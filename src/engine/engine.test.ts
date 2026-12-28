@@ -816,6 +816,8 @@ test('generateBossHtml compiles 64-frame Abyssal Kraken standalone HTML boss wit
   assert.ok(html.includes('computeArenaLayout'));
   assert.ok(html.includes('(orientation: landscape)'));
 
+  assert.ok(html.includes('const ICON_SPEED_SCALE = 0.8;'));
+  assert.ok(html.includes('const ATTACK_COOLDOWN_SCALE = 1.2;'));
   assert.ok(html.includes('id="wp-boss-story-style"'));
   assert.ok(html.includes('CHARS_PER_SEC = 42'));
   assert.ok(html.includes('HOLD_SEC = 5.8'));

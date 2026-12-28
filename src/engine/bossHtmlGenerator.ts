@@ -1969,6 +1969,9 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         return v < 0 ? 0 : v > 1 ? 1 : v;
       }
 
+      const ICON_SPEED_SCALE = 0.8;
+      const ATTACK_COOLDOWN_SCALE = 1.2;
+
       // ============================================================
       // EXACT KINEMATIC TELEGRAPHS — lane vector & speed === projectile velocity
       // ============================================================
@@ -1984,7 +1987,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           vx: ux * spd,
           vy: uy * spd,
           speed: spd,
-          frames: Math.max(16, Math.min(68, Math.round(dist / spd)))
+          frames: Math.max(18, Math.min(86, Math.round(dist / spd)))
         };
       }
 
@@ -2134,7 +2137,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         frameTimer: 0,
         state: 'IDLE',
         stateTimer: 0,
-        attackCooldown: 74,
+        attackCooldown: Math.round(74 * ATTACK_COOLDOWN_SCALE),
         attackIndex: 0,
         actionPayload: null,
         shakeTime: 0,
@@ -2611,7 +2614,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           rot: 0,
           spin: spinSpeed || 5,
           life: 0,
-          maxLife: maxLife || 250,
+          maxLife: maxLife || 310,
           size: sz
         });
       }
@@ -2646,7 +2649,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         const n = Math.max(count || 6, Math.ceil(k.dist / Math.max(55, 85 * layout.arenaScale)));
         const px = -k.uy;
         const py = k.ux;
-        const spdScale = Math.max(0.65, layout.arenaScale);
+        const spdScale = Math.max(0.65, layout.arenaScale) * ICON_SPEED_SCALE;
         for (let i = 0; i < n; i++) {
           const t = (i + 0.5) / n;
           const sx = k.x1 + k.ux * k.dist * t;
@@ -2661,7 +2664,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
             size || 28,
             (glyphIdx || 0) + (i % 3),
             10 * side,
-            66,
+            82,
             true
           );
         }
@@ -2708,7 +2711,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
             el: img,
             angle: (i / count) * Math.PI * 2,
             radiusFrac: 0.44 + (i % 2) * 0.09,
-            speed: 0.014 + (i % 3) * 0.003
+            speed: (0.014 + (i % 3) * 0.003) * ICON_SPEED_SCALE
           });
         }
       }
@@ -2756,7 +2759,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         setReadout(attackName.replace(/_/g, ' '));
 
         const intensity = 1 + Math.min(1.0, encounterTime / 260);
-        const speedScale = Math.max(0.62, layout.arenaScale);
+        const speedScale = Math.max(0.62, layout.arenaScale) * ICON_SPEED_SCALE;
         const laneSpd = 8.4 * Math.min(1.45, intensity) * speedScale;
 
         // ============================================================
@@ -3168,7 +3171,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
             boss.state = 'IDLE';
             boss.scale = 1;
             boss.tilt = 0;
-            boss.attackCooldown = Math.max(48, 92 - encounterTime * 0.12);
+            boss.attackCooldown = Math.round(Math.max(48, 92 - encounterTime * 0.12) * ATTACK_COOLDOWN_SCALE);
             setReadout('IDLE');
             switchBank('idle', true);
             return;
@@ -3445,7 +3448,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         boss.tilt = 0;
         boss.state = 'IDLE';
         boss.moveMode = 'gyre';
-        boss.attackCooldown = 68;
+        boss.attackCooldown = Math.round(68 * ATTACK_COOLDOWN_SCALE);
         boss.attackIndex = 0;
         setReadout('IDLE', IS_KRAKEN ? 'GYRE' : IS_HYDRA ? 'COILED' : 'SOARING');
         switchBank('idle', true);
