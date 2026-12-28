@@ -51,6 +51,13 @@ import {
   generateGriffinBossHtml,
   resolveBossArenaPalette,
 } from './bossHtmlGenerator';
+import {
+  buildChimeraSchedule,
+  CHIMERA_FORMS,
+  generateChimeraBossHtml,
+  sampleBossMorphParticles,
+  type ChimeraFormId,
+} from './chimeraHtmlGenerator';
 
 const GRIFFIN_PATH = path.resolve(
   process.cwd(),
@@ -973,6 +980,77 @@ test('generateBossHtml compiles 64-frame Solar Phoenix standalone HTML boss with
   assert.equal(payload.banks.wingBlaze.length, 12);
   assert.equal(payload.banks.solarDive.length, 12);
 });
+
+test('chimeraHtmlGenerator builds valid 5-phase random schedule, 192 ASCII morph particles, and standalone 4-boss Chimera HTML', () => {
+  // Deterministic PRNG verifying Phases 1+2 cover all 4 bosses and Phases 3+4 stitch all 4 bosses in pairs
+  let seed = 42;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const sched = buildChimeraSchedule(rng);
+  assert.equal(new Set([...sched.phase1, ...sched.phase2]).size, 4, 'Phases 1 & 2 must cover all 4 bosses');
+  assert.equal(new Set([...sched.phase3, ...sched.phase4]).size, 4, 'Phases 3 & 4 stitched mashups must cover all 4 bosses');
+  assert.equal(new Set(sched.phase5).size, 4, 'Phase 5 must include all 4 bosses');
+
+  const specs: Record<ChimeraFormId, { file: string; themeId: string; chars: string; textSetName: string }> = {
+    griffin: { file: GRIFFIN_PATH, themeId: 'gilded-heraldry', chars: 'GRIFFIN·WING·CLAW·GOLD·SKY·CROWN·', textSetName: 'Mythic Word Flow' },
+    hydra: { file: HYDRA_PATH, themeId: 'arcane-jade', chars: 'HYDRA·FANG·COIL·VENOM·TAIL·SCALE·', textSetName: 'Hydra Venom Flow' },
+    kraken: { file: KRAKEN_PATH, themeId: 'abyssal-trench', chars: 'KRAKEN·TIDE·LASH·INK·COIL·ABYSS·', textSetName: 'Kraken Abyss Flow' },
+    phoenix: { file: PHOENIX_PATH, themeId: 'solar-inferno', chars: 'PHOENIX·FLAME·ASH·REBIRTH·NOVA·PYRE·', textSetName: 'Phoenix Solar Flow' },
+  };
+
+  const bosses = {} as Record<ChimeraFormId, { creature: ChimeraFormId; allRebuiltFrames: ReturnType<typeof rebuildFrame>[]; theme: (typeof COLOR_THEME_PRESETS)[number]; textSetName: string }>;
+  for (const id of CHIMERA_FORMS) {
+    const s = specs[id];
+    const parsed = parseGriffinTxt(fs.readFileSync(s.file, 'utf8'));
+    const theme = COLOR_THEME_PRESETS.find((t) => t.id === s.themeId) ?? COLOR_THEME_PRESETS[0];
+    const rebuilt = parsed.frames.map((frame) =>
+      rebuildFrame(frame, {
+        mode: 'word-flow',
+        chars: s.chars,
+        contrast: 1.15,
+        invertDensity: false,
+        minDensityThreshold: 0,
+        flipX: false,
+      })
+    );
+    const particles = sampleBossMorphParticles(rebuilt[0], theme, 192);
+    assert.equal(particles.length, 192);
+    bosses[id] = { creature: id, allRebuiltFrames: rebuilt, theme, textSetName: s.textSetName };
+  }
+
+  const html = generateChimeraBossHtml({
+    bosses,
+    bossTitle: 'Chimera Singularity',
+    bossSubtitle: 'Five-Phase Fourfold Shapeshifter',
+  });
+
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('const ICON_SPEED_SCALE = 0.8;'));
+  assert.ok(html.includes('const ATTACK_COOLDOWN_SCALE = 1.2;'));
+  assert.ok(html.includes('const MORPH_COUNT = 192;'));
+  assert.ok(html.includes('triggerAsciiMorph'));
+  assert.ok(html.includes('drawStitchedMashup'));
+  assert.ok(html.includes('drawFourfoldBoss'));
+  assert.ok(html.includes('PHASE_3'));
+  assert.ok(html.includes('PHASE_5'));
+  assert.ok(html.includes('id="wp-boss-story-style"'));
+
+  const match = html.match(
+    /<script id="chimera-boss-data" type="application\/json">([\s\S]*?)<\/script>/
+  );
+  assert.ok(match && match[1]);
+  const payload = JSON.parse(match[1]);
+  assert.equal(payload.meta.creature, 'chimera');
+  for (const id of CHIMERA_FORMS) {
+    assert.equal(payload.forms[id].idle.length, 8);
+    assert.equal(payload.forms[id].attack.length, 6);
+    assert.equal(payload.forms[id].particles.length, 192);
+  }
+  assert.equal(payload.forms.kraken.krakenRibbons.length, 4);
+});
+
 
 
 

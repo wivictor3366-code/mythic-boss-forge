@@ -653,10 +653,6 @@ export function generateBossHtml(options: BossHtmlOptions): string {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${arenaPalette.bgEdge}"/>${faviconPath}</svg>`
   );
 
-  const glowFilterCss = arenaPalette.isLight
-    ? `drop-shadow(0 0 10px rgba(${arenaPalette.accentRgb}, 0.28))`
-    : `drop-shadow(0 0 12px rgba(${arenaPalette.accentRgb}, 0.44))`;
-
   return `<!DOCTYPE html>
 <html lang="en" data-boss-load="loading">
 <head>
@@ -738,7 +734,6 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         rgba(var(--danger-rgb), calc(var(--flash) * 0.30)) 38%,
         transparent 72%
       );
-      mix-blend-mode: ${arenaPalette.isLight ? 'multiply' : 'screen'};
     }
 
     #boss-canvas {
@@ -748,13 +743,12 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       transform: translate(-50%, -50%);
       pointer-events: none;
       z-index: 20;
-      filter: ${glowFilterCss};
-      will-change: transform, left, top, opacity;
+      will-change: transform, left, top;
       transition: opacity 0.25s ease;
     }
 
     #boss-canvas.boss-hit-flash {
-      filter: brightness(1.42) drop-shadow(0 0 38px rgba(var(--accent-rgb), 0.95));
+      filter: brightness(1.35);
     }
 
     .matrix-image {
@@ -763,12 +757,10 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       z-index: 30;
       transform: translate(-50%, -50%);
       will-change: transform, left, top;
-      filter: drop-shadow(0 0 12px rgba(var(--accent-rgb), 0.78));
     }
 
     .matrix-image.burst-tint {
-      opacity: 0.72;
-      filter: drop-shadow(0 0 10px rgba(var(--danger-rgb), 0.85));
+      opacity: 0.78;
     }
 
     /* Exact kinematic lane telegraphs (transform-origin: top center, height = exact travel dist) */

@@ -3,9 +3,11 @@ import {
   Download,
   Droplets,
   Flame,
+  Layers,
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
   Swords,
   Waves,
   Wind,
@@ -63,7 +65,26 @@ type BossCommand =
   | 'GALE_BLAST'
   | 'SKY_DIVE'
   | 'ROAR_BURST'
+  | 'PHASE_1'
+  | 'PHASE_2'
+  | 'PHASE_3'
+  | 'PHASE_4'
+  | 'PHASE_5'
+  | 'MORPH_NEXT'
   | 'RESET';
+
+const CHIMERA_TRIGGERS: Array<{
+  cmd: BossCommand;
+  label: string;
+  icon: typeof Swords;
+}> = [
+  { cmd: 'PHASE_1', label: 'P1 Twin', icon: Layers },
+  { cmd: 'PHASE_2', label: 'P2 Twin', icon: Layers },
+  { cmd: 'PHASE_3', label: 'P3 Mashup', icon: Sparkles },
+  { cmd: 'PHASE_4', label: 'P4 Mashup', icon: Sparkles },
+  { cmd: 'PHASE_5', label: 'P5 All 4', icon: Flame },
+  { cmd: 'MORPH_NEXT', label: 'Morph & Attack', icon: Zap },
+];
 
 const PHOENIX_TRIGGERS: Array<{
   cmd: BossCommand;
@@ -139,18 +160,25 @@ export function BossArenaView({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [lastTriggered, setLastTriggered] = useState<BossCommand | null>(null);
   const [showVisualsPanel, setShowVisualsPanel] = useState(true);
+  const [viewChimera, setViewChimera] = useState(false);
 
   const isPhoenix = creature === 'phoenix';
   const isKraken = creature === 'kraken';
   const isHydra = creature === 'hydra';
-  const attackTriggers = isPhoenix
-    ? PHOENIX_TRIGGERS
-    : isKraken
-      ? KRAKEN_TRIGGERS
-      : isHydra
-        ? HYDRA_TRIGGERS
-        : GRIFFIN_TRIGGERS;
-  const bakedFrameCount = isPhoenix || isKraken || isHydra ? 64 : 62;
+  const attackTriggers = viewChimera
+    ? CHIMERA_TRIGGERS
+    : isPhoenix
+      ? PHOENIX_TRIGGERS
+      : isKraken
+        ? KRAKEN_TRIGGERS
+        : isHydra
+          ? HYDRA_TRIGGERS
+          : GRIFFIN_TRIGGERS;
+  const bakedFrameCount = viewChimera
+    ? 56
+    : isPhoenix || isKraken || isHydra
+      ? 64
+      : 62;
   const fileSizeKb = Math.round(new Blob([bossHtml]).size / 1024);
 
   const sendCommand = (cmd: BossCommand) => {
@@ -159,6 +187,15 @@ export function BossArenaView({
       { action: 'BOSS_ARENA_CMD', cmd },
       '*'
     );
+  };
+
+  const handleDownloadChimera = () => {
+    const link = document.createElement('a');
+    link.href = '/Chimera_Overlord.html';
+    link.download = 'Chimera_Overlord.html';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   };
 
   return (
@@ -171,20 +208,26 @@ export function BossArenaView({
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h1 className="font-display text-sm font-semibold text-[#F1F3F5]">
-              Standalone Boss Encounter File
+              {viewChimera
+                ? '5-Phase Shapeshifting Chimera Encounter'
+                : 'Standalone Boss Encounter File'}
             </h1>
             <span className="font-mono text-xs tabular-nums text-[#8E99AB]">
-              {bakedFrameCount} baked frames · {fileSizeKb} KB · {textSetName} · {theme.name}
+              {viewChimera
+                ? '56 baked frames · 4 merged bosses · 192-particle ASCII morph · -20% icon speed'
+                : `${bakedFrameCount} baked frames · ${fileSizeKb} KB · ${textSetName} · ${theme.name}`}
             </span>
           </div>
           <p className="mt-0.5 text-xs text-[#8E99AB]">
-            {isPhoenix
-              ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a sweeping pressurized Flamethrower, Ash-Collapse Revive Supernova explosion, and False Phoenix-style typewriter lore.'
-              : isKraken
-                ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
-                : isHydra
-                  ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with jade-green VFX, exact head-origin kinematic lane telegraphs, tail lash, and seismic fissures.'
-                  : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and typewriter lore.'}
+            {viewChimera
+              ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), stitched 2-boss mashups with double attacks (P3–P4), and 4-boss simultaneous morphing on every attack (P5).'
+              : isPhoenix
+                ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a sweeping pressurized Flamethrower, Ash-Collapse Revive Supernova explosion, and False Phoenix-style typewriter lore.'
+                : isKraken
+                  ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
+                  : isHydra
+                    ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with jade-green VFX, exact head-origin kinematic lane telegraphs, tail lash, and seismic fissures.'
+                    : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and typewriter lore.'}
           </p>
         </div>
 
@@ -205,13 +248,14 @@ export function BossArenaView({
               <button
                 key={opt.id}
                 type="button"
-                aria-pressed={creature === opt.id}
+                aria-pressed={!viewChimera && creature === opt.id}
                 onClick={() => {
+                  setViewChimera(false);
                   setLastTriggered(null);
                   onSelectCreature(opt.id);
                 }}
                 className={`rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  creature === opt.id
+                  !viewChimera && creature === opt.id
                     ? 'bg-[#222733] text-[#F1F3F5]'
                     : 'text-[#8E99AB] hover:text-[#D5DCE6]'
                 }`}
@@ -219,6 +263,22 @@ export function BossArenaView({
                 {opt.label}
               </button>
             ))}
+            <button
+              type="button"
+              aria-pressed={viewChimera}
+              onClick={() => {
+                setViewChimera(true);
+                setLastTriggered(null);
+              }}
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                viewChimera
+                  ? 'bg-[#E5A93B]/20 text-[#F2C76E]'
+                  : 'text-[#C9D1DF] hover:text-[#F2C76E]'
+              }`}
+            >
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              <span>5-Phase Chimera</span>
+            </button>
           </div>
 
           <button
@@ -232,7 +292,7 @@ export function BossArenaView({
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Final HTML Visuals</span>
+            <span>{viewChimera ? 'Phase Guide' : 'Final HTML Visuals'}</span>
           </button>
 
           <button
@@ -245,11 +305,11 @@ export function BossArenaView({
           </button>
           <button
             type="button"
-            onClick={onDownloadBossHtml}
+            onClick={viewChimera ? handleDownloadChimera : onDownloadBossHtml}
             className="inline-flex items-center gap-2 rounded-md bg-[#E5A93B] px-4 py-2 text-xs font-semibold text-[#0E1014] transition-colors hover:bg-[#EEB954] whitespace-nowrap shrink-0"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Download Boss .html</span>
+            <span>{viewChimera ? 'Download Chimera .html' : 'Download Boss .html'}</span>
           </button>
         </div>
       </div>
@@ -333,16 +393,60 @@ export function BossArenaView({
       {/* Main Split: Live Sandboxed Preview + Final HTML Visual Customizer */}
       <div className="flex flex-col lg:flex-row">
         <div className="relative h-[520px] min-w-0 flex-1 bg-[#04070A] lg:h-[640px]">
-          <iframe
-            key={`${creature}-${reloadNonce}`}
-            ref={iframeRef}
-            title={`Live Standalone ${bossTitle} Encounter Preview`}
-            srcDoc={bossHtml}
-            className="h-full w-full border-0 block"
-          />
+          {viewChimera ? (
+            <iframe
+              key={`chimera-${reloadNonce}`}
+              ref={iframeRef}
+              title="Live Standalone 5-Phase Chimera Encounter Preview"
+              src="/Chimera_Overlord.html"
+              className="h-full w-full border-0 block"
+            />
+          ) : (
+            <iframe
+              key={`${creature}-${reloadNonce}`}
+              ref={iframeRef}
+              title={`Live Standalone ${bossTitle} Encounter Preview`}
+              srcDoc={bossHtml}
+              className="h-full w-full border-0 block"
+            />
+          )}
         </div>
 
-        {showVisualsPanel && (
+        {showVisualsPanel && viewChimera && (
+          <aside
+            aria-label="5-Phase Chimera encounter guide"
+            className="w-full border-t border-white/8 bg-[#101319] p-3.5 space-y-3 lg:w-[320px] lg:shrink-0 lg:border-t-0 lg:border-l lg:h-[640px] lg:overflow-y-auto"
+          >
+            <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[#F1F3F5]">
+              5-Phase Shapeshift Arc
+            </h2>
+            <p className="text-xs leading-relaxed text-[#9AA5B8]">
+              Each battle randomly shuffles Griffin, Hydra, Kraken, and Solar Phoenix across five phases with a fixed 192-particle rearranging ASCII morph engine.
+            </p>
+            <div className="space-y-2 text-xs">
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#F2C76E]">Phase 1 &amp; 2 · Twin Shuffled Roster</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  Two random bosses headline Phase 1 and the remaining two headline Phase 2, alternating forms with rearranging ASCII particles.
+                </p>
+              </div>
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#F2C76E]">Phase 3 &amp; 4 · Stitched Mashups</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  Two random bosses are visually stitched together along a glowing ASCII suture seam and unleash simultaneous double attacks.
+                </p>
+              </div>
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#F2C76E]">Phase 5 · Fourfold Metamorphosis</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  All four bosses manifest together simultaneously and morph into another boss via rearranging ASCII particles on every single attack.
+                </p>
+              </div>
+            </div>
+          </aside>
+        )}
+
+        {showVisualsPanel && !viewChimera && (
           <aside
             aria-label="Final HTML visual settings"
             data-testid="boss-visual-customizer"
@@ -534,13 +638,15 @@ export function BossArenaView({
       {/* Bottom Bank Summary */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 bg-[#101319] px-4 py-2.5 text-[11px] text-[#8E99AB]">
         <span className="font-mono tabular-nums">
-          {isPhoenix
-            ? 'Baked Banks: Phoenix Idle (16f) · Flamethrower (12f) · Revive Supernova (12f) · Wing Blaze (12f) · Solar Dive (12f)'
-            : isKraken
-              ? 'Baked Banks: Kraken Idle (16f) · Tentacle Lash (12f) · Barbed Sweep (12f) · Ink Spew (12f) · Maelstrom (12f) · Frame-Rigged Whiplash'
-              : isHydra
-                ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Limb Trample (12f) · Venom Deluge (12f)'
-                : 'Baked Banks: Idle Wing Cycle (16f) · Talon Lunge (12f) · Gale Blast (12f) · Sky Dive (12f) · Roar Burst (10f)'}
+          {viewChimera
+            ? 'Chimera Banks: Griffin (14f) · Hydra (14f) · Kraken (14f + Frame Tentacles) · Phoenix (14f + Flamethrower/Supernova) · 192-Particle Morph'
+            : isPhoenix
+              ? 'Baked Banks: Phoenix Idle (16f) · Flamethrower (12f) · Revive Supernova (12f) · Wing Blaze (12f) · Solar Dive (12f)'
+              : isKraken
+                ? 'Baked Banks: Kraken Idle (16f) · Tentacle Lash (12f) · Barbed Sweep (12f) · Ink Spew (12f) · Maelstrom (12f) · Frame-Rigged Whiplash'
+                : isHydra
+                  ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Limb Trample (12f) · Venom Deluge (12f)'
+                  : 'Baked Banks: Idle Wing Cycle (16f) · Talon Lunge (12f) · Gale Blast (12f) · Sky Dive (12f) · Roar Burst (10f)'}
         </span>
         <span>
           2× adaptive portrait &amp; landscape scaling · False Phoenix typewriter HUD · Click arena for SFX
