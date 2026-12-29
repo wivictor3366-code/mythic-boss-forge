@@ -58,6 +58,14 @@ import {
   sampleBossMorphParticles,
   type ChimeraFormId,
 } from './chimeraHtmlGenerator';
+import {
+  BOSS_TOTAL_DURATION,
+  buildBossPhaseSchedule,
+  extractHostBossHpRatio,
+  resolveActivePhase,
+  resolveBossHpPhaseClock,
+  resolveChimeraPhaseNumber,
+} from './phaseTimeline';
 
 const GRIFFIN_PATH = path.resolve(
   process.cwd(),
@@ -674,12 +682,22 @@ test('generateBossHtml compiles 64-frame Venom Hydra standalone HTML boss with a
   assert.equal(jadeArena.inkColors[5], '#D8FFF0');
   assert.ok(html.includes('#2EE89A'), 'Hydra HTML should embed jade-green VFX ink');
 
+  assert.ok(html.includes('spawnVenomFlame'));
+  assert.ok(html.includes('spawnHydraMirePod'));
+  assert.ok(html.includes('spawnHydraSnapBurst'));
+  assert.ok(html.includes("'poison'"));
+  assert.ok(html.includes('startTimedPhases'));
+  assert.ok(html.includes('readHostBossHpRatio'));
+  assert.ok(!html.includes("boss.state === 'CLAW_STOMP') {\n          const p = boss.stateTimer"), 'Hydra CLAW_STOMP must not use Griffin SKY_DIVE jump');
+
   const match = html.match(
     /<script id="griffin-boss-data" type="application\/json">([\s\S]*?)<\/script>/
   );
   assert.ok(match && match[1], 'Embedded JSON bank script should exist');
   const payload = JSON.parse(match[1]);
   assert.equal(payload.meta.creature, 'hydra');
+  assert.equal(payload.meta.totalDuration, BOSS_TOTAL_DURATION);
+  assert.equal(payload.meta.phases.length, 16);
   assert.equal(payload.banks.idle.length, 16);
   assert.equal(payload.banks.triBite.length, 12);
   assert.equal(payload.banks.tailWhip.length, 12);
@@ -968,12 +986,22 @@ test('generateBossHtml compiles 64-frame Solar Phoenix standalone HTML boss with
   assert.ok(html.includes('const ATTACK_COOLDOWN_SCALE = 1.2;'));
   assert.ok(html.includes('id="wp-boss-story-style"'));
 
+  assert.ok(html.includes('spawnFireFlame'));
+  assert.ok(html.includes('executeCurvedCleaveSlice'));
+  assert.ok(html.includes("'burn'"));
+  assert.ok(html.includes("'🔥'"));
+  assert.ok(html.includes('startTimedPhases'));
+  assert.ok(html.includes('readHostBossHpRatio'));
+  assert.ok(!html.includes("boss.state === 'SOLAR_DIVE') {\n          const p = boss.stateTimer"), 'Phoenix SOLAR_DIVE must not use Griffin SKY_DIVE jump');
+
   const match = html.match(
     /<script id="griffin-boss-data" type="application\/json">([\s\S]*?)<\/script>/
   );
   assert.ok(match && match[1]);
   const payload = JSON.parse(match[1]);
   assert.equal(payload.meta.creature, 'phoenix');
+  assert.equal(payload.meta.totalDuration, BOSS_TOTAL_DURATION);
+  assert.equal(payload.meta.phases.length, 16);
   assert.equal(payload.banks.idle.length, 16);
   assert.equal(payload.banks.flamethrower.length, 12);
   assert.equal(payload.banks.supernova.length, 12);
@@ -1036,6 +1064,12 @@ test('chimeraHtmlGenerator builds valid 5-phase random schedule, 192 ASCII morph
   assert.ok(html.includes('PHASE_3'));
   assert.ok(html.includes('PHASE_5'));
   assert.ok(html.includes('id="wp-boss-story-style"'));
+  assert.ok(html.includes('spawnFireFlame'));
+  assert.ok(html.includes('spawnVenomFlame'));
+  assert.ok(html.includes('spawnHydraMirePod'));
+  assert.ok(html.includes('readHostBossHpRatio'));
+  assert.ok(html.includes('startTimedPhases'));
+  assert.ok(html.includes('ws-shattered'));
 
   const match = html.match(
     /<script id="chimera-boss-data" type="application\/json">([\s\S]*?)<\/script>/
@@ -1043,6 +1077,7 @@ test('chimeraHtmlGenerator builds valid 5-phase random schedule, 192 ASCII morph
   assert.ok(match && match[1]);
   const payload = JSON.parse(match[1]);
   assert.equal(payload.meta.creature, 'chimera');
+  assert.equal(payload.meta.totalDuration, BOSS_TOTAL_DURATION);
   for (const id of CHIMERA_FORMS) {
     assert.equal(payload.forms[id].idle.length, 8);
     assert.equal(payload.forms[id].attack.length, 6);
@@ -1050,6 +1085,94 @@ test('chimeraHtmlGenerator builds valid 5-phase random schedule, 192 ASCII morph
   }
   assert.equal(payload.forms.kraken.krakenRibbons.length, 4);
 });
+
+test('phaseTimeline binds boss phases strictly to HP and Ember Sentinel window.game.time contracts', () => {
+  const sampleLines = Array.from({ length: 16 }, (_, i) => `Phase line ${i + 1}`);
+  for (const creature of ['phoenix', 'hydra', 'kraken', 'griffin'] as const) {
+    const sched = buildBossPhaseSchedule(creature, sampleLines);
+    assert.equal(sched.length, 16, `${creature} schedule should have 16 escalating phases`);
+    assert.equal(sched[0].time, 0);
+    assert.equal(sched[sched.length - 1].time, 420);
+    for (let i = 1; i < sched.length; i++) {
+      assert.ok(sched[i].time > sched[i - 1].time, 'Phase timestamps must strictly increase');
+      assert.ok(sched[i].cooldown > 0, 'Phase cooldown must be positive');
+    }
+    assert.ok(
+      sched[sched.length - 1].cooldown < sched[0].cooldown,
+      'Final phase cooldown should be faster than opening phase'
+    );
+  }
+
+  // Host HP ratio extraction across supported host shapes
+  assert.equal(extractHostBossHpRatio({ active: true, bossHp: 240, bossMaxHp: 480 }), 0.5);
+  assert.equal(extractHostBossHpRatio({ active: true, boss: { hp: 120, maxHp: 480 } }), 0.25);
+  assert.equal(extractHostBossHpRatio({ active: true, enemyHp: 0, enemyMaxHp: 100 }), 0);
+  assert.equal(extractHostBossHpRatio({ active: true, time: 90 }), null);
+
+  // 1. Inactive host resets boss cleanly (matching Ember Sentinel)
+  const resetRes = resolveBossHpPhaseClock({
+    game: { active: false, time: 0 },
+    gameTime: 120,
+    dt: 0.016,
+    prePhaseActive: false,
+    timelineStarted: true,
+    isBossDead: false,
+  });
+  assert.equal(resetRes.shouldReset, true);
+  assert.equal(resetRes.gameTime, 0);
+  assert.equal(resetRes.progressPercent, 0);
+
+  // 2. Host window.game.time drives phases across 480s and auto-starts timed phases past 0.5s
+  const timeSync = resolveBossHpPhaseClock({
+    game: { active: true, time: 210 },
+    gameTime: 0,
+    dt: 0.016,
+    prePhaseActive: true,
+    timelineStarted: false,
+    isBossDead: false,
+  });
+  assert.equal(timeSync.shouldStartTimedPhases, true);
+  assert.equal(timeSync.gameTime, 210);
+  assert.equal(timeSync.progressPercent, (210 / BOSS_TOTAL_DURATION) * 100);
+
+  const phoenixSched = buildBossPhaseSchedule('phoenix', sampleLines);
+  assert.equal(resolveActivePhase(phoenixSched, 210).time, 192);
+
+  // 3. Explicit boss HP directly binds phase timer: 50% HP -> 240s (50%), 0% HP -> 480s defeated
+  const halfHp = resolveBossHpPhaseClock({
+    game: { active: true, time: 5, bossHp: 240, bossMaxHp: 480 },
+    gameTime: 0,
+    dt: 0.016,
+    prePhaseActive: true,
+    timelineStarted: false,
+    isBossDead: false,
+  });
+  assert.equal(halfHp.shouldStartTimedPhases, true);
+  assert.equal(halfHp.gameTime, 240);
+  assert.equal(halfHp.progressPercent, 50);
+  assert.equal(halfHp.shouldDefeat, false);
+  assert.equal(resolveActivePhase(phoenixSched, halfHp.gameTime).time, 220);
+
+  const zeroHp = resolveBossHpPhaseClock({
+    game: { active: true, time: 12, bossHp: 0, bossMaxHp: 480 },
+    gameTime: 240,
+    dt: 0.016,
+    prePhaseActive: false,
+    timelineStarted: true,
+    isBossDead: false,
+  });
+  assert.equal(zeroHp.gameTime, BOSS_TOTAL_DURATION);
+  assert.equal(zeroHp.shouldDefeat, true);
+
+  // 4. Chimera 5-phase HP mapping across 480s
+  assert.equal(resolveChimeraPhaseNumber(0), 1);
+  assert.equal(resolveChimeraPhaseNumber(100), 2);
+  assert.equal(resolveChimeraPhaseNumber(210), 3);
+  assert.equal(resolveChimeraPhaseNumber(310), 4);
+  assert.equal(resolveChimeraPhaseNumber(400), 5);
+  assert.equal(resolveChimeraPhaseNumber(480), 5);
+});
+
 
 
 

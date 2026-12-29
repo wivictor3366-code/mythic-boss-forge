@@ -94,7 +94,7 @@ const PHOENIX_TRIGGERS: Array<{
   { cmd: 'FLAMETHROWER', label: 'Flamethrower', icon: Flame },
   { cmd: 'REVIVE_SUPERNOVA', label: 'Revive Supernova', icon: Zap },
   { cmd: 'WING_FIREWALL', label: 'Wing Firewall', icon: Wind },
-  { cmd: 'SOLAR_DIVE', label: 'Solar Dive', icon: Swords },
+  { cmd: 'SOLAR_DIVE', label: 'Talon Cleave', icon: Swords },
   { cmd: 'EMBER_RAIN', label: 'Ember Rain', icon: Droplets },
   { cmd: 'ASH_CYCLONE', label: 'Ash Cyclone', icon: Waves },
 ];
@@ -119,7 +119,7 @@ const HYDRA_TRIGGERS: Array<{
 }> = [
   { cmd: 'TRI_BITE', label: 'Tri-Head Bite', icon: Swords },
   { cmd: 'TAIL_WHIP', label: 'Tail Cleave', icon: Wind },
-  { cmd: 'CLAW_STOMP', label: 'Limb Trample', icon: Zap },
+  { cmd: 'CLAW_STOMP', label: 'Mire Split', icon: Zap },
   { cmd: 'VENOM_DELUGE', label: 'Venom Deluge', icon: Flame },
 ];
 
@@ -222,12 +222,12 @@ export function BossArenaView({
             {viewChimera
               ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), stitched 2-boss mashups with double attacks (P3–P4), and 4-boss simultaneous morphing on every attack (P5).'
               : isPhoenix
-                ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a sweeping pressurized Flamethrower, Ash-Collapse Revive Supernova explosion, and False Phoenix-style typewriter lore.'
+                ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a live-tracking Ember Sentinel flamethrower, curved Talon Cleave dash, Revive Supernova, and HP-bound phase timeline.'
                 : isKraken
                   ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
                   : isHydra
-                    ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with jade-green VFX, exact head-origin kinematic lane telegraphs, tail lash, and seismic fissures.'
-                    : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and typewriter lore.'}
+                    ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with staggered tri-head serpentine snaps, scissoring jade venom streams, multiplying Mire Split pods, and HP-bound phases.'
+                    : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and HP-bound phase timeline.'}
           </p>
         </div>
 
@@ -641,11 +641,11 @@ export function BossArenaView({
           {viewChimera
             ? 'Chimera Banks: Griffin (14f) · Hydra (14f) · Kraken (14f + Frame Tentacles) · Phoenix (14f + Flamethrower/Supernova) · 192-Particle Morph'
             : isPhoenix
-              ? 'Baked Banks: Phoenix Idle (16f) · Flamethrower (12f) · Revive Supernova (12f) · Wing Blaze (12f) · Solar Dive (12f)'
+              ? 'Baked Banks: Phoenix Idle (16f) · Flamethrower (12f) · Revive Supernova (12f) · Wing Blaze (12f) · Talon Cleave (12f)'
               : isKraken
                 ? 'Baked Banks: Kraken Idle (16f) · Tentacle Lash (12f) · Barbed Sweep (12f) · Ink Spew (12f) · Maelstrom (12f) · Frame-Rigged Whiplash'
                 : isHydra
-                  ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Limb Trample (12f) · Venom Deluge (12f)'
+                  ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Mire Split (12f) · Venom Deluge (12f)'
                   : 'Baked Banks: Idle Wing Cycle (16f) · Talon Lunge (12f) · Gale Blast (12f) · Sky Dive (12f) · Roar Burst (10f)'}
         </span>
         <span>

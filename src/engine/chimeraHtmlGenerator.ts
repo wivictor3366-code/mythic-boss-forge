@@ -10,6 +10,7 @@ import {
 import { synthesizeHydraAttackFrames } from './hydraAttackSynthesizer';
 import { synthesizeKrakenAttackFrames } from './krakenAttackSynthesizer';
 import { extractKrakenTentacleRibbons } from './krakenRig';
+import { BOSS_TOTAL_DURATION } from './phaseTimeline';
 import { synthesizePhoenixAttackFrames } from './phoenixAttackSynthesizer';
 import { shadeToColor } from './remapper';
 import type { ColorThemePreset, RebuiltFrame } from './types';
@@ -253,6 +254,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       monoWidthRatio: MONO_WIDTH_RATIO,
       monoLineHeightRatio: MONO_LINE_HEIGHT_RATIO,
       forms: CHIMERA_FORMS,
+      totalDuration: BOSS_TOTAL_DURATION,
     },
     forms: formPayloads,
   };
@@ -380,7 +382,6 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       pointer-events: none;
       z-index: 30;
       transform: translate(-50%, -50%);
-      will-change: transform, left, top;
     }
 
     .matrix-image.burst-tint {
@@ -1055,6 +1056,8 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       // ============================================================
       const bakedForms = {};
       const projectileCache = {};
+      let fireEmojiCache = '';
+      const venomEmojiCache = [];
 
       function bakeFrameForForm(formId, encodedFrame) {
         const form = DATA.forms[formId];
@@ -1141,6 +1144,41 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
             g.fillText(glyphs[i], 32, 33);
             projectileCache[id].push(c.toDataURL('image/png'));
           }
+        }
+        // Ember Sentinel–style pure 🔥 emoji texture for Phoenix flamethrower
+        const fc = document.createElement('canvas');
+        fc.width = 64;
+        fc.height = 64;
+        const fg = fc.getContext('2d');
+        fg.textAlign = 'center';
+        fg.textBaseline = 'middle';
+        fg.font = '48px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+        fg.fillText('🔥', 32, 35);
+        fireEmojiCache = fc.toDataURL('image/png');
+
+        // Hydra billowing jade venom textures
+        venomEmojiCache.length = 0;
+        const vGlyphs = ['☣', '◈', '✦'];
+        for (let i = 0; i < vGlyphs.length; i++) {
+          const vc = document.createElement('canvas');
+          vc.width = 64;
+          vc.height = 64;
+          const vg = vc.getContext('2d');
+          const vGrad = vg.createRadialGradient(32, 32, 4, 32, 32, 28);
+          vGrad.addColorStop(0, '#EAFFF4');
+          vGrad.addColorStop(0.45, '#2EE89A');
+          vGrad.addColorStop(0.82, 'rgba(16, 168, 104, 0.55)');
+          vGrad.addColorStop(1, 'rgba(6, 48, 28, 0)');
+          vg.fillStyle = vGrad;
+          vg.beginPath();
+          vg.arc(32, 32, 28, 0, Math.PI * 2);
+          vg.fill();
+          vg.font = '700 28px ' + MONO_STACK;
+          vg.textAlign = 'center';
+          vg.textBaseline = 'middle';
+          vg.fillStyle = '#E8FFF5';
+          vg.fillText(vGlyphs[i], 32, 33);
+          venomEmojiCache.push(vc.toDataURL('image/png'));
         }
       }
 
@@ -1309,7 +1347,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         };
       }
 
-      const MAX_DURATION = 420;
+      const TOTAL_DURATION = (DATA.meta && DATA.meta.totalDuration) || 480;
       const boss = {
         x: vw * 0.5,
         y: vh * 0.4,
@@ -1337,6 +1375,13 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       let mouseX = vw * 0.5;
       let mouseY = vh * 0.75;
 
+      function getPlayerPos() {
+        if (window.game && window.game.active && window.game.player) {
+          return { x: window.game.player.x, y: window.game.player.y };
+        }
+        return { x: mouseX, y: mouseY };
+      }
+
       computeArenaLayout();
       mouseY = Math.min(layout.safeBottomY, vh * 0.75);
       window.addEventListener('resize', computeArenaLayout);
@@ -1350,9 +1395,43 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       window.addEventListener('touchmove', (e) => { if (e.touches && e.touches[0]) setPtr(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
 
       let encounterTime = 0;
+      let standaloneTime = 0;
+      let prePhaseActive = true;
+      let prePhaseElapsed = 0;
+      let timedPhaseStartTime = null;
+      let lastGameActive = false;
       let attackClock = 0;
       let lastStoryIdx = -1;
       let rafId = null;
+
+      function readHostBossHpRatio(g) {
+        if (!g || typeof g !== 'object') return null;
+        const pairs = [
+          [g.bossHp, g.bossMaxHp],
+          [g.boss && g.boss.hp, g.boss && g.boss.maxHp],
+          [g.boss && g.boss.health, g.boss && g.boss.maxHealth],
+          [g.enemyHp, g.enemyMaxHp],
+          [g.hp, g.maxHp],
+        ];
+        for (let i = 0; i < pairs.length; i++) {
+          const hp = Number(pairs[i][0]);
+          const maxHp = Number(pairs[i][1]);
+          if (Number.isFinite(hp) && Number.isFinite(maxHp) && maxHp > 0) {
+            return Math.max(0, Math.min(1, hp / maxHp));
+          }
+        }
+        return null;
+      }
+
+      function startTimedPhases(nowGameTime) {
+        if (!prePhaseActive) return;
+        prePhaseActive = false;
+        timedPhaseStartTime = typeof nowGameTime === 'number' ? nowGameTime : 0;
+        if (boss.attackCooldown > 28) boss.attackCooldown = 28;
+        if (narrativeEl && window.WPBossStory) {
+          narrativeEl.innerText = window.WPBossStory.getPhaseLine(0);
+        }
+      }
 
       function applyThemeAccentForForm(formId) {
         const f = DATA.forms[formId] || DATA.forms.phoenix;
@@ -1447,8 +1526,14 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       const pendingStrikes = [];
       const activeBolts = [];
       const novaRings = [];
+      const slashArcs = [];
       const activeWhipTentacles = [];
-      const flameCone = { active: false, life: 0, maxLife: 76, startAng: 0, endAng: 0, ang: 0, reach: 560, emitAcc: 0 };
+      const flameStream = { active: false, elapsed: 0, dur: 2.8, aimAng: Math.PI * 0.5, emitAcc: 0, offNx: 0, shakeCooldown: 0 };
+      const venomStream = { active: false, elapsed: 0, dur: 2.35, aimAng: Math.PI * 0.5, emitAcc: 0, offNx: 0 };
+
+      function wrapAngle(a) {
+        return Math.atan2(Math.sin(a), Math.cos(a));
+      }
 
       function scaledLaneW(baseW) { return Math.max(24, Math.round(baseW * Math.max(0.56, layout.arenaScale))); }
       function scaledProjSize(baseS) { return Math.max(18, Math.round(baseS * Math.max(0.58, layout.arenaScale))); }
@@ -1471,20 +1556,108 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         boss.shakeTime = Math.max(boss.shakeTime, frames);
       }
 
-      function spawnProjectile(formId, x, y, vx, vy, size, glyphIdx, spin, maxLife, isBurst) {
-        if (boss.halted || projectiles.length > 115) return;
+      function spawnProjectile(formId, x, y, vx, vy, size, glyphIdx, spin, maxLife, isBurst, opts) {
+        if (boss.halted || projectiles.length > 125) return;
+        const o = opts || {};
         const list = projectileCache[formId] || projectileCache.phoenix;
         const sz = scaledProjSize(size || 28);
         const img = document.createElement('img');
         img.className = 'matrix-image' + (isBurst ? ' burst-tint' : '');
         img.setAttribute('data-ws-mimic', 'true');
-        img.src = list[(glyphIdx || 0) % list.length];
+        if (o.debuff) img.setAttribute('data-ws-debuff', o.debuff);
+        if (o.emoji) img.setAttribute('data-ws-emoji', o.emoji);
+        img.src = o.src || list[(glyphIdx || 0) % list.length];
         img.style.width = sz + 'px';
         img.style.height = sz + 'px';
         img.style.left = x + 'px';
         img.style.top = y + 'px';
         document.body.appendChild(img);
-        projectiles.push({ el: img, x, y, vx, vy, rot: 0, spin: spin || 6, life: 0, maxLife: maxLife || 300 });
+        projectiles.push({
+          el: img,
+          kind: o.kind || 'standard',
+          x, y, vx, vy,
+          rot: o.rot || 0,
+          spin: spin !== undefined ? spin : 6,
+          life: 0,
+          maxLife: maxLife || 300,
+          scale: o.scale !== undefined ? o.scale : 1,
+          targetScale: o.targetScale !== undefined ? o.targetScale : 1,
+          driftAmp: o.driftAmp || 0,
+          driftFreq: o.driftFreq || 0,
+          driftPhase: o.driftPhase || 0,
+          friction: o.friction || 1
+        });
+      }
+
+      function spawnFireFlame(x, y, vx, vy, maxLife) {
+        let count = 0;
+        for (let i = 0; i < projectiles.length; i++) if (projectiles[i].kind === 'flamethrower') count++;
+        if (count >= 56) return;
+        const sz = 28 + Math.random() * 14;
+        spawnProjectile('phoenix', x, y, vx, vy, sz, 0, (Math.random() - 0.5) * 6.5, maxLife || 48, false, {
+          kind: 'flamethrower',
+          src: fireEmojiCache,
+          debuff: 'burn',
+          emoji: '🔥',
+          scale: 0.34,
+          targetScale: 1.42 + Math.random() * 0.52,
+          rot: (Math.random() - 0.5) * 26,
+          driftAmp: 0.32 + Math.random() * 0.55,
+          driftFreq: 0.14 + Math.random() * 0.1,
+          driftPhase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function spawnVenomFlame(x, y, vx, vy, maxLife) {
+        let count = 0;
+        for (let i = 0; i < projectiles.length; i++) if (projectiles[i].kind === 'venom_stream') count++;
+        if (count >= 48) return;
+        const sz = 26 + Math.random() * 12;
+        const vSrc = venomEmojiCache[Math.floor(Math.random() * Math.max(1, venomEmojiCache.length))] || projectileCache.hydra[0];
+        spawnProjectile('hydra', x, y, vx, vy, sz, 0, (Math.random() - 0.5) * 6, maxLife || 46, false, {
+          kind: 'venom_stream',
+          src: vSrc,
+          debuff: 'poison',
+          scale: 0.36,
+          targetScale: 1.32 + Math.random() * 0.42,
+          rot: (Math.random() - 0.5) * 24,
+          driftAmp: 0.34 + Math.random() * 0.45,
+          driftFreq: 0.13 + Math.random() * 0.1,
+          driftPhase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function spawnHydraMirePod(cx, cy, radius, durationFrames, depth) {
+        spawnCircleTelegraph(cx, cy, radius, durationFrames, (tg) => {
+          window.WPBossAudio.slam();
+          addScreenShake((depth === 0 ? 13 : 8) * layout.arenaScale, depth === 0 ? 12 : 8);
+          novaRings.push({ cx: tg.cx, cy: tg.cy, r: 16, dr: 8.5 * Math.max(0.6, layout.arenaScale), life: 24, max: 24, color: '#2EE89A' });
+          const speedScale = Math.max(0.62, layout.arenaScale) * ICON_SPEED_SCALE;
+          const cnt = depth === 0 ? 7 : 5;
+          for (let i = 0; i < cnt; i++) {
+            const a = (i / cnt) * Math.PI * 2 + depth * 0.35;
+            const spd = (depth === 0 ? 3.4 : 2.6) * speedScale;
+            const vSrc = venomEmojiCache[i % Math.max(1, venomEmojiCache.length)] || projectileCache.hydra[0];
+            spawnProjectile('hydra', tg.cx, tg.cy, Math.cos(a) * spd, Math.sin(a) * spd, 26, i, 7, 56, true, {
+              kind: 'zone_burst',
+              src: vSrc,
+              debuff: 'poison',
+              friction: 0.94
+            });
+          }
+          // Hydra regrowth: sever 1 mire pod -> 2 regenerating child mire pods split outward!
+          if (depth === 0) {
+            const pp = getPlayerPos();
+            const toP = Math.atan2(pp.y - tg.cy, pp.x - tg.cx);
+            const spreadDist = Math.max(85, 138 * layout.arenaScale);
+            for (let s = -1; s <= 1; s += 2) {
+              const ang = toP + s * 0.85;
+              const nx = Math.max(layout.safePadX, Math.min(vw - layout.safePadX, tg.cx + Math.cos(ang) * spreadDist));
+              const ny = Math.max(layout.safeTopY + 48, Math.min(layout.safeBottomY - 36, tg.cy + Math.sin(ang) * spreadDist));
+              pendingStrikes.push({ delay: 8, fn: () => spawnHydraMirePod(nx, ny, radius * 0.68, 28, 1) });
+            }
+          }
+        });
       }
 
       function spawnLaneTelegraph(x1, y1, x2, y2, speed, laneW, onComplete) {
@@ -1554,26 +1727,56 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         const speedScale = Math.max(0.62, layout.arenaScale) * ICON_SPEED_SCALE;
         const laneSpd = 8.4 * speedScale;
         const offNx = sideOffsetX || 0;
+        const playerPos = getPlayerPos();
 
         if (formId === 'phoenix') {
-          if (atkVariant % 2 === 0) {
-            // Sweeping Flamethrower Cone
+          const variant = atkVariant % 3;
+          if (variant === 0) {
+            // Ember Sentinel–style billowing 🔥 flamethrower stream tracking player
             const beak = originAt(offNx + 0.04, -0.26);
-            const aim = Math.atan2(mouseY - beak.y, mouseX - beak.x);
-            const sweep = layout.isPortraitMobile ? 0.42 : 0.54;
-            flameCone.active = true;
-            flameCone.maxLife = 76;
-            flameCone.life = 76;
-            flameCone.startAng = aim - sweep;
-            flameCone.endAng = aim + sweep;
-            flameCone.ang = aim - sweep;
-            flameCone.reach = Math.min(Math.hypot(vw, vh) * 0.72, 660 * Math.max(0.65, layout.arenaScale));
-            flameCone.emitAcc = 6;
-            const ext = extendToEdge(beak.x, beak.y, mouseX, mouseY);
-            spawnLaneTelegraph(beak.x, beak.y, ext.x2, ext.y2, laneSpd * 0.96, 54, (tg) => {
-              spawnLaneVolley('phoenix', tg.k, 4, 30, 0);
-            });
+            flameStream.active = true;
+            flameStream.elapsed = 0;
+            flameStream.dur = 2.7;
+            flameStream.aimAng = Math.atan2(playerPos.y - beak.y, playerPos.x - beak.x);
+            flameStream.emitAcc = 0.05;
+            flameStream.offNx = offNx;
+            flameStream.shakeCooldown = 0;
             return 'FLAMETHROWER';
+          } else if (variant === 1) {
+            // Ember Sentinel–style curved razor Talon Cleave (zero Griffin jump!)
+            const strikeOrigin = originAt(offNx, -0.02);
+            const aimAng = Math.atan2(playerPos.y - strikeOrigin.y, playerPos.x - strikeOrigin.x);
+            const dir = Math.cos(aimAng) >= 0 ? 1 : -1;
+            const slices = 6;
+            const radii = [92, 148, 206].map((r) => r * Math.max(0.62, layout.arenaScale));
+            slashArcs.push({ cx: strikeOrigin.x, cy: strikeOrigin.y, ang: aimAng, r: radii[2], dir, life: 22, max: 22, color: '#FF942E' });
+            for (let s = 0; s < slices; s++) {
+              pendingStrikes.push({
+                delay: s * 2,
+                fn: () => {
+                  const frac = s / (slices - 1);
+                  const a = aimAng + dir * (-0.98 + frac * 1.96);
+                  const cos = Math.cos(a), sin = Math.sin(a);
+                  for (let ri = 0; ri < radii.length; ri++) {
+                    const r = radii[ri];
+                    const drift = (1.6 + ri * 0.45) * ICON_SPEED_SCALE;
+                    spawnProjectile('phoenix', strikeOrigin.x + cos * r, strikeOrigin.y + sin * r, cos * drift, sin * drift, 34 - ri * 2, ri, dir * 10, 34, true, {
+                      kind: 'claw_slash',
+                      src: ri === 0 ? fireEmojiCache : projectileCache.phoenix[ri % projectileCache.phoenix.length],
+                      debuff: 'burn',
+                      emoji: ri === 0 ? '🔥' : undefined,
+                      friction: 0.82
+                    });
+                  }
+                  if (s === 0) {
+                    window.WPBossAudio.slash();
+                    addScreenShake(12 * layout.arenaScale, 12);
+                    setFlash(0.65, strikeOrigin.x, strikeOrigin.y);
+                  }
+                }
+              });
+            }
+            return 'TALON CLEAVE';
           } else {
             // Revive Fiery Burst Supernova
             spawnCircleTelegraph(boss.x + offNx * layout.dispW * 0.4, boss.y, 230, 36, (tg) => {
@@ -1585,7 +1788,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
               for (let i = 0; i < count; i++) {
                 const a = (i / count) * Math.PI * 2;
                 const spd = 6.0 * speedScale;
-                spawnProjectile('phoenix', tg.cx, tg.cy, Math.cos(a) * spd, Math.sin(a) * spd, 32, i, 9, 250, false);
+                spawnProjectile('phoenix', tg.cx, tg.cy, Math.cos(a) * spd, Math.sin(a) * spd, 32, i, 9, 250, false, { debuff: 'burn' });
               }
             });
             return 'SUPERNOVA';
@@ -1599,8 +1802,8 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
             for (let i = 0; i < 2; i++) {
               const rib = ribbons[(atkVariant + i) % Math.max(1, ribbons.length)];
               const root = originAt(offNx + (i === 0 ? -0.18 : 0.18), 0.08);
-              const tx = Math.max(24, Math.min(vw - 24, mouseX + (i === 0 ? -24 : 24) * layout.arenaScale));
-              const ty = Math.max(layout.safeTopY, Math.min(vh - 24, mouseY));
+              const tx = Math.max(24, Math.min(vw - 24, playerPos.x + (i === 0 ? -24 : 24) * layout.arenaScale));
+              const ty = Math.max(layout.safeTopY, Math.min(vh - 24, playerPos.y));
               pendingStrikes.push({
                 delay: i * 10,
                 fn: () => {
@@ -1622,7 +1825,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           } else {
             // Abyssal Ink Fan
             const maw = originAt(offNx, 0.06);
-            const baseAng = Math.atan2(mouseY - maw.y, mouseX - maw.x);
+            const baseAng = Math.atan2(playerPos.y - maw.y, playerPos.x - maw.x);
             const rays = layout.isPortraitMobile ? 4 : 5;
             for (let i = 0; i < rays; i++) {
               const ang = baseAng + ((i / Math.max(1, rays - 1)) - 0.5) * 0.9;
@@ -1636,31 +1839,54 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         }
 
         if (formId === 'hydra') {
-          // Tri-Head Jade Venom Bite
-          const heads = [
-            originAt(offNx - 0.16, -0.12),
-            originAt(offNx, -0.26),
-            originAt(offNx + 0.16, -0.12),
-          ];
-          for (let h = 0; h < 3; h++) {
-            const o = heads[h];
-            const ext = extendToEdge(o.x, o.y, mouseX + (h - 1) * 44 * layout.arenaScale, mouseY);
-            pendingStrikes.push({
-              delay: h * 8,
-              fn: () => {
-                spawnLaneTelegraph(o.x, o.y, ext.x2, ext.y2, laneSpd * 1.02, 50, (tg) => {
-                  window.WPBossAudio.slash();
-                  spawnLaneVolley('hydra', tg.k, 4, 30, h);
-                });
-              }
-            });
+          if (atkVariant % 2 === 0) {
+            // Hydra-ish 3-Head Staggered Serpentine Snaps + Scissoring Jade Venom Deluge
+            const centerHead = originAt(offNx, -0.26);
+            venomStream.active = true;
+            venomStream.elapsed = 0;
+            venomStream.dur = 2.25;
+            venomStream.aimAng = Math.atan2(playerPos.y - centerHead.y, playerPos.x - centerHead.x);
+            venomStream.emitAcc = 0.04;
+            venomStream.offNx = offNx;
+
+            const heads = [
+              originAt(offNx - 0.18, -0.14),
+              originAt(offNx + 0.18, -0.14),
+              centerHead,
+            ];
+            for (let h = 0; h < 3; h++) {
+              const o = heads[h];
+              pendingStrikes.push({
+                delay: h * 9,
+                fn: () => {
+                  const pp = getPlayerPos();
+                  const ext = extendToEdge(o.x, o.y, pp.x + (h - 1) * 32 * layout.arenaScale, pp.y);
+                  spawnLaneTelegraph(o.x, o.y, ext.x2, ext.y2, laneSpd * 0.96, 46, (tg) => {
+                    window.WPBossAudio.slash();
+                    const vSrc = venomEmojiCache[h % Math.max(1, venomEmojiCache.length)] || projectileCache.hydra[0];
+                    for (let i = 0; i < 3; i++) {
+                      const back = i * 24;
+                      spawnProjectile('hydra', tg.k.x1 - tg.k.ux * back, tg.k.y1 - tg.k.uy * back, tg.k.vx, tg.k.vy, 28, h + i, 8, 200, false, {
+                        src: vSrc,
+                        debuff: 'poison'
+                      });
+                    }
+                    activeBolts.push({ x1: tg.k.x1, y1: tg.k.y1, x2: tg.k.x2, y2: tg.k.y2, life: 10, max: 10, color: '#2EE89A' });
+                  });
+                }
+              });
+            }
+            return 'HYDRA VENOM';
+          } else {
+            // Hydra-ish Mire Split Regrowth: 1 mire pod splits into 2 regenerating pods!
+            spawnHydraMirePod(playerPos.x, playerPos.y, 136, 32, 0);
+            return 'MIRE SPLIT';
           }
-          return 'TRI-BITE';
         }
 
         // Griffin: Gale Blast / Talon Stoop
         const wingO = originAt(offNx, -0.04);
-        const baseAng = Math.atan2(mouseY - wingO.y, mouseX - wingO.x);
+        const baseAng = Math.atan2(playerPos.y - wingO.y, playerPos.x - wingO.x);
         const fan = [-0.34, 0, 0.34];
         for (let i = 0; i < fan.length; i++) {
           const a = baseAng + fan[i];
@@ -1890,61 +2116,79 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           if (b.life <= 0) activeBolts.splice(i, 1);
         }
 
-        // 2. Phoenix Live Flamethrower Cone (when Phoenix or Phoenix Mashup attacks!)
-        if (flameCone.active) {
-          flameCone.life -= step;
-          const prog = clamp01(1 - flameCone.life / Math.max(1, flameCone.maxLife));
-          flameCone.ang = flameCone.startAng + (flameCone.endAng - flameCone.startAng) * prog;
-          const beak = originAt(0.02, -0.24);
-          const cos = Math.cos(flameCone.ang);
-          const sin = Math.sin(flameCone.ang);
-          const px = -sin;
-          const py = cos;
-          const reach = flameCone.reach * (0.3 + Math.min(1, prog * 4) * 0.7);
-          const half = Math.max(28, 76 * layout.arenaScale);
-          const tipX = beak.x + cos * reach;
-          const tipY = beak.y + sin * reach;
+        // 2. Ember Sentinel–style Phoenix Flamethrower Stream & Hydra Scissoring Venom Stream
+        if (flameStream.active) {
+          const dtSec = step / 60;
+          flameStream.elapsed += dtSec;
+          const beak = originAt(flameStream.offNx + 0.04, -0.26);
+          const pp = getPlayerPos();
+          const targetAng = Math.atan2(pp.y - beak.y, pp.x - beak.x);
+          const diff = wrapAngle(targetAng - flameStream.aimAng);
+          flameStream.aimAng += diff * (1 - Math.exp(-3.4 * dtSec));
 
-          fxCtx.save();
-          const grad = fxCtx.createLinearGradient(beak.x, beak.y, tipX, tipY);
-          grad.addColorStop(0, '#FFF8D0');
-          grad.addColorStop(0.28, '#FF942E');
-          grad.addColorStop(0.68, 'rgba(255, 58, 22, 0.7)');
-          grad.addColorStop(1, 'rgba(180, 20, 8, 0)');
-          fxCtx.beginPath();
-          fxCtx.moveTo(beak.x + px * 7, beak.y + py * 7);
-          fxCtx.lineTo(tipX + px * half, tipY + py * half);
-          fxCtx.lineTo(tipX - px * half, tipY - py * half);
-          fxCtx.lineTo(beak.x - px * 7, beak.y - py * 7);
-          fxCtx.closePath();
-          fxCtx.fillStyle = grad;
-          fxCtx.globalAlpha = 0.76;
-          fxCtx.fill();
-
-          fxCtx.font = '700 ' + Math.round(Math.max(11, 16 * layout.arenaScale)) + 'px ' + MONO_STACK;
-          fxCtx.textAlign = 'center';
-          fxCtx.textBaseline = 'middle';
-          const fChars = ['*', '▓', '~', '✦'];
-          for (let i = 0; i < 18; i++) {
-            const frac = ((i / 18) + attackClock * 0.045) % 1;
-            const d = 18 + frac * reach * 0.92;
-            const w = Math.sin(attackClock * 0.35 + i * 2) * half * (0.2 + frac * 0.7);
-            fxCtx.fillStyle = frac < 0.3 ? '#FFF7C8' : '#FF6B24';
-            fxCtx.globalAlpha = (1 - frac * 0.7) * 0.9;
-            fxCtx.fillText(fChars[i % fChars.length], beak.x + cos * d + px * w, beak.y + sin * d + py * w);
+          flameStream.emitAcc += dtSec;
+          const emitInterval = 0.048;
+          const baseSpd = 9.2 * Math.max(0.65, layout.arenaScale) * ICON_SPEED_SCALE;
+          while (flameStream.emitAcc >= emitInterval) {
+            flameStream.emitAcc -= emitInterval;
+            const spread = (Math.random() - 0.5) * 0.24;
+            const a = flameStream.aimAng + spread;
+            const spd = baseSpd * (0.88 + Math.random() * 0.28);
+            spawnFireFlame(beak.x + Math.cos(a) * 14, beak.y + Math.sin(a) * 14, Math.cos(a) * spd, Math.sin(a) * spd, 46 + Math.round(Math.random() * 14));
           }
-          fxCtx.restore();
-
-          flameCone.emitAcc += step;
-          if (flameCone.emitAcc >= 8) {
-            flameCone.emitAcc = 0;
-            const spd = 8.4 * Math.max(0.62, layout.arenaScale) * ICON_SPEED_SCALE;
-            spawnProjectile('phoenix', beak.x + cos * 16, beak.y + sin * 16, cos * spd, sin * spd, 26, 0, 10, 140, false);
+          flameStream.shakeCooldown -= dtSec;
+          if (flameStream.shakeCooldown <= 0) {
+            flameStream.shakeCooldown = 0.26;
+            addScreenShake(4.2 * layout.arenaScale, 4);
           }
-          if (flameCone.life <= 0) flameCone.active = false;
+          if (flameStream.elapsed >= flameStream.dur) flameStream.active = false;
         }
 
-        // 3. Supernova Shockwave Rings
+        if (venomStream.active) {
+          const dtSec = step / 60;
+          venomStream.elapsed += dtSec;
+          const centerHead = originAt(venomStream.offNx, -0.26);
+          const pp = getPlayerPos();
+          const targetAng = Math.atan2(pp.y - centerHead.y, pp.x - centerHead.x);
+          venomStream.aimAng += wrapAngle(targetAng - venomStream.aimAng) * (1 - Math.exp(-3.0 * dtSec));
+          const prog = clamp01(venomStream.elapsed / Math.max(0.1, venomStream.dur));
+          const scissor = (1 - prog) * 0.36;
+
+          venomStream.emitAcc += dtSec;
+          const baseSpd = 8.4 * Math.max(0.65, layout.arenaScale) * ICON_SPEED_SCALE;
+          while (venomStream.emitAcc >= 0.068) {
+            venomStream.emitAcc -= 0.068;
+            const heads = [
+              { o: originAt(venomStream.offNx - 0.18, -0.14), ang: venomStream.aimAng - scissor },
+              { o: centerHead, ang: venomStream.aimAng },
+              { o: originAt(venomStream.offNx + 0.18, -0.14), ang: venomStream.aimAng + scissor },
+            ];
+            for (let hi = 0; hi < heads.length; hi++) {
+              const a = heads[hi].ang + (Math.random() - 0.5) * 0.14;
+              const spd = baseSpd * (0.9 + Math.random() * 0.22);
+              spawnVenomFlame(heads[hi].o.x, heads[hi].o.y, Math.cos(a) * spd, Math.sin(a) * spd, 42 + Math.round(Math.random() * 12));
+            }
+          }
+          if (venomStream.elapsed >= venomStream.dur) venomStream.active = false;
+        }
+
+        // 2b. Curved Slash Arcs (Phoenix Talon Cleave)
+        for (let i = slashArcs.length - 1; i >= 0; i--) {
+          const s = slashArcs[i];
+          s.life -= step;
+          const a = clamp01(s.life / s.max);
+          fxCtx.save();
+          fxCtx.strokeStyle = s.color || '#FF942E';
+          fxCtx.globalAlpha = a * 0.85;
+          fxCtx.lineWidth = Math.max(4, 14 * a * layout.arenaScale);
+          fxCtx.beginPath();
+          fxCtx.arc(s.cx, s.cy, s.r, s.ang - 1.05, s.ang + 1.05);
+          fxCtx.stroke();
+          fxCtx.restore();
+          if (s.life <= 0) slashArcs.splice(i, 1);
+        }
+
+        // 3. Supernova & Mire Shockwave Rings
         for (let i = novaRings.length - 1; i >= 0; i--) {
           const rg = novaRings[i];
           rg.r += rg.dr * step;
@@ -2008,16 +2252,69 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         pendingStrikes.length = 0;
         activeBolts.length = 0;
         novaRings.length = 0;
+        slashArcs.length = 0;
         activeWhipTentacles.length = 0;
-        flameCone.active = false;
+        flameStream.active = false;
+        venomStream.active = false;
       }
 
       function updateSimulation(dt, step) {
-        encounterTime += dt;
-        const progress = Math.max(0, Math.min(1, encounterTime / MAX_DURATION));
-        if (progressFill) progressFill.style.width = (progress * 100).toFixed(2) + '%';
+        const g = window.game;
+        const gameActive = Boolean(g && g.active);
 
-        // Automatic 5-phase progression over the encounter unless manually locked via test command
+        if (gameActive) {
+          if (!lastGameActive) {
+            // Fresh Purgatory match started: sync phase timeline cleanly
+            prePhaseActive = !canvas.classList.contains('ws-shattered');
+            prePhaseElapsed = 0;
+            timedPhaseStartTime = prePhaseActive ? null : Number(g.time || 0);
+          }
+          lastGameActive = true;
+
+          const hostHpRatio = readHostBossHpRatio(g);
+          const hostTime = Number(g.time || 0);
+
+          if (hostHpRatio !== null) {
+            // Direct boss HP binding (100% HP -> 0s, 0% HP -> TOTAL_DURATION)
+            if (prePhaseActive && (hostHpRatio < 0.999 || canvas.classList.contains('ws-shattered'))) {
+              startTimedPhases(hostTime);
+            }
+            encounterTime = Math.max(0, Math.min(TOTAL_DURATION, (1 - hostHpRatio) * TOTAL_DURATION));
+          } else {
+            // Exact Ember Sentinel Purgatory binding: pre-phase until ws-shattered, then window.game.time across 480s
+            if (prePhaseActive && canvas.classList.contains('ws-shattered')) {
+              startTimedPhases(hostTime);
+            }
+            if (prePhaseActive) {
+              prePhaseElapsed += dt;
+              encounterTime = 0;
+            } else {
+              const baseTime = timedPhaseStartTime !== null ? timedPhaseStartTime : 0;
+              encounterTime = Math.max(0, Math.min(TOTAL_DURATION, Math.max(hostTime, hostTime - baseTime)));
+            }
+          }
+        } else {
+          if (lastGameActive) {
+            lastGameActive = false;
+            resetEncounter();
+            return;
+          }
+          // Standalone arena preview clock
+          standaloneTime += dt;
+          if (prePhaseActive && standaloneTime >= 0.65) {
+            startTimedPhases(0);
+          }
+          encounterTime = Math.min(TOTAL_DURATION, standaloneTime);
+        }
+
+        const progress = Math.max(0, Math.min(1, encounterTime / TOTAL_DURATION));
+        if (progressFill) {
+          progressFill.style.width = (progress * 100).toFixed(2) + '%';
+          const pulse = 10 + Math.sin(attackClock * 0.12) * 5;
+          progressFill.style.boxShadow = '0 0 ' + pulse.toFixed(1) + 'px var(--accent)';
+        }
+
+        // Automatic 5-phase progression bound strictly to boss HP/progress unless manually locked via test command
         if (!boss.manualPhaseLock) {
           const desiredPhase = Math.min(5, Math.floor(progress * 5) + 1);
           if (desiredPhase !== boss.phase) {
@@ -2031,7 +2328,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           if (narrativeEl) narrativeEl.innerText = window.WPBossStory.getPhaseLine(storyIdx);
         }
 
-        if (encounterTime >= MAX_DURATION && !boss.halted) {
+        if (encounterTime >= TOTAL_DURATION && !boss.halted) {
           if (narrativeEl) narrativeEl.innerText = window.WPBossStory.config.defeat;
           boss.halted = true;
           clearDynamicEntities();
@@ -2055,7 +2352,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           if (boss.state === 'ATTACK') {
             if (boss.frameIdx < bankLen - 1) {
               boss.frameIdx++;
-            } else {
+            } else if (!flameStream.active && !venomStream.active) {
               boss.state = 'IDLE';
               boss.bank = 'idle';
               boss.frameIdx = 0;
@@ -2097,21 +2394,41 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           }
         }
 
-        // Projectiles
+        // Projectiles (supports Ember Sentinel billowing flamethrower, jade venom stream, & razor claw_slash decay)
         for (let i = projectiles.length - 1; i >= 0; i--) {
           const p = projectiles[i];
-          p.x += p.vx * step;
-          p.y += p.vy * step;
+          if (p.kind === 'flamethrower' || p.kind === 'venom_stream') {
+            p.vx *= Math.pow(0.976, step);
+            p.vy *= Math.pow(0.976, step);
+            const curl = Math.sin(p.life * p.driftFreq + p.driftPhase) * p.driftAmp * step;
+            p.x += p.vx * step + curl;
+            p.y += p.vy * step + (p.kind === 'flamethrower' ? -0.42 : -0.18) * step;
+            p.scale += (p.targetScale - p.scale) * Math.min(1, 0.08 * step);
+          } else {
+            if (p.friction && p.friction < 1) {
+              const f = Math.pow(p.friction, step);
+              p.vx *= f;
+              p.vy *= f;
+            }
+            p.x += p.vx * step;
+            p.y += p.vy * step;
+          }
           p.rot += p.spin * step;
           p.life += step;
-          if (p.life > p.maxLife || p.x < -90 || p.x > vw + 90 || p.y < -90 || p.y > vh + 90) {
+          const ageRatio = p.life / Math.max(1, p.maxLife);
+          if (p.life > p.maxLife || p.x < -110 || p.x > vw + 110 || p.y < -110 || p.y > vh + 110) {
             if (p.el && p.el.parentNode) p.el.parentNode.removeChild(p.el);
             projectiles.splice(i, 1);
             continue;
           }
           p.el.style.left = p.x.toFixed(1) + 'px';
           p.el.style.top = p.y.toFixed(1) + 'px';
-          p.el.style.transform = 'translate(-50%, -50%) rotate(' + p.rot.toFixed(1) + 'deg)';
+          p.el.style.transform = 'translate(-50%, -50%) rotate(' + p.rot.toFixed(1) + 'deg) scale(' + p.scale.toFixed(3) + ')';
+          if (p.kind === 'flamethrower' || p.kind === 'venom_stream') {
+            p.el.style.opacity = ageRatio > 0.72 ? String(Math.max(0, 1 - (ageRatio - 0.72) / 0.28).toFixed(3)) : '1';
+          } else if (p.kind === 'claw_slash' || p.kind === 'zone_burst') {
+            p.el.style.opacity = ageRatio > 0.5 ? String(Math.max(0, 1 - (ageRatio - 0.5) / 0.5).toFixed(3)) : '1';
+          }
         }
       }
 
@@ -2124,6 +2441,10 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         clearDynamicEntities();
         window.WPBossTime.reset();
         encounterTime = 0;
+        standaloneTime = 0;
+        prePhaseActive = true;
+        prePhaseElapsed = 0;
+        timedPhaseStartTime = null;
         attackClock = 0;
         lastStoryIdx = -1;
         boss.x = vw * 0.5;
@@ -2144,6 +2465,14 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         if (progressFill) progressFill.style.width = '0%';
         window.WPBossStory.reset();
       }
+
+      const shatterObserver = new MutationObserver(() => {
+        if (canvas.classList.contains('ws-shattered') && prePhaseActive) {
+          const hostTime = window.game && window.game.active ? Number(window.game.time || 0) : 0;
+          startTimedPhases(hostTime);
+        }
+      });
+      shatterObserver.observe(canvas, { attributes: true, attributeFilter: ['class'] });
 
       function loop(now) {
         rafId = requestAnimationFrame(loop);
@@ -2172,6 +2501,25 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           executePhaseAttack();
         }
       });
+
+      window.__bossArenaDebug = {
+        triggerPhase: (pNum) => {
+          if (boss.halted) resetEncounter();
+          boss.manualPhaseLock = true;
+          clearDynamicEntities();
+          transitionToPhase(Math.max(1, Math.min(5, Number(pNum) || 1)), true);
+        },
+        getState: () => ({
+          phase: boss.phase,
+          encounterTime,
+          totalDuration: TOTAL_DURATION,
+          prePhaseActive,
+          progressWidth: progressFill ? progressFill.style.width : '',
+          projectileCount: projectiles.length,
+          formLabel: describeLabel(boss.activeDesc),
+          halted: boss.halted
+        })
+      };
 
       prebakeAllForms(() => {
         resetEncounter();
