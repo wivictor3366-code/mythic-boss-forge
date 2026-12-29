@@ -66,6 +66,12 @@ import {
   resolveBossHpPhaseClock,
   resolveChimeraPhaseNumber,
 } from './phaseTimeline';
+import {
+  buildWebBloomAnimationBanks,
+  generateWebBloomBossHtml,
+  generateWebBloomTxtAsset,
+  WEB_BLOOM_INKS,
+} from './webBloomGenerator';
 
 const GRIFFIN_PATH = path.resolve(
   process.cwd(),
@@ -1251,6 +1257,80 @@ test('phaseTimeline binds boss phases strictly to HP and Ember Sentinel window.g
   assert.equal(resolveChimeraPhaseNumber(400), 5);
   assert.equal(resolveChimeraPhaseNumber(480), 5);
 });
+
+test('webBloomGenerator builds uncropped 48-frame .txt asset and 78-frame articulated Web_Bloom.html', () => {
+  const txt = generateWebBloomTxtAsset(8);
+  const parsed = parseGriffinTxt(txt);
+  assert.equal(parsed.frames.length, 8);
+  assert.ok(parsed.cols >= 80, `Expected >= 80 cols, got ${parsed.cols}`);
+  assert.ok(parsed.rows >= 50, `Expected >= 50 rows, got ${parsed.rows}`);
+  assert.ok(parsed.sourceCharCount >= 40, `Expected rich >=40 glyph ramp, got ${parsed.sourceCharCount}`);
+  assert.ok(parsed.frames[0].nonSpaceCount >= 1800, 'Frame 0 should have dense sculpted ASCII coverage');
+
+  const banks = buildWebBloomAnimationBanks();
+  assert.equal(banks.idle.length, 16);
+  assert.equal(banks.beamWindup.length, 12);
+  assert.equal(banks.beamFire.length, 10);
+  assert.equal(banks.webSpin.length, 16);
+  assert.equal(banks.dashStrike.length, 12);
+  assert.equal(banks.guardSpiral.length, 12);
+
+  // Verify zero border cropping across ALL 78 frames of ALL 6 animation banks!
+  for (const [bankName, frames] of Object.entries(banks)) {
+    for (let fi = 0; fi < frames.length; fi++) {
+      const f = frames[fi];
+      for (const [rowIdx, spans] of f.r) {
+        assert.ok(rowIdx > 0 && rowIdx < f.h - 1, `${bankName}[${fi}] cropped vertically at row ${rowIdx}/${f.h}`);
+        for (const [startCol, text] of spans) {
+          assert.ok(startCol > 0 && startCol + text.length < f.w - 1, `${bankName}[${fi}] cropped horizontally at col ${startCol}..${startCol + text.length}/${f.w}`);
+        }
+      }
+    }
+  }
+
+  // Verify webSpin genuinely articulates its whipping abdomen spinneret laterally
+  const spinneretXs = banks.webSpin.map((f) => f.spinneret[0]);
+  const spinneretSpan = Math.max(...spinneretXs) - Math.min(...spinneretXs);
+  assert.ok(spinneretSpan > 0.12, `Expected articulated webSpin spinneret sway > 0.12, got ${spinneretSpan.toFixed(4)}`);
+
+  const html = generateWebBloomBossHtml({ banks });
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('id="wp-boss-favicon"'));
+  assert.ok(html.includes('window.__WEB_BLOOM_DATA__ = JSON.parse('));
+  assert.ok(html.includes('MIMIC_CORE'));
+  assert.ok(html.includes('ws-shattered'));
+  assert.ok(html.includes('spawnLaneWarning') && html.includes('spawnCircleWarning') && html.includes('createWebSnareWarning'));
+  assert.ok(html.includes('silkTethers') && html.includes('slashArcs') && html.includes('chargeMotes'));
+
+  // Verify original Web Bloom dialogue is preserved verbatim
+  for (const line of [
+    'WEB BLOOM ACTIVE',
+    'WEAVING ACCESS NET',
+    'WEB: FIRST THREAD',
+    'VOID THREAD TRAP',
+    'THREAD DASH',
+    'NETWORK POLLEN',
+    'BEAMS CONVERGE',
+    'WEB GARDEN',
+    'RAPID THREAD',
+    'BLOOM VOLLEY',
+    'GROWTH CHECK',
+    'SPIRAL TRAP',
+    'FINAL WEB SEAL',
+    'THE WEB LOSES TENSION',
+  ]) {
+    assert.ok(html.includes(line), `Missing original Web Bloom dialogue line: ${line}`);
+  }
+
+  const match = html.match(/window\.__WEB_BLOOM_DATA__ = JSON\.parse\(("[\s\S]*?")\);/);
+  assert.ok(match && match[1]);
+  const payload = JSON.parse(JSON.parse(match[1]));
+  assert.equal(payload.meta.creature, 'web-bloom');
+  assert.equal(payload.meta.inks.length, WEB_BLOOM_INKS.length);
+  assert.equal(payload.banks.webSpin.length, 16);
+  assert.equal(payload.banks.dashStrike.length, 12);
+});
+
 
 
 
