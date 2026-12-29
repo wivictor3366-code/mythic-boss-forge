@@ -988,6 +988,14 @@ test('generateBossHtml compiles 64-frame Solar Phoenix standalone HTML boss with
 
   assert.ok(html.includes('spawnFireFlame'));
   assert.ok(html.includes('executeCurvedCleaveSlice'));
+  assert.ok(html.includes('frameNormToScreen'));
+  assert.ok(html.includes('computeFlameReach'));
+  assert.ok(html.includes('Math.pow(0.988, step)'));
+  assert.ok(html.includes("phoenixSlash.stage = 'track'"));
+  assert.ok(html.includes("phoenixSlash.stage = 'lock'"));
+  assert.ok(html.includes("phoenixSlash.stage = 'cleave'"));
+  assert.ok(html.includes("'LOCKED!'"));
+  assert.ok(!html.includes('originAt(0.08 * boss.facing, -0.26)'), 'phoenixBeakOrigin must not double-flip boss.facing or use guessed offset');
   assert.ok(html.includes("'burn'"));
   assert.ok(html.includes("'🔥'"));
   assert.ok(html.includes('startTimedPhases'));
@@ -1007,6 +1015,9 @@ test('generateBossHtml compiles 64-frame Solar Phoenix standalone HTML boss with
   assert.equal(payload.banks.supernova.length, 12);
   assert.equal(payload.banks.wingBlaze.length, 12);
   assert.equal(payload.banks.solarDive.length, 12);
+  assert.equal(payload.meta.phoenixBeakByBank.idle.length, 16);
+  assert.equal(payload.meta.phoenixBeakByBank.flamethrower.length, 12);
+  assert.ok(payload.meta.phoenixBeakByBank.flamethrower[3][0] > 0.55 && payload.meta.phoenixBeakByBank.flamethrower[3][0] < 0.85);
 });
 
 test('chimeraHtmlGenerator builds valid 5-phase random schedule, 192 ASCII morph particles, and standalone 4-boss Chimera HTML', () => {
@@ -1059,12 +1070,23 @@ test('chimeraHtmlGenerator builds valid 5-phase random schedule, 192 ASCII morph
   assert.ok(html.includes('const ATTACK_COOLDOWN_SCALE = 1.2;'));
   assert.ok(html.includes('const MORPH_COUNT = 192;'));
   assert.ok(html.includes('triggerAsciiMorph'));
-  assert.ok(html.includes('drawStitchedMashup'));
-  assert.ok(html.includes('drawFourfoldBoss'));
+  assert.ok(!html.includes('drawStitchedMashup'), 'Chimera must not use clipped/stitched mashup rendering');
+  assert.ok(!html.includes('STITCHED TOGETHER'), 'Chimera copy must not reference stitching');
+  assert.ok(html.includes('drawAsciiBlendedMashup'));
+  assert.ok(html.includes('drawRotatingQuadrantFusion'));
+  assert.ok(html.includes('blendAsciiChar'));
+  assert.ok(html.includes('blendRgbCss'));
+  assert.ok(html.includes('boss.quadrantAngle'));
+  assert.ok(html.includes('fusionGrids'));
   assert.ok(html.includes('PHASE_3'));
   assert.ok(html.includes('PHASE_5'));
   assert.ok(html.includes('id="wp-boss-story-style"'));
   assert.ok(html.includes('spawnFireFlame'));
+  assert.ok(html.includes('phoenixBeakOrigin'));
+  assert.ok(html.includes('computeFlameReach'));
+  assert.ok(html.includes("phoenixSlash.stage = 'track'"));
+  assert.ok(html.includes("phoenixSlash.stage = 'lock'"));
+  assert.ok(!html.includes('originAt(flameStream.offNx + 0.04, -0.26)'), 'Chimera flameStream must use exact phoenixBeakOrigin');
   assert.ok(html.includes('spawnVenomFlame'));
   assert.ok(html.includes('spawnHydraMirePod'));
   assert.ok(html.includes('readHostBossHpRatio'));
@@ -1084,6 +1106,8 @@ test('chimeraHtmlGenerator builds valid 5-phase random schedule, 192 ASCII morph
     assert.equal(payload.forms[id].particles.length, 192);
   }
   assert.equal(payload.forms.kraken.krakenRibbons.length, 4);
+  assert.equal(payload.forms.phoenix.beakByBank.idle.length, 8);
+  assert.equal(payload.forms.phoenix.beakByBank.attack.length, 6);
 });
 
 test('phaseTimeline binds boss phases strictly to HP and Ember Sentinel window.game.time contracts', () => {

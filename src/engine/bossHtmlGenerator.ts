@@ -597,6 +597,24 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         : GRIFFIN_STORY_PHASES;
   const phaseSchedule = buildBossPhaseSchedule(creature, storyPhases);
 
+  const phoenixBeakByBank: Record<string, Array<[number, number]>> | undefined = isPhoenix
+    ? Object.fromEntries(
+        Object.entries(atkBanks).map(([bankName, frames]) => [
+          bankName,
+          frames.map((f) => {
+            const beakNode = f.rigOverlay?.nodes?.[2]?.p;
+            if (beakNode) {
+              return [Number(beakNode.x.toFixed(4)), Number(beakNode.y.toFixed(4))];
+            }
+            return [
+              Number((61 / Math.max(1, f.cols)).toFixed(4)),
+              Number((18 / Math.max(1, f.rows)).toFixed(4)),
+            ];
+          }),
+        ])
+      )
+    : undefined;
+
   const bankPayload = {
     meta: {
       creature,
@@ -613,6 +631,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
       inks: arenaPalette.inkColors,
       attackOrder,
       krakenRibbons,
+      phoenixBeakByBank,
       totalDuration: BOSS_TOTAL_DURATION,
       phases: phaseSchedule,
     },
@@ -2715,11 +2734,17 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         aimAngle: 0,
         emitStep: -1,
         burstSize: 18,
-        speed: 1.8
+        speed: 1.8,
+        reach: 680
       };
       const phoenixSlash = {
         active: false,
         t: 0,
+        stage: 'none', // 'none' | 'track' | 'lock' | 'cleave' | 'uncoil'
+        locked: false,
+        lockedAngle: 0,
+        lockedCX: 0,
+        lockedCY: 0,
         slicesSpawned: -1,
         targetX: 0,
         targetY: 0,
@@ -2768,6 +2793,8 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         flameStream.emitStep = -1;
         phoenixSlash.active = false;
         phoenixSlash.t = 0;
+        phoenixSlash.stage = 'none';
+        phoenixSlash.locked = false;
         phoenixSlash.slicesSpawned = -1;
         phoenixSlash.trails.length = 0;
         supernovaFx.phase = 'none';
@@ -2787,18 +2814,49 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         hydraTailSlash.trails.length = 0;
       }
 
-      function phoenixBeakOrigin() {
-        return originAt(0.08 * boss.facing, -0.26);
+      function computeFlameReach() {
+        return Math.min(Math.hypot(vw, vh) * 0.78, 760 * Math.max(0.65, layout.arenaScale));
       }
 
-      /** Ember Sentinel-style billowing 🔥 flamethrower flame spawner */
-      function spawnFireFlame(x, y, vx, vy, baseScale, rotDeg) {
+      /** Map normalized frame coordinates (0..1 within current frame's baked grid) to live screen coords */
+      function frameNormToScreen(fx, fy) {
+        const entry = currentFrameEntry();
+        const g = entry ? entry.geom : {
+          originX: 16,
+          originY: 16,
+          charW: (BASE_W - 32) / SRC_COLS,
+          lineH: (BASE_H - 32) / SRC_ROWS,
+          w: SRC_COLS,
+          h: SRC_ROWS
+        };
+        const f = IS_KRAKEN ? 1 : boss.facing;
+        const lx = (g.originX + fx * g.w * g.charW - BASE_W * 0.5) * layout.displayScale * boss.scale * f;
+        const ly = (g.originY + fy * g.h * g.lineH - BASE_H * 0.5) * layout.displayScale * boss.scale;
+        const cos = Math.cos(boss.tilt);
+        const sin = Math.sin(boss.tilt);
+        return {
+          x: boss.x + lx * cos - ly * sin,
+          y: boss.y + lx * sin + ly * cos
+        };
+      }
+
+      function phoenixBeakOrigin() {
+        const byBank = BOSS_DATA.meta.phoenixBeakByBank;
+        const arr = byBank && byBank[boss.bank];
+        const pt = arr && arr[Math.min(boss.frameIdx, arr.length - 1)];
+        const fx = pt ? pt[0] : (61 / SRC_COLS);
+        const fy = pt ? pt[1] : (18 / SRC_ROWS);
+        return frameNormToScreen(fx, fy);
+      }
+
+      /** Ember Sentinel-style billowing 🔥 flamethrower flame spawner calibrated to match ASCII jet reach */
+      function spawnFireFlame(x, y, vx, vy, baseScale, rotDeg, maxLifeOverride, originX, originY) {
         if (boss.halted) return null;
         let activeFlames = 0;
         for (let i = 0; i < projectiles.length; i++) {
           if (projectiles[i].kind === 'flamethrower') activeFlames++;
         }
-        if (activeFlames >= 64) return null;
+        if (activeFlames >= 88) return null;
 
         const img = document.createElement('img');
         img.src = fireEmojiCache[0] || projectileCache[0];
@@ -2809,7 +2867,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
 
         const scale = Math.max(0.26, Math.min(0.68, baseScale || 0.36));
         const size = Math.round(146 * scale * Math.max(0.62, layout.arenaScale));
-        const maxLife = 46 + Math.floor(Math.random() * 20);
+        const maxLife = maxLifeOverride || (74 + Math.floor(Math.random() * 14));
         const initScale = 0.34;
         const rot = typeof rotDeg === 'number' ? rotDeg : Math.random() * 360;
         img.style.width = size + 'px';
@@ -2824,11 +2882,13 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           el: img,
           kind: 'flamethrower',
           x, y, vx, vy,
+          originX: typeof originX === 'number' ? originX : x,
+          originY: typeof originY === 'number' ? originY : y,
           rot,
           vRot: (Math.random() - 0.5) * 8,
           spin: 0,
           scale: initScale,
-          targetScale: 1.42 + Math.random() * 0.52,
+          targetScale: 1.48 + Math.random() * 0.50,
           fadeScale: 1.0,
           driftA: Math.random() * Math.PI * 2,
           life: 0,
@@ -3003,7 +3063,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         if (!IS_PHOENIX) return;
         const dt = window.wpDt || step / 60;
 
-        // 1. Ember Sentinel-Style Tracking Billowing 🔥 Flamethrower Stream
+        // 1. Ember Sentinel-Style Tracking Billowing 🔥 Flamethrower Stream + Full-Reach ASCII Mouth Jet
         if (flameStream.active) {
           flameStream.life -= step;
           const prog = clamp01(1 - flameStream.life / Math.max(1, flameStream.maxLife));
@@ -3015,39 +3075,82 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           while (diff < -Math.PI) diff += Math.PI * 2;
           flameStream.aimAngle += diff * (1 - Math.exp(-3.4 * dt));
           boss.facing = Math.cos(flameStream.aimAngle) >= 0 ? 1 : -1;
+          const flameReach = computeFlameReach();
+          flameStream.reach = flameReach;
 
-          // Subtle white-hot beak nozzle ignition glow (the billowing 🔥 icons carry the flame torrent)
+          // Draw crisp live ASCII mouth flame jet from exact beak tip out to full flameReach
+          const jetExtend = prog < 0.14 ? prog / 0.14 : (prog > 0.90 ? clamp01((1 - prog) / 0.10) : 1);
+          const drawReach = flameReach * jetExtend;
+          const ux = Math.cos(flameStream.aimAngle);
+          const uy = Math.sin(flameStream.aimAngle);
+          const nx = -uy;
+          const ny = ux;
+
           fxCtx.save();
+          // White-hot beak nozzle ignition glow
           const nozR = Math.max(20, 44 * layout.arenaScale) * (0.85 + 0.15 * Math.sin(attackClock * 0.6));
           const nGrad = fxCtx.createRadialGradient(beak.x, beak.y, 4, beak.x, beak.y, nozR);
-          nGrad.addColorStop(0, 'rgba(255, 250, 220, 0.92)');
-          nGrad.addColorStop(0.45, 'rgba(255, 140, 36, 0.56)');
+          nGrad.addColorStop(0, 'rgba(255, 250, 220, 0.95)');
+          nGrad.addColorStop(0.45, 'rgba(255, 140, 36, 0.62)');
           nGrad.addColorStop(1, 'rgba(255, 50, 12, 0)');
           fxCtx.fillStyle = nGrad;
           fxCtx.beginPath();
           fxCtx.arc(beak.x, beak.y, nozR, 0, Math.PI * 2);
           fxCtx.fill();
+
+          if (drawReach > 24) {
+            const jetFont = Math.round(Math.max(12, 16 * layout.arenaScale));
+            fxCtx.font = '700 ' + jetFont + 'px ' + MONO_STACK;
+            fxCtx.textAlign = 'center';
+            fxCtx.textBaseline = 'middle';
+            const segs = 28;
+            const glyphs = ['█', '▓', '*', '~', '✦'];
+            for (let s = 1; s <= segs; s++) {
+              const frac = s / segs;
+              const dist = frac * drawReach;
+              const halfSpread = (8 + frac * 62) * Math.max(0.62, layout.arenaScale);
+              const bands = frac < 0.2 ? 1 : (frac < 0.65 ? 3 : 5);
+              for (let b = 0; b < bands; b++) {
+                const bn = bands === 1 ? 0 : (b / (bands - 1)) * 2 - 1;
+                const flick = Math.sin(s * 0.9 + b * 1.7 + attackClock * 0.55) * 6 * layout.arenaScale;
+                const px = beak.x + ux * dist + nx * (bn * halfSpread + flick);
+                const py = beak.y + uy * dist + ny * (bn * halfSpread + flick);
+                const absN = Math.abs(bn);
+                const gIdx = absN < 0.22 ? (frac < 0.35 ? 0 : 1) : (absN < 0.65 ? 2 : (frac > 0.72 ? 4 : 3));
+                fxCtx.fillStyle = absN < 0.3 ? '#FFF3B0' : (absN < 0.72 ? '#FF942E' : '#FF4818');
+                fxCtx.globalAlpha = (1 - frac * 0.32) * (absN < 0.3 ? 0.78 : 0.62);
+                fxCtx.fillText(glyphs[gIdx], px, py);
+              }
+            }
+          }
           fxCtx.restore();
 
-          // Emit 2-3 billowing 🔥 flames per active frame (frames 4..36 equivalent, matching Ember Sentinel!)
+          // Emit 2-3 billowing 🔥 flames per active frame mathematically calibrated to reach FULL flameReach!
           const stepBucket = Math.floor(prog * 38);
-          if (stepBucket >= 3 && stepBucket <= 35 && stepBucket > flameStream.emitStep) {
+          if (stepBucket >= 2 && stepBucket <= 35 && stepBucket > flameStream.emitStep) {
             flameStream.emitStep = stepBucket;
             const streamCount = flameStream.burstSize >= 24 ? 3 : 2;
-            const speedScale = Math.max(0.65, layout.arenaScale) * ICON_SPEED_SCALE;
+            const drag = 0.988;
+            const baseLife = 74;
+            const posFactor = 0.65;
+            const distPerVel = posFactor * (1 - Math.pow(drag, baseLife)) / (1 - drag);
             for (let i = 0; i < streamCount; i++) {
-              const jitter = (Math.random() - 0.5) * 0.24;
+              const jitter = (Math.random() - 0.5) * 0.22;
               const a = flameStream.aimAngle + jitter;
-              const mag = (flameStream.speed * 5.8 + 5.0 + Math.random() * 4.2) * speedScale;
-              const nozJx = (Math.random() - 0.5) * 16;
-              const nozJy = (Math.random() - 0.5) * 16;
+              const targetReach = flameReach * (0.94 + Math.random() * 0.14);
+              const mag = targetReach / distPerVel;
+              const nozJx = (Math.random() - 0.5) * 10;
+              const nozJy = (Math.random() - 0.5) * 10;
               spawnFireFlame(
-                beak.x + Math.cos(a) * 14 + nozJx,
-                beak.y + Math.sin(a) * 14 + nozJy,
+                beak.x + Math.cos(a) * 6 + nozJx,
+                beak.y + Math.sin(a) * 6 + nozJy,
                 Math.cos(a) * mag,
                 Math.sin(a) * mag,
                 currentScaleMin + 0.16 + Math.random() * 0.20,
-                (a * 180 / Math.PI) + (Math.random() - 0.5) * 36
+                (a * 180 / Math.PI) + (Math.random() - 0.5) * 32,
+                baseLife + Math.floor(Math.random() * 14),
+                beak.x,
+                beak.y
               );
             }
             if (stepBucket % 6 === 0) {
@@ -3058,6 +3161,63 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           if (flameStream.life <= 0) {
             flameStream.active = false;
           }
+        }
+
+        // 1a. Talon Cleave Track & Lock-Dodge Crescent Telegraph
+        if (phoenixSlash.active && (phoenixSlash.stage === 'track' || phoenixSlash.stage === 'lock')) {
+          const sc = Math.max(0.62, layout.arenaScale);
+          const cx = phoenixSlash.locked ? phoenixSlash.lockedCX : boss.x;
+          const cy = phoenixSlash.locked ? phoenixSlash.lockedCY : boss.y;
+          const cAng = phoenixSlash.locked
+            ? phoenixSlash.lockedAngle
+            : Math.atan2(phoenixSlash.targetY - cy, phoenixSlash.targetX - cx);
+          const rInner = 114 * sc;
+          const rOuter = 212 * sc;
+          const aStart = cAng - 0.72;
+          const aEnd = cAng + 0.72;
+
+          fxCtx.save();
+          if (!phoenixSlash.locked) {
+            // TRACKING phase: amber dashed crescent smoothly following player
+            fxCtx.setLineDash([12, 8]);
+            fxCtx.strokeStyle = '#FFC857';
+            fxCtx.globalAlpha = 0.72;
+            fxCtx.lineWidth = Math.max(2.5, 3.5 * sc);
+            fxCtx.beginPath();
+            fxCtx.arc(cx, cy, rOuter, aStart, aEnd);
+            fxCtx.arc(cx, cy, rInner, aEnd, aStart, true);
+            fxCtx.closePath();
+            fxCtx.stroke();
+            fxCtx.setLineDash([]);
+            // Crosshair reticle on tracked target
+            fxCtx.beginPath();
+            fxCtx.arc(phoenixSlash.targetX, phoenixSlash.targetY, 18 * sc, 0, Math.PI * 2);
+            fxCtx.stroke();
+          } else {
+            // LOCKED DODGE phase: frozen pulsing crimson crescent filling inward before cleave fires
+            const lockProg = clamp01((phoenixSlash.t - 0.36) / 0.38);
+            const pulse = 0.75 + 0.25 * Math.sin(attackClock * 0.9);
+            fxCtx.beginPath();
+            fxCtx.arc(cx, cy, rOuter, aStart, aEnd);
+            fxCtx.arc(cx, cy, rInner, aEnd, aStart, true);
+            fxCtx.closePath();
+            fxCtx.fillStyle = 'rgba(255, 58, 22, ' + (0.14 + lockProg * 0.34).toFixed(3) + ')';
+            fxCtx.fill();
+            fxCtx.strokeStyle = lockProg > 0.72 ? '#FFF4B8' : '#FF5A2A';
+            fxCtx.globalAlpha = 0.92 * pulse;
+            fxCtx.lineWidth = Math.max(3, 5 * sc);
+            fxCtx.stroke();
+
+            // Inner progress crescent sweeping toward outer edge
+            const fillR = rInner + (rOuter - rInner) * lockProg;
+            fxCtx.beginPath();
+            fxCtx.arc(cx, cy, fillR, aStart, aEnd);
+            fxCtx.strokeStyle = '#FFF2A6';
+            fxCtx.globalAlpha = 0.85;
+            fxCtx.lineWidth = Math.max(2, 3.5 * sc);
+            fxCtx.stroke();
+          }
+          fxCtx.restore();
         }
 
         // 1b. Ember Talon Cleave crescent slash traces on fxCanvas
@@ -3575,6 +3735,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           flameStream.emitStep = -1;
           flameStream.burstSize = activeBurst;
           flameStream.speed = activeSpd;
+          flameStream.reach = computeFlameReach();
           addScreenShake(8 * layout.arenaScale, 14);
           setFlash(0.55, beak.x, beak.y);
           boss.actionPayload = { intensity, aimAng };
@@ -3664,10 +3825,10 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           boss.actionPayload = { intensity };
 
         } else if (attackName === 'SOLAR_DIVE') {
-          // Ember Sentinel claw_slash-style dash + coil windup + instant 3-talon curved cleave (NO Griffin jump!)
+          // Track player -> Lock warning crescent + fair dodging period -> Instant 3-talon curved cleave on locked arc
           switchBank('solarDive', true);
           window.WPBossAudio.windup();
-          setReadout('TALON CLEAVE', 'SLASH');
+          setReadout('TALON CLEAVE', 'TRACKING');
           const sc = Math.max(0.62, layout.arenaScale);
           const lockX = Math.max(layout.safePadX, Math.min(vw - layout.safePadX, playerPos.x));
           const lockY = Math.max(layout.safeTopY + 24, Math.min(layout.safeBottomY, playerPos.y));
@@ -3677,12 +3838,17 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           const strikeOffsetY = -58 * sc;
           phoenixSlash.active = true;
           phoenixSlash.t = 0;
+          phoenixSlash.stage = 'track';
+          phoenixSlash.locked = false;
           phoenixSlash.slicesSpawned = -1;
           phoenixSlash.targetX = lockX;
           phoenixSlash.targetY = lockY;
           phoenixSlash.facingDir = facingDir;
           phoenixSlash.targetBossX = Math.max(layout.safePadX, Math.min(vw - layout.safePadX, lockX + strikeOffsetX));
           phoenixSlash.targetBossY = Math.max(layout.safeTopY + layout.dispH * 0.2, Math.min(layout.safeBottomY - 30, lockY + strikeOffsetY));
+          phoenixSlash.lockedCX = phoenixSlash.targetBossX;
+          phoenixSlash.lockedCY = phoenixSlash.targetBossY;
+          phoenixSlash.lockedAngle = Math.atan2(lockY - phoenixSlash.targetBossY, lockX - phoenixSlash.targetBossX);
           boss.actionPayload = {
             originX: boss.x,
             originY: boss.y,
@@ -4156,13 +4322,13 @@ export function generateBossHtml(options: BossHtmlOptions): string {
             (boss.state === 'TAIL_WHIP' && hydraTailSlash.active);
 
           if (boss.state === 'SOLAR_DIVE' && phoenixSlash.active) {
-            // Sync sprite frames directly to Ember Sentinel slash lifecycle: windup (0..1) -> strike (2..5) -> uncoil (6..11)
-            if (phoenixSlash.t < 0.52) {
-              boss.frameIdx = Math.min(1, Math.floor((phoenixSlash.t / 0.52) * 2));
-            } else if (phoenixSlash.t < 0.68) {
-              boss.frameIdx = Math.min(5, 2 + Math.floor(((phoenixSlash.t - 0.52) / 0.16) * 4));
+            // Sync sprite frames directly to Track -> Lock/Dodge -> Cleave -> Uncoil lifecycle
+            if (phoenixSlash.t < 0.74) {
+              boss.frameIdx = phoenixSlash.t < 0.36 ? 0 : 1;
+            } else if (phoenixSlash.t < 0.86) {
+              boss.frameIdx = Math.min(5, 2 + Math.floor(((phoenixSlash.t - 0.74) / 0.12) * 4));
             } else {
-              boss.frameIdx = Math.min(totalFrames - 1, 6 + Math.floor(((phoenixSlash.t - 0.68) / 0.32) * Math.max(1, totalFrames - 6)));
+              boss.frameIdx = Math.min(totalFrames - 1, 6 + Math.floor(((phoenixSlash.t - 0.86) / 0.14) * Math.max(1, totalFrames - 6)));
             }
           } else if (boss.frameIdx < totalFrames - 1) {
             boss.frameIdx++;
@@ -4202,59 +4368,88 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           boss.scale += (1.06 - boss.scale) * Math.min(1, 0.12 * step);
           boss.tilt = Math.sin(attackClock * 0.2) * 0.04;
         } else if (boss.state === 'SOLAR_DIVE' && phoenixSlash.active) {
-          // Ember Sentinel claw_slash-style dash + coiled hold + instant 3-talon curved cleave (NO Griffin jump!)
+          // 3-stage Ember Sentinel Talon Cleave: Track (0..0.36) -> Lock & Dodge Window (0.36..0.74) -> Locked Cleave (0.74..0.86) -> Uncoil
           const dt = window.wpDt || step / 60;
-          phoenixSlash.t += dt / 1.38;
-          const moveLerp = 1 - Math.exp(-0.26 * 60 * dt);
-          boss.x += (phoenixSlash.targetBossX - boss.x) * moveLerp;
-          boss.y += (phoenixSlash.targetBossY - boss.y) * moveLerp;
+          const sc = Math.max(0.62, layout.arenaScale);
+          phoenixSlash.t += dt / 1.75;
 
-          if (phoenixSlash.t < 0.52) {
-            // Coiled anticipation over the locked player target (fair ~0.72s dodge window)
-            const cp = clamp01(phoenixSlash.t / 0.34);
-            const ease = cp * cp * (3 - 2 * cp);
-            boss.scale = 1 + ease * 0.08;
-            boss.tilt = -phoenixSlash.facingDir * 0.14 * ease;
-          } else if (phoenixSlash.t < 0.68) {
-            // Instant 3-talon curved flame cleave across the locked target!
-            const lp = (phoenixSlash.t - 0.52) / 0.16;
+          if (phoenixSlash.t < 0.36) {
+            // Stage 1: TRACK — follow live player position smoothly
+            phoenixSlash.stage = 'track';
+            phoenixSlash.locked = false;
+            const liveP = getPlayerPos();
+            const trackLerp = 1 - Math.exp(-7.5 * dt);
+            phoenixSlash.targetX += (Math.max(layout.safePadX, Math.min(vw - layout.safePadX, liveP.x)) - phoenixSlash.targetX) * trackLerp;
+            phoenixSlash.targetY += (Math.max(layout.safeTopY + 24, Math.min(layout.safeBottomY, liveP.y)) - phoenixSlash.targetY) * trackLerp;
+            const fd = phoenixSlash.targetX >= boss.x ? 1 : -1;
+            phoenixSlash.facingDir = fd;
+            boss.facing = fd;
+            phoenixSlash.targetBossX = Math.max(layout.safePadX, Math.min(vw - layout.safePadX, phoenixSlash.targetX - fd * 150 * sc));
+            phoenixSlash.targetBossY = Math.max(layout.safeTopY + layout.dispH * 0.2, Math.min(layout.safeBottomY - 30, phoenixSlash.targetY - 58 * sc));
+            const moveLerp = 1 - Math.exp(-0.14 * 60 * dt);
+            boss.x += (phoenixSlash.targetBossX - boss.x) * moveLerp;
+            boss.y += (phoenixSlash.targetBossY - boss.y) * moveLerp;
+            phoenixSlash.lockedAngle = Math.atan2(phoenixSlash.targetY - boss.y, phoenixSlash.targetX - boss.x);
+            boss.scale = 1 + (phoenixSlash.t / 0.36) * 0.04;
+            boss.tilt = -fd * 0.08 * (phoenixSlash.t / 0.36);
+          } else if (phoenixSlash.t < 0.74) {
+            // Stage 2: LOCK & DODGE PERIOD (~0.665s fair dodge window — zero re-tracking!)
+            if (!phoenixSlash.locked) {
+              phoenixSlash.locked = true;
+              phoenixSlash.stage = 'lock';
+              phoenixSlash.lockedCX = phoenixSlash.targetBossX;
+              phoenixSlash.lockedCY = phoenixSlash.targetBossY;
+              phoenixSlash.lockedAngle = Math.atan2(phoenixSlash.targetY - phoenixSlash.lockedCY, phoenixSlash.targetX - phoenixSlash.lockedCX);
+              boss.facing = Math.cos(phoenixSlash.lockedAngle) >= 0 ? 1 : -1;
+              setReadout('TALON CLEAVE', 'LOCKED!');
+            }
+            const settleLerp = 1 - Math.exp(-0.28 * 60 * dt);
+            boss.x += (phoenixSlash.lockedCX - boss.x) * settleLerp;
+            boss.y += (phoenixSlash.lockedCY - boss.y) * settleLerp;
+            const lp = clamp01((phoenixSlash.t - 0.36) / 0.38);
+            boss.scale = 1.04 + lp * 0.06;
+            boss.tilt = -phoenixSlash.facingDir * (0.08 + lp * 0.08);
+          } else if (phoenixSlash.t < 0.86) {
+            // Stage 3: EXECUTE instant 3-talon curved flame cleave strictly along LOCKED arc!
+            phoenixSlash.stage = 'cleave';
+            const lp = (phoenixSlash.t - 0.74) / 0.12;
             const sWave = Math.sin(lp * Math.PI);
-            boss.scale = 1.08 + sWave * 0.08;
+            boss.scale = 1.10 + sWave * 0.07;
             boss.tilt = phoenixSlash.facingDir * (0.16 * sWave);
             if (phoenixSlash.slicesSpawned < 0) {
-              boss.x = phoenixSlash.targetBossX;
-              boss.y = phoenixSlash.targetBossY;
+              boss.x = phoenixSlash.lockedCX;
+              boss.y = phoenixSlash.lockedCY;
               window.WPBossAudio.slash();
               addScreenShake(22 * layout.arenaScale, 20);
               setFlash(0.82, phoenixSlash.targetX, phoenixSlash.targetY);
-              const centerAng = Math.atan2(phoenixSlash.targetY - boss.y, phoenixSlash.targetX - boss.x);
-              const sc = Math.max(0.62, layout.arenaScale);
               phoenixSlash.trails.push({
-                cx: boss.x, cy: boss.y, r: 166 * sc,
-                aStart: centerAng - 0.68, aEnd: centerAng + 0.68,
+                cx: phoenixSlash.lockedCX, cy: phoenixSlash.lockedCY, r: 166 * sc,
+                aStart: phoenixSlash.lockedAngle - 0.68, aEnd: phoenixSlash.lockedAngle + 0.68,
                 life: 24, max: 24, color: '#FFF2A6'
               });
               phoenixSlash.trails.push({
-                cx: boss.x, cy: boss.y, r: 196 * sc,
-                aStart: centerAng - 0.62, aEnd: centerAng + 0.62,
+                cx: phoenixSlash.lockedCX, cy: phoenixSlash.lockedCY, r: 196 * sc,
+                aStart: phoenixSlash.lockedAngle - 0.62, aEnd: phoenixSlash.lockedAngle + 0.62,
                 life: 20, max: 20, color: '#FF7024'
               });
             }
-            const centerAng = Math.atan2(phoenixSlash.targetY - boss.y, phoenixSlash.targetX - boss.x);
             const sliceUpTo = Math.min(phoenixSlash.totalSlices - 1, Math.floor(lp * phoenixSlash.totalSlices));
             for (let si = phoenixSlash.slicesSpawned + 1; si <= sliceUpTo; si++) {
-              executeCurvedCleaveSlice(si, phoenixSlash.totalSlices, boss.x, boss.y, centerAng, 'burn', [132, 164, 196]);
+              executeCurvedCleaveSlice(si, phoenixSlash.totalSlices, phoenixSlash.lockedCX, phoenixSlash.lockedCY, phoenixSlash.lockedAngle, 'burn', [132, 164, 196]);
               phoenixSlash.slicesSpawned = si;
             }
           } else {
-            // Smooth uncoil back into idle hover
-            const rp = clamp01((phoenixSlash.t - 0.68) / 0.32);
+            // Stage 4: Smooth uncoil back into idle hover
+            phoenixSlash.stage = 'uncoil';
+            const rp = clamp01((phoenixSlash.t - 0.86) / 0.14);
             const rem = 1 - rp * rp * (3 - 2 * rp);
             boss.scale = 1 + rem * 0.05;
             boss.tilt *= 0.84;
           }
           if (phoenixSlash.t >= 1.0) {
             phoenixSlash.active = false;
+            phoenixSlash.stage = 'none';
+            phoenixSlash.locked = false;
           }
         } else if (boss.state === 'TAIL_WHIP' && hydraTailSlash.active) {
           // Grounded serpentine coil & instant barbed-tail crescent cleave
@@ -4433,7 +4628,21 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           p.life += step;
           const remaining = p.maxLife - p.life;
 
-          if (p.kind === 'flamethrower' || p.kind === 'venom_stream') {
+          if (p.kind === 'flamethrower') {
+            // Calibrated drag so billowing 🔥 icons roar all the way out to the ASCII mouth flame reach
+            const fDrag = Math.pow(0.988, step);
+            p.vx *= fDrag;
+            p.vy *= fDrag;
+            p.driftA += 0.22 * step;
+            p.x += p.vx * step * 0.65 + Math.cos(p.driftA) * 0.85 * step;
+            p.y += p.vy * step * 0.65 + Math.sin(p.driftA) * 0.85 * step;
+            p.rot += p.vRot * step;
+            const ageRatio = clamp01(p.life / Math.max(1, p.maxLife));
+            p.scale = 0.34 + (p.targetScale - 0.34) * Math.min(1, Math.pow(ageRatio, 0.72) * 1.28);
+            if (ageRatio > 0.78) {
+              p.el.style.opacity = String(Math.max(0, 1 - (ageRatio - 0.78) / 0.22));
+            }
+          } else if (p.kind === 'venom_stream') {
             // Exact Ember Sentinel billowing stream physics
             p.vx *= 0.976;
             p.vy *= 0.976;
@@ -4783,6 +4992,15 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           startAttack(pat || ATTACK_ROTATION[0], currentBurstSize, currentSpeed);
         },
         getState() {
+          let maxFlameDist = 0;
+          for (let i = 0; i < projectiles.length; i++) {
+            const pr = projectiles[i];
+            if (pr.kind === 'flamethrower') {
+              const d = Math.hypot(pr.x - (pr.originX || boss.x), pr.y - (pr.originY || boss.y));
+              if (d > maxFlameDist) maxFlameDist = d;
+            }
+          }
+          const bp = IS_PHOENIX ? phoenixBeakOrigin() : null;
           return {
             creature: CREATURE,
             state: boss.state,
@@ -4799,6 +5017,12 @@ export function generateBossHtml(options: BossHtmlOptions): string {
             burnCount: projectiles.filter((p) => p.el && p.el.getAttribute('data-ws-debuff') === 'burn').length,
             poisonCount: projectiles.filter((p) => p.el && p.el.getAttribute('data-ws-debuff') === 'poison').length,
             telegraphCount: telegraphs.length,
+            beakPos: bp ? { x: Number(bp.x.toFixed(1)), y: Number(bp.y.toFixed(1)) } : null,
+            flameReach: Number(flameStream.reach.toFixed(1)),
+            maxFlameDist: Number(maxFlameDist.toFixed(1)),
+            slashStage: phoenixSlash.stage,
+            slashLocked: phoenixSlash.locked,
+            slashLockedAngle: Number(phoenixSlash.lockedAngle.toFixed(3)),
             bossX: boss.x,
             bossY: boss.y
           };

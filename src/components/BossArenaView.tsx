@@ -80,9 +80,9 @@ const CHIMERA_TRIGGERS: Array<{
 }> = [
   { cmd: 'PHASE_1', label: 'P1 Twin', icon: Layers },
   { cmd: 'PHASE_2', label: 'P2 Twin', icon: Layers },
-  { cmd: 'PHASE_3', label: 'P3 Mashup', icon: Sparkles },
-  { cmd: 'PHASE_4', label: 'P4 Mashup', icon: Sparkles },
-  { cmd: 'PHASE_5', label: 'P5 All 4', icon: Flame },
+  { cmd: 'PHASE_3', label: 'P3 Fusion', icon: Sparkles },
+  { cmd: 'PHASE_4', label: 'P4 Fusion', icon: Sparkles },
+  { cmd: 'PHASE_5', label: 'P5 4-Quad', icon: Flame },
   { cmd: 'MORPH_NEXT', label: 'Morph & Attack', icon: Zap },
 ];
 
@@ -220,7 +220,7 @@ export function BossArenaView({
           </div>
           <p className="mt-0.5 text-xs text-[#8E99AB]">
             {viewChimera
-              ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), stitched 2-boss mashups with double attacks (P3–P4), and 4-boss simultaneous morphing on every attack (P5).'
+              ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), true ASCII character-blended 2-boss fusions with double attacks (P3–P4), and rotating 4-quadrant ASCII fusion (P5).'
               : isPhoenix
                 ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a live-tracking Ember Sentinel flamethrower, curved Talon Cleave dash, Revive Supernova, and HP-bound phase timeline.'
                 : isKraken
@@ -431,15 +431,15 @@ export function BossArenaView({
                 </p>
               </div>
               <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
-                <div className="font-semibold text-[#F2C76E]">Phase 3 &amp; 4 · Stitched Mashups</div>
+                <div className="font-semibold text-[#F2C76E]">Phase 3 &amp; 4 · ASCII Fusion Blends</div>
                 <p className="mt-1 text-[#9AA5B8]">
-                  Two random bosses are visually stitched together along a glowing ASCII suture seam and unleash simultaneous double attacks.
+                  Two random bosses melt directly into one another at the character level—overlapping ASCII glyphs and inks transition organically across the fusion zone with simultaneous double attacks.
                 </p>
               </div>
               <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
-                <div className="font-semibold text-[#F2C76E]">Phase 5 · Fourfold Metamorphosis</div>
+                <div className="font-semibold text-[#F2C76E]">Phase 5 · Rotating 4-Quadrant Fusion</div>
                 <p className="mt-1 text-[#9AA5B8]">
-                  All four bosses manifest together simultaneously and morph into another boss via rearranging ASCII particles on every single attack.
+                  All four bosses unite in four continuously rotating quadrants with character-level ASCII blending along every spoke and a 4-way singularity core.
                 </p>
               </div>
             </div>

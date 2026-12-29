@@ -135,14 +135,14 @@ const CHIMERA_STORY_PHASES = [
   '"Phase II — The remaining two titans tear free from the glyph swarm!"',
   '"Griffin, Hydra, Kraken, Phoenix—none of them truly leave the arena!"',
   '"Still standing after all four forms? Then witness forbidden fusion!"',
-  '"Phase III — Two random sovereigns STITCHED together along one blazing seam!"',
-  '"Double attacks from both fused halves—read two bosses at once!"',
-  '"The suture crackles! Left half strikes while the right half erupts!"',
-  '"Phase IV — A second stitched abomination weaves itself from living runes!"',
-  '"Two titans sewn spine-to-spine—flamethrower, whiplash, venom, and gale collide!"',
-  '"Every glyph strains against its seam… the final convergence begins!"',
-  '"Phase V — ALL FOUR BOSSES AT ONCE, shifting form with EVERY SINGLE ATTACK!"',
-  '"Four silhouettes, one storm—survive the infinite ASCII metamorphosis!"',
+  '"Phase III — Two random sovereigns BLEND character-by-character into one fused glyph body!"',
+  '"Double attacks from both blended forms—read two bosses at once!"',
+  '"Their ASCII glyphs melt and intertwine across the fusion core!"',
+  '"Phase IV — A second fused entity weaves itself from living runes!"',
+  '"Two titans fused glyph-to-glyph—flamethrower, whiplash, venom, and gale collide!"',
+  '"All four character lattices begin to rotate around one singularity!"',
+  '"Phase V — ROTATING 4-QUADRANT ASCII FUSION! All four sovereigns blend as one wheel!"',
+  '"Four quadrants spinning, every border melting glyph-into-glyph on every strike!"',
   '"Seven minutes inside the singularity… all four sovereigns dissolve into peace."',
 ];
 
@@ -159,8 +159,8 @@ function sampleIndices(length: number, targetCount: number): number[] {
  * Generates a 100% standalone, self-contained HTML5 Canvas 5-Phase Shapeshifting Chimera Boss
  * merging Griffin, Hydra, Kraken, and Solar Phoenix with:
  * - Phases 1 & 2: All 4 bosses randomly mixed (2 per phase)
- * - Phases 3 & 4: Stitched 2-boss mashups with glowing suture seam + simultaneous DOUBLE ATTACKS
- * - Phase 5: All 4 bosses simultaneously + morphing into a different boss on EVERY attack
+ * - Phases 3 & 4: True ASCII character-level transition fusion blends + simultaneous DOUBLE ATTACKS
+ * - Phase 5: Rotating 4-quadrant ASCII-level fusion combining all 4 bosses simultaneously
  * - Ultra-lightweight (<0.5ms/frame) rearranging ASCII particle morph animations
  * - 2x mobile-adaptive layout, -20% icon speed, +20% attack cooldown, False Phoenix story HUD
  */
@@ -188,6 +188,10 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       attack: CompactEncodedFrame[];
       particles: Array<[number, number, string, number]>;
       krakenRibbons?: ReturnType<typeof extractKrakenTentacleRibbons>;
+      beakByBank?: {
+        idle: Array<[number, number]>;
+        attack: Array<[number, number]>;
+      };
     }
   > = {} as never;
 
@@ -227,6 +231,26 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
     const krakenRibbons =
       id === 'kraken' ? extractKrakenTentacleRibbons(idleFrames[0], input.theme, 14) : undefined;
 
+    const beakByBank: { idle: Array<[number, number]>; attack: Array<[number, number]> } | undefined =
+      id === 'phoenix'
+        ? {
+            idle: idleFrames.map((f): [number, number] => [
+              Number((61 / Math.max(1, f.cols)).toFixed(4)),
+              Number((18 / Math.max(1, f.rows)).toFixed(4)),
+            ]),
+            attack: atkFrames.map((f): [number, number] => {
+              const beakNode = f.rigOverlay?.nodes?.[2]?.p;
+              if (beakNode) {
+                return [Number(beakNode.x.toFixed(4)), Number(beakNode.y.toFixed(4))];
+              }
+              return [
+                Number((61 / Math.max(1, f.cols)).toFixed(4)),
+                Number((18 / Math.max(1, f.rows)).toFixed(4)),
+              ];
+            }),
+          }
+        : undefined;
+
     formPayloads[id] = {
       label: formLabels[id],
       accentHex: palette.accentHex,
@@ -243,6 +267,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       attack: encodedAtk,
       particles,
       krakenRibbons,
+      beakByBank,
     };
   }
 
@@ -862,9 +887,9 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
     <div id="phase-pips">
       <span data-pip="1" class="active">I · TWIN</span>
       <span data-pip="2">II · TWIN</span>
-      <span data-pip="3">III · MASHUP</span>
-      <span data-pip="4">IV · MASHUP</span>
-      <span data-pip="5">V · FOURFOLD</span>
+      <span data-pip="3">III · FUSION</span>
+      <span data-pip="4">IV · FUSION</span>
+      <span data-pip="5">V · 4-QUAD</span>
     </div>
     <div id="progress-bar-bg"><div id="progress-bar-fill"></div></div>
   </div>
@@ -1055,12 +1080,97 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       // BAKE ALL 4 BOSSES (56 CANVASES TOTAL — FAST & LEAN)
       // ============================================================
       const bakedForms = {};
+      const fusionGrids = {};
+      const formRgbCache = {};
       const projectileCache = {};
       let fireEmojiCache = '';
       const venomEmojiCache = [];
 
+      // Unified ASCII character-level fusion grid (zero canvas clip/stitch!)
+      const FUSION_COLS = 132;
+      const FUSION_ROWS = 74;
+      const FUSION_CELLS = FUSION_COLS * FUSION_ROWS;
+      const ASCII_BLEND_RAMP = ['.', ':', '-', '=', '+', '*', '#', '%', '@'];
+      const fusionBuffer = document.createElement('canvas');
+      fusionBuffer.width = BASE_W;
+      fusionBuffer.height = BASE_H;
+      const fusionCtx = fusionBuffer.getContext('2d');
+      let fusionCacheKey = '';
+      let lastFusionBlendCells = 0;
+
+      function parseHexRgb(hex) {
+        const clean = String(hex || '#FFFFFF').replace('#', '');
+        const full = clean.length === 3
+          ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
+          : clean.padEnd(6, 'F').slice(0, 6);
+        const n = parseInt(full, 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
+      function ensureFormRgb(formId) {
+        if (formRgbCache[formId]) return formRgbCache[formId];
+        const inks = (DATA.forms[formId] && DATA.forms[formId].inks) || ['#FFF', '#FFF', '#FFF', '#FFF', '#FFF', '#FFF'];
+        const list = [];
+        for (let i = 0; i < 6; i++) list.push(parseHexRgb(inks[i] || inks[3]));
+        formRgbCache[formId] = list;
+        return list;
+      }
+
+      function buildFusionGrid(formId, encodedFrame) {
+        const ch = new Array(FUSION_CELLS).fill('');
+        const code = new Uint8Array(FUSION_CELLS);
+        code.fill(255);
+        const fw = Math.max(1, encodedFrame.w || 1);
+        const fh = Math.max(1, encodedFrame.h || 1);
+        const wRatio = DATA.meta.monoWidthRatio || 0.62;
+        const hRatio = DATA.meta.monoLineHeightRatio || 1.05;
+        const boxAspect = (FUSION_COLS * wRatio) / (FUSION_ROWS * hRatio);
+        const srcAspect = (fw * wRatio) / (fh * hRatio);
+        let drawW = FUSION_COLS;
+        let drawH = FUSION_ROWS;
+        if (srcAspect > boxAspect) {
+          drawH = FUSION_COLS / ((srcAspect / boxAspect) * (FUSION_COLS / FUSION_ROWS));
+        } else {
+          drawW = FUSION_ROWS * (srcAspect / boxAspect) * (FUSION_COLS / FUSION_ROWS);
+        }
+        drawW = Math.min(FUSION_COLS, Math.max(16, drawW));
+        drawH = Math.min(FUSION_ROWS, Math.max(12, drawH));
+        const offX = (FUSION_COLS - drawW) * 0.5;
+        const offY = (FUSION_ROWS - drawH) * 0.5;
+
+        for (let ri = 0; ri < encodedFrame.r.length; ri++) {
+          const rowEntry = encodedFrame.r[ri];
+          const gr = Math.floor(offY + (rowEntry[0] + 0.5) * (drawH / fh));
+          if (gr < 0 || gr >= FUSION_ROWS) continue;
+          const rowBase = gr * FUSION_COLS;
+          const spans = rowEntry[1];
+          for (let si = 0; si < spans.length; si++) {
+            const span = spans[si];
+            const startCol = span[0];
+            const chars = Array.from(span[1]);
+            const codes = span[2];
+            for (let ci = 0; ci < chars.length; ci++) {
+              const glyph = chars[ci];
+              if (!glyph || glyph === ' ') continue;
+              const gc = Math.floor(offX + (startCol + ci + 0.5) * (drawW / fw));
+              if (gc < 0 || gc >= FUSION_COLS) continue;
+              const cVal = codes.charCodeAt(ci) - 48;
+              const styleIdx = cVal >= 0 && cVal <= 5 ? cVal : 3;
+              const idx = rowBase + gc;
+              // Keep denser/brighter glyph if multiple source cells map to one grid cell
+              if (code[idx] === 255 || styleIdx >= code[idx]) {
+                ch[idx] = glyph;
+                code[idx] = styleIdx;
+              }
+            }
+          }
+        }
+        return { ch, code };
+      }
+
       function bakeFrameForForm(formId, encodedFrame) {
         const form = DATA.forms[formId];
+        ensureFormRgb(formId);
         const pad = 16;
         const wRatio = DATA.meta.monoWidthRatio || 0.62;
         const hRatio = DATA.meta.monoLineHeightRatio || 1.05;
@@ -1100,7 +1210,12 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
             }
           }
         }
-        return { canvas: off, geom: { fontSize, charW, lineH, originX, originY, w: encodedFrame.w, h: encodedFrame.h }, durationScale: encodedFrame.d || 1 };
+        return {
+          canvas: off,
+          grid: buildFusionGrid(formId, encodedFrame),
+          geom: { fontSize, charW, lineH, originX, originY, w: encodedFrame.w, h: encodedFrame.h },
+          durationScale: encodedFrame.d || 1
+        };
       }
 
       function buildProjectilesForAllForms() {
@@ -1188,6 +1303,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         for (let fi = 0; fi < FORM_IDS.length; fi++) {
           const id = FORM_IDS[fi];
           bakedForms[id] = { idle: [], attack: [] };
+          fusionGrids[id] = { idle: [], attack: [] };
           const form = DATA.forms[id];
           for (let i = 0; i < form.idle.length; i++) queue.push({ id, bank: 'idle', enc: form.idle[i] });
           for (let i = 0; i < form.attack.length; i++) queue.push({ id, bank: 'attack', enc: form.attack[i] });
@@ -1198,7 +1314,9 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           const end = Math.min(total, cursor + 7);
           while (cursor < end) {
             const j = queue[cursor++];
-            bakedForms[j.id][j.bank].push(bakeFrameForForm(j.id, j.enc));
+            const baked = bakeFrameForForm(j.id, j.enc);
+            bakedForms[j.id][j.bank].push(baked);
+            fusionGrids[j.id][j.bank].push(baked.grid);
           }
           window.WPBossLoading.setProgress(cursor / total);
           window.WPBossLoading.setStatus('BAKING 4 SOVEREIGNS ' + cursor + ' / ' + total);
@@ -1232,7 +1350,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         toDesc: null
       };
 
-      /** Resolve 192 particle anchors for a single boss OR a stitched 2-boss mashup */
+      /** Resolve 192 particle anchors for a single boss, 2-boss ASCII blend, or 4-quadrant fusion */
       function resolveParticleSpec(desc) {
         if (!desc) return DATA.forms.phoenix.particles.map((p) => [p[0], p[1], p[2], DATA.forms.phoenix.inks[p[3]] || '#FFF']);
         if (desc.kind === 'mashup') {
@@ -1242,11 +1360,21 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           for (let i = 0; i < MORPH_COUNT; i++) {
             const pA = fA.particles[i % fA.particles.length];
             const pB = fB.particles[i % fB.particles.length];
-            const useLeft = i % 2 === 0;
-            const p = useLeft ? pA : pB;
-            const inks = useLeft ? fA.inks : fB.inks;
-            const nx = useLeft ? -Math.abs(p[0]) - 0.04 : Math.abs(p[0]) + 0.04;
-            out.push([nx, p[1], p[2], inks[p[3]] || inks[3]]);
+            const useA = i % 2 === 0;
+            const p = useA ? pA : pB;
+            const inks = useA ? fA.inks : fB.inks;
+            out.push([p[0], p[1], p[2], inks[p[3]] || inks[3]]);
+          }
+          return out;
+        }
+        if (desc.kind === 'fourfold') {
+          const qForms = (schedule && schedule.phase5) ? schedule.phase5 : FORM_IDS;
+          const out = [];
+          for (let i = 0; i < MORPH_COUNT; i++) {
+            const q = i & 3;
+            const f = DATA.forms[qForms[q]] || DATA.forms.phoenix;
+            const p = f.particles[i % f.particles.length];
+            out.push([p[0], p[1], p[2], f.inks[p[3]] || f.inks[3]]);
           }
           return out;
         }
@@ -1369,6 +1497,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         flashAmount: 0,
         flashX: 50,
         flashY: 50,
+        quadrantAngle: 0,
         halted: false,
       };
 
@@ -1446,10 +1575,10 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       function describeLabel(desc) {
         if (!desc) return 'CHIMERA';
         if (desc.kind === 'mashup') {
-          return DATA.forms[desc.a].label + ' + ' + DATA.forms[desc.b].label;
+          return DATA.forms[desc.a].label + ' ⇄ ' + DATA.forms[desc.b].label;
         }
         if (desc.kind === 'fourfold') {
-          return 'ALL 4 · ' + DATA.forms[desc.form].label;
+          return '4-QUAD · ' + DATA.forms[desc.form].label;
         }
         return DATA.forms[desc.form].label;
       }
@@ -1479,13 +1608,13 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           if (narrativeEl) narrativeEl.innerText = '"Phase II — ' + DATA.forms[schedule.phase2[0]].label + ' & ' + DATA.forms[schedule.phase2[1]].label + ' shatter through the veil!"';
         } else if (newPhase === 3) {
           nextDesc = { kind: 'mashup', a: schedule.phase3[0], b: schedule.phase3[1] };
-          if (narrativeEl) narrativeEl.innerText = '"Phase III — ' + DATA.forms[schedule.phase3[0]].label + ' + ' + DATA.forms[schedule.phase3[1]].label + ' STITCHED TOGETHER! Brace for DOUBLE ATTACKS!"';
+          if (narrativeEl) narrativeEl.innerText = '"Phase III — ' + DATA.forms[schedule.phase3[0]].label + ' ⇄ ' + DATA.forms[schedule.phase3[1]].label + ' ASCII FUSION! Brace for DOUBLE ATTACKS!"';
         } else if (newPhase === 4) {
           nextDesc = { kind: 'mashup', a: schedule.phase4[0], b: schedule.phase4[1] };
-          if (narrativeEl) narrativeEl.innerText = '"Phase IV — ' + DATA.forms[schedule.phase4[0]].label + ' + ' + DATA.forms[schedule.phase4[1]].label + ' FUSED! Twin sovereigns strike as one!"';
+          if (narrativeEl) narrativeEl.innerText = '"Phase IV — ' + DATA.forms[schedule.phase4[0]].label + ' ⇄ ' + DATA.forms[schedule.phase4[1]].label + ' ASCII FUSION! Twin sovereigns strike as one!"';
         } else {
           nextDesc = { kind: 'fourfold', form: schedule.phase5[0] };
-          if (narrativeEl) narrativeEl.innerText = '"Phase V — FOURFOLD SINGULARITY! All 4 bosses transform on EVERY SINGLE ATTACK!"';
+          if (narrativeEl) narrativeEl.innerText = '"Phase V — ROTATING 4-QUADRANT FUSION! All 4 sovereigns blend glyph-by-glyph!"';
         }
 
         boss.activeDesc = nextDesc;
@@ -1528,11 +1657,30 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       const novaRings = [];
       const slashArcs = [];
       const activeWhipTentacles = [];
-      const flameStream = { active: false, elapsed: 0, dur: 2.8, aimAng: Math.PI * 0.5, emitAcc: 0, offNx: 0, shakeCooldown: 0 };
+      const flameStream = { active: false, elapsed: 0, dur: 2.8, aimAng: Math.PI * 0.5, emitAcc: 0, offNx: 0, shakeCooldown: 0, reach: 680 };
       const venomStream = { active: false, elapsed: 0, dur: 2.35, aimAng: Math.PI * 0.5, emitAcc: 0, offNx: 0 };
+      const phoenixSlash = {
+        active: false,
+        t: 0,
+        stage: 'none', // 'none' | 'track' | 'lock' | 'cleave'
+        locked: false,
+        cx: 0,
+        cy: 0,
+        targetX: 0,
+        targetY: 0,
+        lockedAngle: 0,
+        dir: 1,
+        offNx: 0,
+        slicesSpawned: -1,
+        totalSlices: 6
+      };
 
       function wrapAngle(a) {
         return Math.atan2(Math.sin(a), Math.cos(a));
+      }
+
+      function computeFlameReach() {
+        return Math.min(Math.hypot(vw, vh) * 0.78, 760 * Math.max(0.65, layout.arenaScale));
       }
 
       function scaledLaneW(baseW) { return Math.max(24, Math.round(baseW * Math.max(0.56, layout.arenaScale))); }
@@ -1543,6 +1691,23 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         const lx = nx * layout.dispW * boss.scale;
         const ly = ny * layout.dispH * boss.scale;
         return { x: boss.x + lx, y: boss.y + ly };
+      }
+
+      function phoenixBeakOrigin(offNx) {
+        const bank = (boss.bank === 'attack' || flameStream.active) ? 'attack' : 'idle';
+        const baked = getBakedCanvas('phoenix', bank, boss.frameIdx);
+        const byBank = DATA.forms.phoenix && DATA.forms.phoenix.beakByBank;
+        const arr = byBank && byBank[bank];
+        const pt = arr && arr[boss.frameIdx % Math.max(1, arr.length)];
+        const fx = pt ? pt[0] : (61 / 102);
+        const fy = pt ? pt[1] : (18 / 65);
+        if (baked && baked.geom) {
+          const g = baked.geom;
+          const lx = (g.originX + fx * g.w * g.charW - BASE_W * 0.5) * layout.displayScale * boss.scale;
+          const ly = (g.originY + fy * g.h * g.lineH - BASE_H * 0.5) * layout.displayScale * boss.scale;
+          return { x: boss.x + (offNx || 0) * layout.dispW * boss.scale + lx, y: boss.y + ly };
+        }
+        return originAt((offNx || 0) + (fx - 0.5), fy - 0.5);
       }
 
       function setFlash(amount, px, py) {
@@ -1585,26 +1750,30 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           driftAmp: o.driftAmp || 0,
           driftFreq: o.driftFreq || 0,
           driftPhase: o.driftPhase || 0,
+          originX: typeof o.originX === 'number' ? o.originX : x,
+          originY: typeof o.originY === 'number' ? o.originY : y,
           friction: o.friction || 1
         });
       }
 
-      function spawnFireFlame(x, y, vx, vy, maxLife) {
+      function spawnFireFlame(x, y, vx, vy, maxLife, originX, originY) {
         let count = 0;
         for (let i = 0; i < projectiles.length; i++) if (projectiles[i].kind === 'flamethrower') count++;
-        if (count >= 56) return;
+        if (count >= 78) return;
         const sz = 28 + Math.random() * 14;
-        spawnProjectile('phoenix', x, y, vx, vy, sz, 0, (Math.random() - 0.5) * 6.5, maxLife || 48, false, {
+        spawnProjectile('phoenix', x, y, vx, vy, sz, 0, (Math.random() - 0.5) * 6.5, maxLife || 76, false, {
           kind: 'flamethrower',
           src: fireEmojiCache,
           debuff: 'burn',
           emoji: '🔥',
           scale: 0.34,
-          targetScale: 1.42 + Math.random() * 0.52,
+          targetScale: 1.48 + Math.random() * 0.50,
           rot: (Math.random() - 0.5) * 26,
-          driftAmp: 0.32 + Math.random() * 0.55,
+          driftAmp: 0.25 + Math.random() * 0.35,
           driftFreq: 0.14 + Math.random() * 0.1,
-          driftPhase: Math.random() * Math.PI * 2
+          driftPhase: Math.random() * Math.PI * 2,
+          originX,
+          originY
         });
       }
 
@@ -1732,8 +1901,8 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         if (formId === 'phoenix') {
           const variant = atkVariant % 3;
           if (variant === 0) {
-            // Ember Sentinel–style billowing 🔥 flamethrower stream tracking player
-            const beak = originAt(offNx + 0.04, -0.26);
+            // Ember Sentinel–style billowing 🔥 flamethrower stream + full-reach ASCII mouth jet from exact beak
+            const beak = phoenixBeakOrigin(offNx);
             flameStream.active = true;
             flameStream.elapsed = 0;
             flameStream.dur = 2.7;
@@ -1741,41 +1910,25 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
             flameStream.emitAcc = 0.05;
             flameStream.offNx = offNx;
             flameStream.shakeCooldown = 0;
+            flameStream.reach = computeFlameReach();
             return 'FLAMETHROWER';
           } else if (variant === 1) {
-            // Ember Sentinel–style curved razor Talon Cleave (zero Griffin jump!)
+            // Track -> Lock warning crescent + fair dodging period -> Instant curved Talon Cleave on locked arc
             const strikeOrigin = originAt(offNx, -0.02);
             const aimAng = Math.atan2(playerPos.y - strikeOrigin.y, playerPos.x - strikeOrigin.x);
-            const dir = Math.cos(aimAng) >= 0 ? 1 : -1;
-            const slices = 6;
-            const radii = [92, 148, 206].map((r) => r * Math.max(0.62, layout.arenaScale));
-            slashArcs.push({ cx: strikeOrigin.x, cy: strikeOrigin.y, ang: aimAng, r: radii[2], dir, life: 22, max: 22, color: '#FF942E' });
-            for (let s = 0; s < slices; s++) {
-              pendingStrikes.push({
-                delay: s * 2,
-                fn: () => {
-                  const frac = s / (slices - 1);
-                  const a = aimAng + dir * (-0.98 + frac * 1.96);
-                  const cos = Math.cos(a), sin = Math.sin(a);
-                  for (let ri = 0; ri < radii.length; ri++) {
-                    const r = radii[ri];
-                    const drift = (1.6 + ri * 0.45) * ICON_SPEED_SCALE;
-                    spawnProjectile('phoenix', strikeOrigin.x + cos * r, strikeOrigin.y + sin * r, cos * drift, sin * drift, 34 - ri * 2, ri, dir * 10, 34, true, {
-                      kind: 'claw_slash',
-                      src: ri === 0 ? fireEmojiCache : projectileCache.phoenix[ri % projectileCache.phoenix.length],
-                      debuff: 'burn',
-                      emoji: ri === 0 ? '🔥' : undefined,
-                      friction: 0.82
-                    });
-                  }
-                  if (s === 0) {
-                    window.WPBossAudio.slash();
-                    addScreenShake(12 * layout.arenaScale, 12);
-                    setFlash(0.65, strikeOrigin.x, strikeOrigin.y);
-                  }
-                }
-              });
-            }
+            phoenixSlash.active = true;
+            phoenixSlash.t = 0;
+            phoenixSlash.stage = 'track';
+            phoenixSlash.locked = false;
+            phoenixSlash.cx = strikeOrigin.x;
+            phoenixSlash.cy = strikeOrigin.y;
+            phoenixSlash.targetX = playerPos.x;
+            phoenixSlash.targetY = playerPos.y;
+            phoenixSlash.lockedAngle = aimAng;
+            phoenixSlash.dir = Math.cos(aimAng) >= 0 ? 1 : -1;
+            phoenixSlash.offNx = offNx;
+            phoenixSlash.slicesSpawned = -1;
+            window.WPBossAudio.windup();
             return 'TALON CLEAVE';
           } else {
             // Revive Fiery Burst Supernova
@@ -1949,7 +2102,8 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       }
 
       // ============================================================
-      // RENDERING: SINGLE, STITCHED 2-BOSS MASHUP, & 4-BOSS SINGULARITY
+      // RENDERING: SINGLE, TRUE ASCII-BLENDED 2-BOSS FUSION,
+      //            & ROTATING 4-QUADRANT ASCII-LEVEL FUSION
       // ============================================================
       function getBakedCanvas(formId, bank, idx) {
         const list = (bakedForms[formId] && bakedForms[formId][bank]) || [];
@@ -1957,91 +2111,301 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         return list[idx % list.length].canvas;
       }
 
-      /** Draws a jagged glowing ASCII suture seam stitching Boss A (left) and Boss B (right) */
-      function drawStitchedMashup(formA, formB, bank, frameIdx) {
-        const cA = getBakedCanvas(formA, bank, frameIdx);
-        const cB = getBakedCanvas(formB, bank, frameIdx);
-        if (!cA || !cB) return;
-
-        const cx = BASE_W * 0.5;
-        const pts = [];
-        for (let i = 0; i <= 10; i++) {
-          const y = (i / 10) * BASE_H;
-          const zig = (i % 2 === 0 ? -16 : 16) + Math.sin(attackClock * 0.14 + i) * 6;
-          pts.push([cx + zig, y]);
-        }
-
-        // Left half: Boss A
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        for (let i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-        ctx.lineTo(0, BASE_H);
-        ctx.closePath();
-        ctx.clip();
-        ctx.drawImage(cA, 0, 0, BASE_W, BASE_H);
-        ctx.restore();
-
-        // Right half: Boss B
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(BASE_W, 0);
-        for (let i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-        ctx.lineTo(BASE_W, BASE_H);
-        ctx.closePath();
-        ctx.clip();
-        ctx.drawImage(cB, 0, 0, BASE_W, BASE_H);
-        ctx.restore();
-
-        // Glowing crackling suture stitches uniting the two halves
-        ctx.save();
-        ctx.strokeStyle = '#FFF5C0';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(pts[0][0], pts[0][1]);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-        ctx.stroke();
-
-        ctx.font = '700 22px ' + MONO_STACK;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        for (let i = 1; i < pts.length - 1; i++) {
-          ctx.fillStyle = i % 2 === 0 ? DATA.forms[formA].accentBrightHex : DATA.forms[formB].accentBrightHex;
-          ctx.fillText(i % 2 === 0 ? '✕' : '╬', pts[i][0], pts[i][1]);
-        }
-        ctx.restore();
+      function getFusionGrid(formId, bank, idx) {
+        const list = (fusionGrids[formId] && fusionGrids[formId][bank]) || [];
+        if (!list.length) return null;
+        return list[idx % list.length];
       }
 
-      /** Phase 5: Renders ALL 4 BOSSES simultaneously (active lead form + 3 vivid spectral quadrants!) */
-      function drawFourfoldBoss(leadForm, bank, frameIdx) {
-        const others = FORM_IDS.filter((f) => f !== leadForm);
-        const offsets = [
-          [-155, -52, 0.70],
-          [155, -52, 0.70],
-          [0, 68, 0.74],
+      function smoothstep01(x) {
+        const t = x < 0 ? 0 : x > 1 ? 1 : x;
+        return t * t * (3 - 2 * t);
+      }
+
+      function cellHash(r, c) {
+        const n = Math.sin(r * 127.1 + c * 311.7) * 43758.5453;
+        return n - Math.floor(n);
+      }
+
+      function quantizeByte(v) {
+        const q = Math.round(v / 8) * 8;
+        return q < 0 ? 0 : q > 255 ? 255 : q;
+      }
+
+      function blendRgbCss(rgbA, rgbB, t, coreBoost) {
+        const lift = coreBoost * Math.sin(t * Math.PI);
+        const r = quantizeByte(rgbA[0] + (rgbB[0] - rgbA[0]) * t + lift);
+        const g = quantizeByte(rgbA[1] + (rgbB[1] - rgbA[1]) * t + lift);
+        const b = quantizeByte(rgbA[2] + (rgbB[2] - rgbA[2]) * t + lift);
+        return 'rgb(' + r + ',' + g + ',' + b + ')';
+      }
+
+      function fadeAsciiChar(ch, weight, codeVal) {
+        if (!ch || weight <= 0.14) return '';
+        if (weight >= 0.72) return ch;
+        const maxIdx = Math.min(ASCII_BLEND_RAMP.length - 1, Math.max(1, codeVal + 2));
+        const idx = Math.max(0, Math.min(maxIdx, Math.round(weight * maxIdx)));
+        return ASCII_BLEND_RAMP[idx];
+      }
+
+      function blendAsciiChar(chA, codeA, chB, codeB, t, r, c, waveTick) {
+        const hasA = codeA !== 255 && chA !== '';
+        const hasB = codeB !== 255 && chB !== '';
+        if (!hasA && !hasB) return null;
+
+        const h = cellHash(r, c);
+        if (hasA && !hasB) {
+          const stay = 1 - t;
+          const keep = stay > h * 0.85 + 0.06;
+          if (!keep) return null;
+          return { ch: fadeAsciiChar(chA, stay * 1.15, codeA), mode: 'a', blend: t };
+        }
+        if (!hasA && hasB) {
+          const stay = t;
+          const keep = stay > h * 0.85 + 0.06;
+          if (!keep) return null;
+          return { ch: fadeAsciiChar(chB, stay * 1.15, codeB), mode: 'b', blend: t };
+        }
+
+        // Both bosses occupy this exact cell: morph characters directly across the fusion band!
+        const distCenter = Math.abs(t - 0.5);
+        if (distCenter < 0.22) {
+          const avgLum = Math.max(0, Math.min(5, Math.round((codeA + codeB) * 0.5)));
+          const shimmy = Math.sin(waveTick * 0.22 + r * 0.5 + c * 0.35);
+          if (h < 0.52) {
+            const rampIdx = Math.max(
+              0,
+              Math.min(ASCII_BLEND_RAMP.length - 1, Math.round(((avgLum + 1.5) / 6.5) * (ASCII_BLEND_RAMP.length - 1) + shimmy * 1.1))
+            );
+            return { ch: ASCII_BLEND_RAMP[rampIdx], mode: 'mix', blend: t };
+          }
+        }
+        const pickB = t + (h - 0.5) * 0.36 >= 0.5;
+        return { ch: pickB ? chB : chA, mode: 'mix', blend: t };
+      }
+
+      function setupFusionTextMetrics() {
+        const pad = 16;
+        const wRatio = DATA.meta.monoWidthRatio || 0.62;
+        const hRatio = DATA.meta.monoLineHeightRatio || 1.05;
+        const fontSize = Math.max(4.4, Math.min((BASE_W - pad * 2) / (FUSION_COLS * wRatio), (BASE_H - pad * 2) / (FUSION_ROWS * hRatio)));
+        const charW = fontSize * wRatio;
+        const lineH = fontSize * hRatio;
+        const originX = (BASE_W - FUSION_COLS * charW) * 0.5;
+        const originY = (BASE_H - FUSION_ROWS * lineH) * 0.5;
+        fusionCtx.font = '700 ' + fontSize.toFixed(2) + 'px ' + MONO_STACK;
+        fusionCtx.textBaseline = 'top';
+        fusionCtx.textAlign = 'left';
+        return { charW, lineH, originX, originY };
+      }
+
+      /** Phases 3 & 4: True ASCII character-by-character transition blend (no clipping/stitching!) */
+      function drawAsciiBlendedMashup(formA, formB, bank, frameIdx) {
+        const gA = getFusionGrid(formA, bank, frameIdx);
+        const gB = getFusionGrid(formB, bank, frameIdx);
+        if (!gA || !gB) return;
+
+        const waveBucket = Math.floor(attackClock * 0.085);
+        const cacheKey = '2:' + formA + ':' + formB + ':' + bank + ':' + frameIdx + ':' + waveBucket;
+        if (cacheKey !== fusionCacheKey) {
+          fusionCacheKey = cacheKey;
+          const rgbA = ensureFormRgb(formA);
+          const rgbB = ensureFormRgb(formB);
+          const inksA = DATA.forms[formA].inks;
+          const inksB = DATA.forms[formB].inks;
+          const { charW, lineH, originX, originY } = setupFusionTextMetrics();
+
+          fusionCtx.clearRect(0, 0, BASE_W, BASE_H);
+          let lastColor = '';
+          let blendedCount = 0;
+          const animPhase = waveBucket * 0.38;
+
+          for (let r = 0; r < FUSION_ROWS; r++) {
+            const ny = (r / (FUSION_ROWS - 1)) * 2 - 1;
+            const y = originY + r * lineH;
+            const rowBase = r * FUSION_COLS;
+            const rowWave = Math.sin(ny * 3.8 + animPhase) * 0.07 + Math.cos(ny * 7.6 - animPhase * 0.65) * 0.032;
+
+            for (let c = 0; c < FUSION_COLS; c++) {
+              const idx = rowBase + c;
+              const codeA = gA.code[idx];
+              const codeB = gB.code[idx];
+              if (codeA === 255 && codeB === 255) continue;
+
+              const nx = (c / (FUSION_COLS - 1)) * 2 - 1;
+              // Generous ~58% organic transition band spanning the heart of the fusion
+              const rawU = (nx + rowWave + 0.32) / 0.64;
+              const t = smoothstep01(rawU);
+
+              let glyph = '';
+              let fillColor = '';
+
+              if (t <= 0.002) {
+                if (codeA === 255) continue;
+                glyph = gA.ch[idx];
+                fillColor = inksA[codeA] || inksA[3];
+              } else if (t >= 0.998) {
+                if (codeB === 255) continue;
+                glyph = gB.ch[idx];
+                fillColor = inksB[codeB] || inksB[3];
+              } else {
+                const res = blendAsciiChar(gA.ch[idx], codeA, gB.ch[idx], codeB, t, r, c, waveBucket);
+                if (!res || !res.ch) continue;
+                glyph = res.ch;
+                const cA = rgbA[codeA !== 255 ? codeA : 3];
+                const cB = rgbB[codeB !== 255 ? codeB : 3];
+                fillColor = blendRgbCss(cA, cB, res.blend, 56);
+                blendedCount++;
+              }
+
+              if (fillColor !== lastColor) {
+                fusionCtx.fillStyle = fillColor;
+                lastColor = fillColor;
+              }
+              fusionCtx.fillText(glyph, originX + c * charW, y);
+            }
+          }
+          lastFusionBlendCells = blendedCount;
+        }
+        ctx.drawImage(fusionBuffer, 0, 0, BASE_W, BASE_H);
+      }
+
+      /** Phase 5: Rotating 4-quadrant ASCII-level fusion uniting all 4 sovereigns cleanly */
+      function drawRotatingQuadrantFusion(bank, frameIdx) {
+        const qForms = (schedule && schedule.phase5 && schedule.phase5.length === 4) ? schedule.phase5 : FORM_IDS;
+        const grids = [
+          getFusionGrid(qForms[0], bank, frameIdx),
+          getFusionGrid(qForms[1], bank, frameIdx + 1),
+          getFusionGrid(qForms[2], bank, frameIdx + 2),
+          getFusionGrid(qForms[3], bank, frameIdx + 3),
         ];
-        // 3 simultaneous sovereigns pulsing around the lead
-        for (let i = 0; i < others.length; i++) {
-          const c = getBakedCanvas(others[i], bank, frameIdx + i * 2);
-          if (!c) continue;
-          const ox = offsets[i][0] + Math.sin(attackClock * 0.08 + i * 2.1) * 16;
-          const oy = offsets[i][1] + Math.cos(attackClock * 0.07 + i * 1.7) * 12;
-          const sc = offsets[i][2];
-          ctx.save();
-          ctx.globalAlpha = 0.58 + 0.16 * Math.sin(attackClock * 0.12 + i);
-          const w = BASE_W * sc;
-          const h = BASE_H * sc;
-          ctx.drawImage(c, (BASE_W - w) * 0.5 + ox, (BASE_H - h) * 0.5 + oy, w, h);
-          ctx.restore();
+        if (!grids[0] || !grids[1] || !grids[2] || !grids[3]) return;
+
+        const rotBucket = Math.floor(boss.quadrantAngle * 14);
+        const cacheKey = '4q:' + qForms.join(',') + ':' + bank + ':' + frameIdx + ':' + rotBucket;
+        if (cacheKey !== fusionCacheKey) {
+          fusionCacheKey = cacheKey;
+          const rgbs = [
+            ensureFormRgb(qForms[0]),
+            ensureFormRgb(qForms[1]),
+            ensureFormRgb(qForms[2]),
+            ensureFormRgb(qForms[3]),
+          ];
+          const inkLists = [
+            DATA.forms[qForms[0]].inks,
+            DATA.forms[qForms[1]].inks,
+            DATA.forms[qForms[2]].inks,
+            DATA.forms[qForms[3]].inks,
+          ];
+          const { charW, lineH, originX, originY } = setupFusionTextMetrics();
+          const rotAng = rotBucket / 14;
+          const halfPi = Math.PI * 0.5;
+          const twoPi = Math.PI * 2;
+          const aspectFix = (FUSION_ROWS * (DATA.meta.monoLineHeightRatio || 1.05)) / (FUSION_COLS * (DATA.meta.monoWidthRatio || 0.62));
+
+          fusionCtx.clearRect(0, 0, BASE_W, BASE_H);
+          let lastColor = '';
+          let blendedCount = 0;
+
+          for (let r = 0; r < FUSION_ROWS; r++) {
+            const ny = ((r / (FUSION_ROWS - 1)) * 2 - 1) * aspectFix;
+            const y = originY + r * lineH;
+            const rowBase = r * FUSION_COLS;
+
+            for (let c = 0; c < FUSION_COLS; c++) {
+              const idx = rowBase + c;
+              const nx = (c / (FUSION_COLS - 1)) * 2 - 1;
+              const rad = Math.hypot(nx, ny);
+
+              // Subtle spiral twist near center so rotating quadrant boundaries feel organic
+              const swirl = Math.max(0, 0.28 - rad) * 1.15;
+              let ang = Math.atan2(ny, nx) - rotAng + swirl;
+              ang = ((ang % twoPi) + twoPi) % twoPi;
+
+              const qFloat = ang / halfPi;
+              const qIdx = Math.floor(qFloat) & 3;
+              const localF = qFloat - Math.floor(qFloat);
+
+              // Blend zone widens softly near the core singularity
+              const seamWidth = Math.min(0.46, 0.25 + Math.max(0, 0.28 - rad) * 0.55);
+
+              let glyph = '';
+              let fillColor = '';
+
+              if (rad < 0.16) {
+                // Core 4-way singularity ASCII blend combining all 4 bosses at the pivot
+                const g0 = grids[qIdx];
+                const g1 = grids[(qIdx + 1) & 3];
+                const c0 = g0.code[idx];
+                const c1 = g1.code[idx];
+                const g2 = grids[(qIdx + 2) & 3];
+                const c2 = g2.code[idx];
+                const g3 = grids[(qIdx + 3) & 3];
+                const c3 = g3.code[idx];
+                if (c0 === 255 && c1 === 255 && c2 === 255 && c3 === 255) continue;
+
+                const pick = Math.floor(cellHash(r, c) * 4) & 3;
+                const alt = (pick + 1) & 3;
+                const pCode = grids[pick].code[idx];
+                const aCode = grids[alt].code[idx];
+                const validP = pCode !== 255 ? pick : (c0 !== 255 ? qIdx : c1 !== 255 ? ((qIdx + 1) & 3) : c2 !== 255 ? ((qIdx + 2) & 3) : ((qIdx + 3) & 3));
+                const validA = aCode !== 255 ? alt : validP;
+                const res = blendAsciiChar(
+                  grids[validP].ch[idx], grids[validP].code[idx],
+                  grids[validA].ch[idx], grids[validA].code[idx],
+                  0.5, r, c, rotBucket
+                );
+                if (!res || !res.ch) continue;
+                glyph = res.ch;
+                fillColor = blendRgbCss(
+                  rgbs[validP][grids[validP].code[idx] !== 255 ? grids[validP].code[idx] : 3],
+                  rgbs[validA][grids[validA].code[idx] !== 255 ? grids[validA].code[idx] : 3],
+                  0.5,
+                  72
+                );
+                blendedCount++;
+              } else if (localF < seamWidth) {
+                const prevQ = (qIdx + 3) & 3;
+                const t = smoothstep01(0.5 + localF / (seamWidth * 2));
+                const gP = grids[prevQ];
+                const gC = grids[qIdx];
+                const res = blendAsciiChar(gP.ch[idx], gP.code[idx], gC.ch[idx], gC.code[idx], t, r, c, rotBucket);
+                if (!res || !res.ch) continue;
+                glyph = res.ch;
+                const cP = rgbs[prevQ][gP.code[idx] !== 255 ? gP.code[idx] : 3];
+                const cC = rgbs[qIdx][gC.code[idx] !== 255 ? gC.code[idx] : 3];
+                fillColor = blendRgbCss(cP, cC, res.blend, 52);
+                blendedCount++;
+              } else if (localF > 1 - seamWidth) {
+                const nextQ = (qIdx + 1) & 3;
+                const t = smoothstep01((localF - (1 - seamWidth)) / (seamWidth * 2));
+                const gC = grids[qIdx];
+                const gN = grids[nextQ];
+                const res = blendAsciiChar(gC.ch[idx], gC.code[idx], gN.ch[idx], gN.code[idx], t, r, c, rotBucket);
+                if (!res || !res.ch) continue;
+                glyph = res.ch;
+                const cC = rgbs[qIdx][gC.code[idx] !== 255 ? gC.code[idx] : 3];
+                const cN = rgbs[nextQ][gN.code[idx] !== 255 ? gN.code[idx] : 3];
+                fillColor = blendRgbCss(cC, cN, res.blend, 52);
+                blendedCount++;
+              } else {
+                const gC = grids[qIdx];
+                const codeC = gC.code[idx];
+                if (codeC === 255) continue;
+                glyph = gC.ch[idx];
+                fillColor = inkLists[qIdx][codeC] || inkLists[qIdx][3];
+              }
+
+              if (fillColor !== lastColor) {
+                fusionCtx.fillStyle = fillColor;
+                lastColor = fillColor;
+              }
+              fusionCtx.fillText(glyph, originX + c * charW, y);
+            }
+          }
+          lastFusionBlendCells = blendedCount;
         }
-        // Lead sovereign crisp in foreground
-        const leadCanvas = getBakedCanvas(leadForm, bank, frameIdx);
-        if (leadCanvas) {
-          ctx.save();
-          ctx.globalAlpha = 0.98;
-          ctx.drawImage(leadCanvas, 0, 0, BASE_W, BASE_H);
-          ctx.restore();
-        }
+        ctx.drawImage(fusionBuffer, 0, 0, BASE_W, BASE_H);
       }
 
       function drawBossFrame() {
@@ -2065,10 +2429,11 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           ctx.save();
           ctx.globalAlpha = bodyAlpha;
           if (descToDraw.kind === 'mashup') {
-            drawStitchedMashup(descToDraw.a, descToDraw.b, boss.bank, boss.frameIdx);
+            drawAsciiBlendedMashup(descToDraw.a, descToDraw.b, boss.bank, boss.frameIdx);
           } else if (descToDraw.kind === 'fourfold') {
-            drawFourfoldBoss(descToDraw.form, boss.bank, boss.frameIdx);
+            drawRotatingQuadrantFusion(boss.bank, boss.frameIdx);
           } else {
+            lastFusionBlendCells = 0;
             const c = getBakedCanvas(descToDraw.form, boss.bank, boss.frameIdx);
             if (c) ctx.drawImage(c, 0, 0, BASE_W, BASE_H);
           }
@@ -2116,25 +2481,85 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           if (b.life <= 0) activeBolts.splice(i, 1);
         }
 
-        // 2. Ember Sentinel–style Phoenix Flamethrower Stream & Hydra Scissoring Venom Stream
+        // 2. Ember Sentinel–style Phoenix Flamethrower Stream + Full-Reach ASCII Mouth Jet
         if (flameStream.active) {
           const dtSec = step / 60;
           flameStream.elapsed += dtSec;
-          const beak = originAt(flameStream.offNx + 0.04, -0.26);
+          const prog = clamp01(flameStream.elapsed / Math.max(0.1, flameStream.dur));
+          const beak = phoenixBeakOrigin(flameStream.offNx);
           const pp = getPlayerPos();
           const targetAng = Math.atan2(pp.y - beak.y, pp.x - beak.x);
           const diff = wrapAngle(targetAng - flameStream.aimAng);
           flameStream.aimAng += diff * (1 - Math.exp(-3.4 * dtSec));
+          const flameReach = computeFlameReach();
+          flameStream.reach = flameReach;
+
+          // Draw crisp live ASCII mouth flame jet from exact beak tip out to full flameReach
+          const jetExtend = prog < 0.14 ? prog / 0.14 : (prog > 0.90 ? clamp01((1 - prog) / 0.10) : 1);
+          const drawReach = flameReach * jetExtend;
+          const ux = Math.cos(flameStream.aimAng);
+          const uy = Math.sin(flameStream.aimAng);
+          const nx = -uy;
+          const ny = ux;
+
+          fxCtx.save();
+          const nozR = Math.max(18, 40 * layout.arenaScale) * (0.85 + 0.15 * Math.sin(attackClock * 0.6));
+          const nGrad = fxCtx.createRadialGradient(beak.x, beak.y, 4, beak.x, beak.y, nozR);
+          nGrad.addColorStop(0, 'rgba(255, 250, 220, 0.95)');
+          nGrad.addColorStop(0.45, 'rgba(255, 140, 36, 0.62)');
+          nGrad.addColorStop(1, 'rgba(255, 50, 12, 0)');
+          fxCtx.fillStyle = nGrad;
+          fxCtx.beginPath();
+          fxCtx.arc(beak.x, beak.y, nozR, 0, Math.PI * 2);
+          fxCtx.fill();
+
+          if (drawReach > 24) {
+            const jetFont = Math.round(Math.max(12, 16 * layout.arenaScale));
+            fxCtx.font = '700 ' + jetFont + 'px ' + MONO_STACK;
+            fxCtx.textAlign = 'center';
+            fxCtx.textBaseline = 'middle';
+            const segs = 28;
+            const glyphs = ['█', '▓', '*', '~', '✦'];
+            for (let s = 1; s <= segs; s++) {
+              const frac = s / segs;
+              const dist = frac * drawReach;
+              const halfSpread = (8 + frac * 62) * Math.max(0.62, layout.arenaScale);
+              const bands = frac < 0.2 ? 1 : (frac < 0.65 ? 3 : 5);
+              for (let b = 0; b < bands; b++) {
+                const bn = bands === 1 ? 0 : (b / (bands - 1)) * 2 - 1;
+                const flick = Math.sin(s * 0.9 + b * 1.7 + attackClock * 0.55) * 6 * layout.arenaScale;
+                const px = beak.x + ux * dist + nx * (bn * halfSpread + flick);
+                const py = beak.y + uy * dist + ny * (bn * halfSpread + flick);
+                const absN = Math.abs(bn);
+                const gIdx = absN < 0.22 ? (frac < 0.35 ? 0 : 1) : (absN < 0.65 ? 2 : (frac > 0.72 ? 4 : 3));
+                fxCtx.fillStyle = absN < 0.3 ? '#FFF3B0' : (absN < 0.72 ? '#FF942E' : '#FF4818');
+                fxCtx.globalAlpha = (1 - frac * 0.32) * (absN < 0.3 ? 0.78 : 0.62);
+                fxCtx.fillText(glyphs[gIdx], px, py);
+              }
+            }
+          }
+          fxCtx.restore();
 
           flameStream.emitAcc += dtSec;
           const emitInterval = 0.048;
-          const baseSpd = 9.2 * Math.max(0.65, layout.arenaScale) * ICON_SPEED_SCALE;
+          const drag = 0.988;
+          const baseLife = 76;
+          const distPerVel = (1 - Math.pow(drag, baseLife)) / (1 - drag);
           while (flameStream.emitAcc >= emitInterval) {
             flameStream.emitAcc -= emitInterval;
-            const spread = (Math.random() - 0.5) * 0.24;
+            const spread = (Math.random() - 0.5) * 0.22;
             const a = flameStream.aimAng + spread;
-            const spd = baseSpd * (0.88 + Math.random() * 0.28);
-            spawnFireFlame(beak.x + Math.cos(a) * 14, beak.y + Math.sin(a) * 14, Math.cos(a) * spd, Math.sin(a) * spd, 46 + Math.round(Math.random() * 14));
+            const targetReach = flameReach * (0.94 + Math.random() * 0.14);
+            const spd = targetReach / distPerVel;
+            spawnFireFlame(
+              beak.x + Math.cos(a) * 6,
+              beak.y + Math.sin(a) * 6,
+              Math.cos(a) * spd,
+              Math.sin(a) * spd,
+              baseLife + Math.round(Math.random() * 14),
+              beak.x,
+              beak.y
+            );
           }
           flameStream.shakeCooldown -= dtSec;
           if (flameStream.shakeCooldown <= 0) {
@@ -2142,6 +2567,108 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
             addScreenShake(4.2 * layout.arenaScale, 4);
           }
           if (flameStream.elapsed >= flameStream.dur) flameStream.active = false;
+        }
+
+        // 2a. Phoenix Talon Cleave Track -> Lock/Dodge -> Execute Locked Cleave
+        if (phoenixSlash.active) {
+          const dtSec = step / 60;
+          const sc = Math.max(0.62, layout.arenaScale);
+          phoenixSlash.t += dtSec / 1.65;
+          const rInner = 92 * sc;
+          const rOuter = 212 * sc;
+
+          if (phoenixSlash.t < 0.36) {
+            // TRACK phase: follow live player
+            phoenixSlash.stage = 'track';
+            phoenixSlash.locked = false;
+            const so = originAt(phoenixSlash.offNx, -0.02);
+            const pp = getPlayerPos();
+            const trackLerp = 1 - Math.exp(-7.5 * dtSec);
+            phoenixSlash.targetX += (pp.x - phoenixSlash.targetX) * trackLerp;
+            phoenixSlash.targetY += (pp.y - phoenixSlash.targetY) * trackLerp;
+            phoenixSlash.cx = so.x;
+            phoenixSlash.cy = so.y;
+            phoenixSlash.lockedAngle = Math.atan2(phoenixSlash.targetY - so.y, phoenixSlash.targetX - so.x);
+            phoenixSlash.dir = Math.cos(phoenixSlash.lockedAngle) >= 0 ? 1 : -1;
+
+            fxCtx.save();
+            fxCtx.setLineDash([12, 8]);
+            fxCtx.strokeStyle = '#FFC857';
+            fxCtx.globalAlpha = 0.72;
+            fxCtx.lineWidth = Math.max(2.5, 3.5 * sc);
+            fxCtx.beginPath();
+            fxCtx.arc(so.x, so.y, rOuter, phoenixSlash.lockedAngle - 0.98, phoenixSlash.lockedAngle + 0.98);
+            fxCtx.arc(so.x, so.y, rInner, phoenixSlash.lockedAngle + 0.98, phoenixSlash.lockedAngle - 0.98, true);
+            fxCtx.closePath();
+            fxCtx.stroke();
+            fxCtx.setLineDash([]);
+            fxCtx.beginPath();
+            fxCtx.arc(phoenixSlash.targetX, phoenixSlash.targetY, 16 * sc, 0, Math.PI * 2);
+            fxCtx.stroke();
+            fxCtx.restore();
+          } else if (phoenixSlash.t < 0.74) {
+            // LOCK & DODGE phase: freeze angle and center for fair dodging window!
+            if (!phoenixSlash.locked) {
+              phoenixSlash.locked = true;
+              phoenixSlash.stage = 'lock';
+            }
+            const lockProg = clamp01((phoenixSlash.t - 0.36) / 0.38);
+            const pulse = 0.75 + 0.25 * Math.sin(attackClock * 0.9);
+            const aStart = phoenixSlash.lockedAngle - 0.98;
+            const aEnd = phoenixSlash.lockedAngle + 0.98;
+            fxCtx.save();
+            fxCtx.beginPath();
+            fxCtx.arc(phoenixSlash.cx, phoenixSlash.cy, rOuter, aStart, aEnd);
+            fxCtx.arc(phoenixSlash.cx, phoenixSlash.cy, rInner, aEnd, aStart, true);
+            fxCtx.closePath();
+            fxCtx.fillStyle = 'rgba(255, 58, 22, ' + (0.14 + lockProg * 0.34).toFixed(3) + ')';
+            fxCtx.fill();
+            fxCtx.strokeStyle = lockProg > 0.72 ? '#FFF4B8' : '#FF5A2A';
+            fxCtx.globalAlpha = 0.92 * pulse;
+            fxCtx.lineWidth = Math.max(3, 5 * sc);
+            fxCtx.stroke();
+            fxCtx.beginPath();
+            fxCtx.arc(phoenixSlash.cx, phoenixSlash.cy, rInner + (rOuter - rInner) * lockProg, aStart, aEnd);
+            fxCtx.strokeStyle = '#FFF2A6';
+            fxCtx.globalAlpha = 0.85;
+            fxCtx.lineWidth = Math.max(2, 3.5 * sc);
+            fxCtx.stroke();
+            fxCtx.restore();
+          } else {
+            // CLEAVE phase: fire strictly along the LOCKED arc
+            phoenixSlash.stage = 'cleave';
+            const radii = [92, 148, 206].map((r) => r * sc);
+            if (phoenixSlash.slicesSpawned < 0) {
+              slashArcs.push({ cx: phoenixSlash.cx, cy: phoenixSlash.cy, ang: phoenixSlash.lockedAngle, r: radii[2], dir: phoenixSlash.dir, life: 22, max: 22, color: '#FF942E' });
+              window.WPBossAudio.slash();
+              addScreenShake(12 * layout.arenaScale, 12);
+              setFlash(0.65, phoenixSlash.cx, phoenixSlash.cy);
+            }
+            const cp = clamp01((phoenixSlash.t - 0.74) / 0.16);
+            const sliceUpTo = Math.min(phoenixSlash.totalSlices - 1, Math.floor(cp * phoenixSlash.totalSlices));
+            for (let s = phoenixSlash.slicesSpawned + 1; s <= sliceUpTo; s++) {
+              const frac = s / Math.max(1, phoenixSlash.totalSlices - 1);
+              const a = phoenixSlash.lockedAngle + phoenixSlash.dir * (-0.98 + frac * 1.96);
+              const cos = Math.cos(a), sin = Math.sin(a);
+              for (let ri = 0; ri < radii.length; ri++) {
+                const r = radii[ri];
+                const drift = (1.6 + ri * 0.45) * ICON_SPEED_SCALE;
+                spawnProjectile('phoenix', phoenixSlash.cx + cos * r, phoenixSlash.cy + sin * r, cos * drift, sin * drift, 34 - ri * 2, ri, phoenixSlash.dir * 10, 34, true, {
+                  kind: 'claw_slash',
+                  src: ri === 0 ? fireEmojiCache : projectileCache.phoenix[ri % projectileCache.phoenix.length],
+                  debuff: 'burn',
+                  emoji: ri === 0 ? '🔥' : undefined,
+                  friction: 0.82
+                });
+              }
+              phoenixSlash.slicesSpawned = s;
+            }
+            if (phoenixSlash.t >= 0.94) {
+              phoenixSlash.active = false;
+              phoenixSlash.stage = 'none';
+              phoenixSlash.locked = false;
+            }
+          }
         }
 
         if (venomStream.active) {
@@ -2256,6 +2783,9 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         activeWhipTentacles.length = 0;
         flameStream.active = false;
         venomStream.active = false;
+        phoenixSlash.active = false;
+        phoenixSlash.stage = 'none';
+        phoenixSlash.locked = false;
       }
 
       function updateSimulation(dt, step) {
@@ -2397,12 +2927,20 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         // Projectiles (supports Ember Sentinel billowing flamethrower, jade venom stream, & razor claw_slash decay)
         for (let i = projectiles.length - 1; i >= 0; i--) {
           const p = projectiles[i];
-          if (p.kind === 'flamethrower' || p.kind === 'venom_stream') {
+          if (p.kind === 'flamethrower') {
+            const fDrag = Math.pow(0.988, step);
+            p.vx *= fDrag;
+            p.vy *= fDrag;
+            const curl = Math.sin(p.life * p.driftFreq + p.driftPhase) * p.driftAmp * step;
+            p.x += p.vx * step + curl;
+            p.y += p.vy * step;
+            p.scale += (p.targetScale - p.scale) * Math.min(1, 0.08 * step);
+          } else if (p.kind === 'venom_stream') {
             p.vx *= Math.pow(0.976, step);
             p.vy *= Math.pow(0.976, step);
             const curl = Math.sin(p.life * p.driftFreq + p.driftPhase) * p.driftAmp * step;
             p.x += p.vx * step + curl;
-            p.y += p.vy * step + (p.kind === 'flamethrower' ? -0.42 : -0.18) * step;
+            p.y += p.vy * step - 0.18 * step;
             p.scale += (p.targetScale - p.scale) * Math.min(1, 0.08 * step);
           } else {
             if (p.friction && p.friction < 1) {
@@ -2416,7 +2954,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           p.rot += p.spin * step;
           p.life += step;
           const ageRatio = p.life / Math.max(1, p.maxLife);
-          if (p.life > p.maxLife || p.x < -110 || p.x > vw + 110 || p.y < -110 || p.y > vh + 110) {
+          if (p.life > p.maxLife || p.x < -160 || p.x > vw + 160 || p.y < -160 || p.y > vh + 160) {
             if (p.el && p.el.parentNode) p.el.parentNode.removeChild(p.el);
             projectiles.splice(i, 1);
             continue;
@@ -2424,7 +2962,9 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           p.el.style.left = p.x.toFixed(1) + 'px';
           p.el.style.top = p.y.toFixed(1) + 'px';
           p.el.style.transform = 'translate(-50%, -50%) rotate(' + p.rot.toFixed(1) + 'deg) scale(' + p.scale.toFixed(3) + ')';
-          if (p.kind === 'flamethrower' || p.kind === 'venom_stream') {
+          if (p.kind === 'flamethrower') {
+            p.el.style.opacity = ageRatio > 0.78 ? String(Math.max(0, 1 - (ageRatio - 0.78) / 0.22).toFixed(3)) : '1';
+          } else if (p.kind === 'venom_stream') {
             p.el.style.opacity = ageRatio > 0.72 ? String(Math.max(0, 1 - (ageRatio - 0.72) / 0.28).toFixed(3)) : '1';
           } else if (p.kind === 'claw_slash' || p.kind === 'zone_burst') {
             p.el.style.opacity = ageRatio > 0.5 ? String(Math.max(0, 1 - (ageRatio - 0.5) / 0.5).toFixed(3)) : '1';
@@ -2458,6 +2998,9 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         boss.subToggle = 0;
         boss.attackCountInPhase = 0;
         boss.attackCooldown = Math.round(64 * ATTACK_COOLDOWN_SCALE);
+        boss.quadrantAngle = 0;
+        fusionCacheKey = '';
+        lastFusionBlendCells = 0;
         boss.activeDesc = { kind: 'single', form: schedule.phase1[0] };
         applyThemeAccentForForm(schedule.phase1[0]);
         updatePhaseHud();
@@ -2479,6 +3022,9 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         const t = window.WPBossTime.tick(now);
         if (t.paused || boss.halted) return;
         attackClock += t.step;
+        if (boss.activeDesc && boss.activeDesc.kind === 'fourfold') {
+          boss.quadrantAngle += t.step * 0.0115;
+        }
         updateSimulation(t.dt, t.step);
         drawArenaFx(t.step);
         drawBossFrame();
@@ -2509,16 +3055,41 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           clearDynamicEntities();
           transitionToPhase(Math.max(1, Math.min(5, Number(pNum) || 1)), true);
         },
-        getState: () => ({
-          phase: boss.phase,
-          encounterTime,
-          totalDuration: TOTAL_DURATION,
-          prePhaseActive,
-          progressWidth: progressFill ? progressFill.style.width : '',
-          projectileCount: projectiles.length,
-          formLabel: describeLabel(boss.activeDesc),
-          halted: boss.halted
-        })
+        triggerPhoenixAttack: (variant) => {
+          if (boss.halted) resetEncounter();
+          clearDynamicEntities();
+          return fireSignatureAttackForForm('phoenix', 0, Number(variant) || 0);
+        },
+        getState: () => {
+          let maxFlameDist = 0;
+          for (let i = 0; i < projectiles.length; i++) {
+            const pr = projectiles[i];
+            if (pr.kind === 'flamethrower') {
+              const d = Math.hypot(pr.x - (pr.originX || boss.x), pr.y - (pr.originY || boss.y));
+              if (d > maxFlameDist) maxFlameDist = d;
+            }
+          }
+          const bp = phoenixBeakOrigin(0);
+          return {
+            phase: boss.phase,
+            fusionMode: boss.activeDesc ? boss.activeDesc.kind : 'none',
+            quadrantAngle: boss.quadrantAngle,
+            asciiFusionCells: lastFusionBlendCells,
+            encounterTime,
+            totalDuration: TOTAL_DURATION,
+            prePhaseActive,
+            progressWidth: progressFill ? progressFill.style.width : '',
+            projectileCount: projectiles.length,
+            flamethrowerCount: projectiles.filter((p) => p.kind === 'flamethrower').length,
+            beakPos: { x: Number(bp.x.toFixed(1)), y: Number(bp.y.toFixed(1)) },
+            flameReach: Number(flameStream.reach.toFixed(1)),
+            maxFlameDist: Number(maxFlameDist.toFixed(1)),
+            slashStage: phoenixSlash.stage,
+            slashLocked: phoenixSlash.locked,
+            formLabel: describeLabel(boss.activeDesc),
+            halted: boss.halted
+          };
+        }
       };
 
       prebakeAllForms(() => {
