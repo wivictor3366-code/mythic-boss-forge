@@ -1532,9 +1532,14 @@ test('malikethGenerator decodes pixel art, rigs all 11 bones, and builds uncropp
     }
   }
 
-  // Verify giant Black Blade swings dramatically during delayed cleave & jaw articulates during roar
+  // Verify giant Black Blade swings dramatically both horizontally & vertically during delayed cleave,
+  // extra armored claw arm articulates independently, and jaw articulates during roar
+  const cleaveTipX = banks.bladeCleave.map((f) => f.bladeTip[0]);
   const cleaveTipY = banks.bladeCleave.map((f) => f.bladeTip[1]);
-  assert.ok(Math.max(...cleaveTipY) - Math.min(...cleaveTipY) > 0.5, 'Giant Black Blade must sweep broadly during bladeCleave');
+  assert.ok(Math.max(...cleaveTipX) - Math.min(...cleaveTipX) > 0.35, 'Giant Black Blade must sweep broadly horizontally during bladeCleave');
+  assert.ok(Math.max(...cleaveTipY) - Math.min(...cleaveTipY) > 0.40, 'Giant Black Blade must sweep broadly vertically during bladeCleave');
+  const cleaveExtraY = banks.bladeCleave.map((f) => f.extraClaw[1]);
+  assert.ok(Math.max(...cleaveExtraY) - Math.min(...cleaveExtraY) > 0.08, 'Extra armored claw arm must articulate across bladeCleave');
   const roarJawY = banks.roar.map((f) => f.jaw[1]);
   assert.ok(Math.max(...roarJawY) - Math.min(...roarJawY) > 0.02, 'Beast jaw must articulate during growling roar');
 
@@ -1544,6 +1549,8 @@ test('malikethGenerator decodes pixel art, rigs all 11 bones, and builds uncropp
   assert.ok(html.includes('window.__MALIKETH_DATA__ = JSON.parse('));
   assert.ok(html.includes('MIMIC_CORE'));
   assert.ok(html.includes('ws-shattered'));
+  assert.ok(!html.includes('Living Crimson Blood-Pool Shimmer'), 'Floor red shadow lines under paws must be removed');
+  assert.ok(html.includes('onFire: (cv)') && html.includes('onFire: (ln)'), 'Telegraph corridors must drive locked onFire projectile launches');
   assert.ok(
     html.includes('DELAYED_CLEAVE') &&
       html.includes('BEAST_ROAR') &&
