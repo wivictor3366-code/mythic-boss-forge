@@ -687,7 +687,7 @@ export function generateBossHtml(options: BossHtmlOptions): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapedTitle} — ${escapedSubtitle}</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${faviconSvg}" />
+  <link id="wp-boss-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,${faviconSvg}" />
   <style>
     :root {
       --bg-center: ${arenaPalette.bgCenter};
@@ -4725,9 +4725,23 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         }
       }
 
-      /** Extracts normalized boss HP ratio (1 = full, 0 = defeated) if host exposes explicit HP fields */
+      /** Extracts normalized boss HP ratio (1 = full, 0 = defeated), checking MIMIC_CORE in window.game.enemies first */
       function readHostBossHpRatio(g) {
         if (!g || typeof g !== 'object') return null;
+        if (Array.isArray(g.enemies)) {
+          for (let i = 0; i < g.enemies.length; i++) {
+            const e = g.enemies[i];
+            if (!e || typeof e !== 'object') continue;
+            const tag = e.type || e.id || e.name || e.kind;
+            if (tag === 'MIMIC_CORE') {
+              const hp = typeof e.hp === 'number' ? e.hp : e.health;
+              const maxHp = typeof e.maxHp === 'number' ? e.maxHp : e.maxHealth;
+              if (typeof hp === 'number' && typeof maxHp === 'number' && isFinite(hp) && isFinite(maxHp) && maxHp > 0) {
+                return clamp01(hp / maxHp);
+              }
+            }
+          }
+        }
         const pairs = [
           [g.bossHp, g.bossMaxHp],
           [g.boss && g.boss.hp, g.boss && g.boss.maxHp],
@@ -4745,11 +4759,12 @@ export function generateBossHtml(options: BossHtmlOptions): string {
         return null;
       }
 
-      /** Exact Ember Sentinel phase/HP timeline binding (window.game.time + explicit boss HP support) */
+      /** Exact Ember Sentinel phase/HP timeline binding (window.game.time + MIMIC_CORE HP sync) */
       function updateGameState(dt) {
         const g = window.game;
         if (typeof g !== 'undefined' && g && typeof g === 'object') {
           const remoteTime = typeof g.time === 'number' && isFinite(g.time) ? g.time : 0;
+          const timeElapsed = Math.max(0, remoteTime);
           const isActive = g.active === true;
           const hpRatio = readHostBossHpRatio(g);
           const hpProgress = hpRatio !== null ? clamp01(1 - hpRatio) : null;
@@ -4766,10 +4781,11 @@ export function generateBossHtml(options: BossHtmlOptions): string {
           }
 
           lastGameActive = true;
-          // Bind phase clock directly to boss HP when exposed, otherwise to Purgatory's window.game.time (0..480s)
-          encounterTime = hpProgress !== null ? hpProgress * TOTAL_DURATION : Math.max(0, remoteTime);
+          encounterTime = hpRatio !== null
+            ? Math.max(0, Math.min(TOTAL_DURATION, Math.max(timeElapsed, (1 - hpRatio) * TOTAL_DURATION)))
+            : timeElapsed;
 
-          if ((encounterTime > 0.5 || (hpProgress !== null && hpProgress > 0.005)) && prePhaseActive) {
+          if ((timeElapsed > 0.5 || (hpProgress !== null && hpProgress > 0.005)) && prePhaseActive) {
             startTimedPhases('Sync');
           }
           if (hpRatio !== null && hpRatio <= 0 && !boss.halted) {

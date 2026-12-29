@@ -30,6 +30,16 @@ export interface HostGameSnapshot {
     health?: number;
     maxHealth?: number;
   };
+  enemies?: Array<{
+    type?: string;
+    id?: string;
+    kind?: string;
+    name?: string;
+    hp?: number;
+    maxHp?: number;
+    health?: number;
+    maxHealth?: number;
+  }>;
   player?: {
     x?: number;
     y?: number;
@@ -175,6 +185,27 @@ export function extractHostBossHpRatio(
 ): number | null {
   if (!game || typeof game !== 'object') return null;
 
+  if (Array.isArray(game.enemies)) {
+    for (const enemy of game.enemies) {
+      if (!enemy || typeof enemy !== 'object') continue;
+      const tag = enemy.type ?? enemy.id ?? enemy.name ?? enemy.kind;
+      if (tag === 'MIMIC_CORE') {
+        const hp = typeof enemy.hp === 'number' ? enemy.hp : enemy.health;
+        const maxHp =
+          typeof enemy.maxHp === 'number' ? enemy.maxHp : enemy.maxHealth;
+        if (
+          typeof hp === 'number' &&
+          typeof maxHp === 'number' &&
+          Number.isFinite(hp) &&
+          Number.isFinite(maxHp) &&
+          maxHp > 0
+        ) {
+          return clamp01(hp / maxHp);
+        }
+      }
+    }
+  }
+
   const pairs: Array<[unknown, unknown]> = [
     [game.bossHp, game.bossMaxHp],
     [game.boss?.hp, game.boss?.maxHp],
@@ -288,16 +319,17 @@ export function resolveBossHpPhaseClock(
       };
     }
 
-    // Bind phase clock to HP when host exposes explicit boss HP, otherwise follow
-    // Purgatory's HP-timeline clock (`window.game.time`) identically to Ember Sentinel.
+    // Advance encounter time using whichever progresses further between elapsed
+    // game time and HP loss ((1 - hpRatio) * totalDuration).
+    const timeElapsed = Math.max(0, remoteTime);
     const nextGameTime =
       hpBoundTime !== null
-        ? Math.max(0, Math.min(totalDuration, hpBoundTime))
-        : Math.max(0, remoteTime);
+        ? Math.max(0, Math.min(totalDuration, Math.max(timeElapsed, hpBoundTime)))
+        : timeElapsed;
 
     const shouldStartTimedPhases =
       input.prePhaseActive &&
-      (nextGameTime > 0.5 || (hpProgress !== null && hpProgress > 0.005));
+      (timeElapsed > 0.5 || (hpProgress !== null && hpProgress > 0.005));
     const shouldDefeat = hpRatio !== null && hpRatio <= 0;
 
     return {

@@ -1012,8 +1012,10 @@ test('generateBossHtml compiles 64-frame Solar Phoenix standalone HTML boss with
   assert.ok(!html.includes('originAt(0.08 * boss.facing, -0.26)'), 'phoenixBeakOrigin must not double-flip boss.facing or use guessed offset');
   assert.ok(html.includes("'burn'"));
   assert.ok(html.includes("'🔥'"));
+  assert.ok(html.includes('id="wp-boss-favicon"'));
   assert.ok(html.includes('startTimedPhases'));
   assert.ok(html.includes('readHostBossHpRatio'));
+  assert.ok(html.includes("MIMIC_CORE"));
   assert.ok(!html.includes("boss.state === 'SOLAR_DIVE') {\n          const p = boss.stateTimer"), 'Phoenix SOLAR_DIVE must not use Griffin SKY_DIVE jump');
 
   const match = html.match(
@@ -1057,7 +1059,8 @@ test('chimeraHtmlGenerator builds valid 5-phase random schedule, 192 ASCII morph
   for (const id of CHIMERA_FORMS) {
     const s = specs[id];
     const parsed = parseGriffinTxt(fs.readFileSync(s.file, 'utf8'));
-    const theme = COLOR_THEME_PRESETS.find((t) => t.id === s.themeId) ?? COLOR_THEME_PRESETS[0];
+    const theme = COLOR_THEME_PRESETS.find((t) => t.id === s.themeId);
+    if (!theme) throw new Error(`Missing theme preset: ${s.themeId}`);
     const rebuilt = parsed.frames.map((frame) =>
       rebuildFrame(frame, {
         mode: 'word-flow',
@@ -1103,17 +1106,33 @@ test('chimeraHtmlGenerator builds valid 5-phase random schedule, 192 ASCII morph
   assert.ok(!html.includes('originAt(flameStream.offNx + 0.04, -0.26)'), 'Chimera flameStream must use exact phoenixBeakOrigin');
   assert.ok(html.includes('spawnVenomFlame'));
   assert.ok(html.includes('spawnHydraMirePod'));
+  assert.ok(html.includes('id="wp-boss-favicon"'), 'Chimera HTML must preserve #wp-boss-favicon');
+  assert.ok(html.includes('window.__CHIMERA_BOSS_DATA__ = JSON.parse('), 'Chimera payload must be MV3-CSP JS assignment');
+  assert.ok(!html.includes('id="chimera-boss-data" type="application/json"'), 'Chimera must not use raw application/json script tag');
+  assert.ok(html.includes('MIMIC_CORE'), 'readHostBossHpRatio must read MIMIC_CORE from window.game.enemies first');
+  assert.ok(html.includes('phaseBannerHoldSec'), 'Phase-change banners must not be overwritten by story lines');
+  assert.ok(html.includes('haltEncounterDefeated'), 'Chimera must halt cleanly on 0% HP or ws-shattered');
+  assert.ok(html.includes('GALE BLAST') && html.includes('TALON LUNGE') && html.includes('SKY DIVE'));
   assert.ok(html.includes('readHostBossHpRatio'));
   assert.ok(html.includes('startTimedPhases'));
   assert.ok(html.includes('ws-shattered'));
 
   const match = html.match(
-    /<script id="chimera-boss-data" type="application\/json">([\s\S]*?)<\/script>/
+    /window\.__CHIMERA_BOSS_DATA__ = JSON\.parse\(("[\s\S]*?")\);/
   );
-  assert.ok(match && match[1]);
-  const payload = JSON.parse(match[1]);
+  assert.ok(match && match[1], 'window.__CHIMERA_BOSS_DATA__ JSON.parse payload must be extractable');
+  const payload = JSON.parse(JSON.parse(match[1]));
   assert.equal(payload.meta.creature, 'chimera');
   assert.equal(payload.meta.totalDuration, BOSS_TOTAL_DURATION);
+  assert.equal(payload.forms.hydra.themeId, 'arcane-jade');
+  assert.equal(payload.forms.kraken.themeId, 'abyssal-trench');
+  assert.equal(payload.forms.phoenix.themeId, 'solar-inferno');
+  assert.equal(payload.forms.griffin.themeId, 'gilded-heraldry');
+  assert.equal(
+    new Set(CHIMERA_FORMS.map((id) => payload.forms[id].accentHex)).size,
+    4,
+    'All 4 Chimera forms must have distinct default accent colors'
+  );
   for (const id of CHIMERA_FORMS) {
     assert.equal(payload.forms[id].idle.length, 8);
     assert.equal(payload.forms[id].attack.length, 6);
@@ -1141,7 +1160,19 @@ test('phaseTimeline binds boss phases strictly to HP and Ember Sentinel window.g
     );
   }
 
-  // Host HP ratio extraction across supported host shapes
+  // Host HP ratio extraction across supported host shapes (MIMIC_CORE in enemies takes priority)
+  assert.equal(
+    extractHostBossHpRatio({
+      active: true,
+      bossHp: 400,
+      bossMaxHp: 480,
+      enemies: [
+        { type: 'ADDS', hp: 10, maxHp: 100 },
+        { type: 'MIMIC_CORE', hp: 120, maxHp: 480 },
+      ],
+    }),
+    0.25
+  );
   assert.equal(extractHostBossHpRatio({ active: true, bossHp: 240, bossMaxHp: 480 }), 0.5);
   assert.equal(extractHostBossHpRatio({ active: true, boss: { hp: 120, maxHp: 480 } }), 0.25);
   assert.equal(extractHostBossHpRatio({ active: true, enemyHp: 0, enemyMaxHp: 100 }), 0);
@@ -1176,9 +1207,9 @@ test('phaseTimeline binds boss phases strictly to HP and Ember Sentinel window.g
   const phoenixSched = buildBossPhaseSchedule('phoenix', sampleLines);
   assert.equal(resolveActivePhase(phoenixSched, 210).time, 192);
 
-  // 3. Explicit boss HP directly binds phase timer: 50% HP -> 240s (50%), 0% HP -> 480s defeated
+  // 3. Explicit boss HP advances via Math.max(timeElapsed, (1 - hpRatio) * totalDuration)
   const halfHp = resolveBossHpPhaseClock({
-    game: { active: true, time: 5, bossHp: 240, bossMaxHp: 480 },
+    game: { active: true, time: 5, enemies: [{ type: 'MIMIC_CORE', hp: 240, maxHp: 480 }] },
     gameTime: 0,
     dt: 0.016,
     prePhaseActive: true,
@@ -1190,6 +1221,16 @@ test('phaseTimeline binds boss phases strictly to HP and Ember Sentinel window.g
   assert.equal(halfHp.progressPercent, 50);
   assert.equal(halfHp.shouldDefeat, false);
   assert.equal(resolveActivePhase(phoenixSched, halfHp.gameTime).time, 220);
+
+  const timeAhead = resolveBossHpPhaseClock({
+    game: { active: true, time: 300, enemies: [{ type: 'MIMIC_CORE', hp: 240, maxHp: 480 }] },
+    gameTime: 240,
+    dt: 0.016,
+    prePhaseActive: false,
+    timelineStarted: true,
+    isBossDead: false,
+  });
+  assert.equal(timeAhead.gameTime, 300);
 
   const zeroHp = resolveBossHpPhaseClock({
     game: { active: true, time: 12, bossHp: 0, bossMaxHp: 480 },

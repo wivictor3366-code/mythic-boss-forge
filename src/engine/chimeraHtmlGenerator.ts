@@ -174,6 +174,8 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
     ChimeraFormId,
     {
       label: string;
+      themeId: string;
+      themeName: string;
       accentHex: string;
       accentBrightHex: string;
       accentRgb: string;
@@ -253,6 +255,8 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
 
     formPayloads[id] = {
       label: formLabels[id],
+      themeId: input.theme.id,
+      themeName: input.theme.name,
       accentHex: palette.accentHex,
       accentBrightHex: palette.accentBrightHex,
       accentRgb: palette.accentRgb,
@@ -297,7 +301,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
   const escapedTitle = escapeHtmlText(bossTitle);
   const escapedSubtitle = escapeHtmlText(bossSubtitle);
   const escapedIntro = escapeHtmlText(storyConfig.intro);
-  const encodedPayloadJson = safeJsonForScriptTag(chimeraPayload);
+  const encodedPayloadJsArg = safeJsonForScriptTag(JSON.stringify(chimeraPayload));
   const storyConfigJson = safeJsonForScriptTag(storyConfig);
 
   const faviconSvg = encodeURIComponent(
@@ -310,7 +314,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapedTitle} — ${escapedSubtitle}</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${faviconSvg}" />
+  <link id="wp-boss-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,${faviconSvg}" />
   <style>
     :root {
       --bg-center: #1E0D28;
@@ -962,13 +966,13 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
     })();
   </script>
 
-  <!-- Baked 4-Boss Sprite & Morph Particle Payload -->
-  <script id="chimera-boss-data" type="application/json">${encodedPayloadJson}</script>
+  <!-- Baked 4-Boss Sprite & Morph Particle Payload (MV3-CSP Safe Assignment) -->
+  <script>window.__CHIMERA_BOSS_DATA__ = JSON.parse(${encodedPayloadJsArg});</script>
 
   <!-- 5-Phase Shapeshifting Chimera Engine -->
   <script>
     (function () {
-      const DATA = JSON.parse(document.getElementById('chimera-boss-data').textContent);
+      const DATA = window.__CHIMERA_BOSS_DATA__;
       const FORM_IDS = DATA.meta.forms || ['griffin', 'hydra', 'kraken', 'phoenix'];
 
       const canvas = document.getElementById('boss-canvas');
@@ -1531,10 +1535,25 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       let lastGameActive = false;
       let attackClock = 0;
       let lastStoryIdx = -1;
+      let phaseBannerHoldSec = 0;
       let rafId = null;
 
       function readHostBossHpRatio(g) {
         if (!g || typeof g !== 'object') return null;
+        if (Array.isArray(g.enemies)) {
+          for (let i = 0; i < g.enemies.length; i++) {
+            const e = g.enemies[i];
+            if (!e || typeof e !== 'object') continue;
+            const tag = e.type || e.id || e.name || e.kind;
+            if (tag === 'MIMIC_CORE') {
+              const hp = Number(typeof e.hp === 'number' ? e.hp : e.health);
+              const maxHp = Number(typeof e.maxHp === 'number' ? e.maxHp : e.maxHealth);
+              if (Number.isFinite(hp) && Number.isFinite(maxHp) && maxHp > 0) {
+                return Math.max(0, Math.min(1, hp / maxHp));
+              }
+            }
+          }
+        }
         const pairs = [
           [g.bossHp, g.bossMaxHp],
           [g.boss && g.boss.hp, g.boss && g.boss.maxHp],
@@ -1557,7 +1576,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         prePhaseActive = false;
         timedPhaseStartTime = typeof nowGameTime === 'number' ? nowGameTime : 0;
         if (boss.attackCooldown > 28) boss.attackCooldown = 28;
-        if (narrativeEl && window.WPBossStory) {
+        if (phaseBannerHoldSec <= 0 && narrativeEl && window.WPBossStory) {
           narrativeEl.innerText = window.WPBossStory.getPhaseLine(0);
         }
       }
@@ -1618,6 +1637,8 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         }
 
         boss.activeDesc = nextDesc;
+        phaseBannerHoldSec = 5.5;
+        lastStoryIdx = Math.min(14, Math.floor(Math.max(0, Math.min(1, encounterTime / TOTAL_DURATION)) * 15));
         applyThemeAccentForForm(nextDesc.kind === 'mashup' ? nextDesc.a : nextDesc.form);
         triggerAsciiMorph(prevDesc, nextDesc, 34);
         updatePhaseHud();
@@ -2037,19 +2058,45 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           }
         }
 
-        // Griffin: Gale Blast / Talon Stoop
+        // Griffin: Alternating Gale Blast fan, Talon Lunge sweep, and Sky Dive shockwave
+        const gVar = atkVariant % 3;
         const wingO = originAt(offNx, -0.04);
         const baseAng = Math.atan2(playerPos.y - wingO.y, playerPos.x - wingO.x);
-        const fan = [-0.34, 0, 0.34];
-        for (let i = 0; i < fan.length; i++) {
-          const a = baseAng + fan[i];
-          const reach = Math.hypot(vw, vh) * 0.88;
-          spawnLaneTelegraph(wingO.x, wingO.y, wingO.x + Math.cos(a) * reach, wingO.y + Math.sin(a) * reach, laneSpd * 1.02, 48, (tg) => {
+        if (gVar === 0) {
+          const fan = [-0.42, -0.21, 0, 0.21, 0.42];
+          for (let i = 0; i < fan.length; i++) {
+            const a = baseAng + fan[i];
+            const reach = Math.hypot(vw, vh) * 0.88;
+            spawnLaneTelegraph(wingO.x, wingO.y, wingO.x + Math.cos(a) * reach, wingO.y + Math.sin(a) * reach, laneSpd * 1.02, 46, (tg) => {
+              window.WPBossAudio.slash();
+              spawnLaneVolley('griffin', tg.k, 4, 30, i);
+            });
+          }
+          return 'GALE BLAST';
+        } else if (gVar === 1) {
+          const ext = extendToEdge(wingO.x, wingO.y, playerPos.x, playerPos.y);
+          spawnLaneTelegraph(wingO.x, wingO.y, ext.x2, ext.y2, laneSpd * 1.28, 66, (tg) => {
             window.WPBossAudio.slash();
-            spawnLaneVolley('griffin', tg.k, 4, 32, i);
+            addScreenShake(10 * layout.arenaScale, 10);
+            spawnLaneVolley('griffin', tg.k, 5, 34, 1);
+            slashArcs.push({ cx: tg.k.x1, cy: tg.k.y1, ang: Math.atan2(tg.k.dy, tg.k.dx), r: 168 * Math.max(0.62, layout.arenaScale), dir: 1, life: 20, max: 20, color: DATA.forms.griffin.inks[5] });
           });
+          return 'TALON LUNGE';
+        } else {
+          spawnCircleTelegraph(playerPos.x, playerPos.y, 165, 34, (tg) => {
+            window.WPBossAudio.slam();
+            addScreenShake(14 * layout.arenaScale, 14);
+            setFlash(0.65, tg.cx, tg.cy);
+            novaRings.push({ cx: tg.cx, cy: tg.cy, r: 20, dr: 10.5 * Math.max(0.62, layout.arenaScale), life: 30, max: 30, color: DATA.forms.griffin.inks[5] });
+            const feathers = layout.isPortraitMobile ? 8 : 12;
+            for (let i = 0; i < feathers; i++) {
+              const a = (i / feathers) * Math.PI * 2;
+              const spd = 4.9 * speedScale;
+              spawnProjectile('griffin', tg.cx, tg.cy, Math.cos(a) * spd, Math.sin(a) * spd, 28, i, 9, 220, true);
+            }
+          });
+          return 'SKY DIVE';
         }
-        return 'GALE STOOP';
       }
 
       function executePhaseAttack() {
@@ -2732,32 +2779,56 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
           if (rg.life <= 0) novaRings.splice(i, 1);
         }
 
-        // 4. Kraken Real Frame-Tentacle Whiplash Limbs
+        // 4. Kraken Real Frame-Tentacle Whiplash Limbs (multi-cell rigged ribbon in Abyssal Trench inks)
         for (let i = activeWhipTentacles.length - 1; i >= 0; i--) {
           const w = activeWhipTentacles[i];
           w.life -= step;
           const prog = clamp01(1 - w.life / w.maxLife);
-          const ext = prog < 0.35 ? prog / 0.35 : prog < 0.75 ? 1 : (1 - prog) / 0.25;
+          const ext = prog < 0.32 ? prog / 0.32 : prog < 0.76 ? 1 : (1 - prog) / 0.24;
           const inks = DATA.forms.kraken.inks;
           const dx = w.tx - w.rx;
           const dy = w.ty - w.ry;
           const dist = Math.max(40, Math.hypot(dx, dy));
           const ux = dx / dist, uy = dy / dist;
           const px = -uy, py = ux;
-          const pts = 18;
+          const pts = 20;
           fxCtx.save();
+          // Abyssal glow spine under the rigged ASCII tentacle
+          fxCtx.beginPath();
+          for (let k = 0; k < pts; k++) {
+            const u = k / (pts - 1);
+            const crack = Math.sin(u * Math.PI * 2 - prog * 12) * 24 * layout.arenaScale * Math.sin(u * Math.PI) * w.side;
+            const gx = w.rx + ux * dist * ext * u + px * crack;
+            const gy = w.ry + uy * dist * ext * u + py * crack;
+            if (k === 0) fxCtx.moveTo(gx, gy);
+            else fxCtx.lineTo(gx, gy);
+          }
+          fxCtx.strokeStyle = inks[2];
+          fxCtx.globalAlpha = 0.28 * ext;
+          fxCtx.lineWidth = Math.max(6, 18 * layout.arenaScale);
+          fxCtx.lineCap = 'round';
+          fxCtx.stroke();
+
+          fxCtx.globalAlpha = 0.96;
           fxCtx.font = '700 ' + Math.round(Math.max(10, 14 * layout.displayScale)) + 'px ' + MONO_STACK;
           fxCtx.textAlign = 'center';
           fxCtx.textBaseline = 'middle';
           for (let k = 0; k < pts; k++) {
             const u = k / (pts - 1);
-            const crack = Math.sin(u * Math.PI * 2 - prog * 12) * 22 * layout.arenaScale * Math.sin(u * Math.PI) * w.side;
+            const crack = Math.sin(u * Math.PI * 2 - prog * 12) * 24 * layout.arenaScale * Math.sin(u * Math.PI) * w.side;
             const gx = w.rx + ux * dist * ext * u + px * crack;
             const gy = w.ry + uy * dist * ext * u + py * crack;
             const slice = w.ribbon && w.ribbon.slices[Math.min(w.ribbon.slices.length - 1, Math.floor(u * w.ribbon.slices.length))];
-            const ch = (slice && slice.cells[0] && slice.cells[0][1]) || '≈';
-            fxCtx.fillStyle = u > 0.7 ? inks[5] : inks[3];
-            fxCtx.fillText(ch, gx, gy);
+            const cells = (slice && slice.cells && slice.cells.length) ? slice.cells : [[0, '≈', 3]];
+            const maxSpread = Math.min(3, cells.length);
+            for (let ci = 0; ci < maxSpread; ci++) {
+              const cell = cells[ci];
+              const lateral = (ci - (maxSpread - 1) * 0.5) * 8.5 * layout.arenaScale * (1 - u * 0.45);
+              const ch = cell[1] || '≈';
+              const sIdx = typeof cell[2] === 'number' ? Math.max(0, Math.min(5, cell[2])) : 3;
+              fxCtx.fillStyle = u > 0.72 ? inks[5] : inks[sIdx] || inks[3];
+              fxCtx.fillText(ch, gx + px * lateral, gy + py * lateral);
+            }
           }
           fxCtx.restore();
           if (w.life <= 0) activeWhipTentacles.splice(i, 1);
@@ -2788,40 +2859,67 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         phoenixSlash.locked = false;
       }
 
+      function haltEncounterDefeated() {
+        if (boss.halted) return;
+        boss.halted = true;
+        phaseBannerHoldSec = 9999;
+        clearDynamicEntities();
+        document.documentElement.style.setProperty('--flash', '0');
+        canvas.style.opacity = '0.28';
+        if (progressFill) progressFill.style.width = '100%';
+        if (narrativeEl && window.WPBossStory) {
+          narrativeEl.innerText = window.WPBossStory.config.defeat;
+        }
+      }
+
       function updateSimulation(dt, step) {
+        if (phaseBannerHoldSec > 0) {
+          phaseBannerHoldSec = Math.max(0, phaseBannerHoldSec - dt);
+        }
+
         const g = window.game;
         const gameActive = Boolean(g && g.active);
+        const isShattered = canvas.classList.contains('ws-shattered');
 
         if (gameActive) {
-          if (!lastGameActive) {
-            // Fresh Purgatory match started: sync phase timeline cleanly
-            prePhaseActive = !canvas.classList.contains('ws-shattered');
-            prePhaseElapsed = 0;
-            timedPhaseStartTime = prePhaseActive ? null : Number(g.time || 0);
-          }
-          lastGameActive = true;
-
           const hostHpRatio = readHostBossHpRatio(g);
-          const hostTime = Number(g.time || 0);
+          const hostTimeRaw = Number(g.time || 0);
+          const timeElapsed = Number.isFinite(hostTimeRaw) ? Math.max(0, hostTimeRaw) : 0;
+          const isFreshRetry =
+            !isShattered &&
+            timeElapsed < 0.5 &&
+            (hostHpRatio === null || hostHpRatio > 0.995) &&
+            (boss.halted || !prePhaseActive || encounterTime > 1);
+
+          if (!lastGameActive || isFreshRetry) {
+            if (boss.halted || !prePhaseActive || encounterTime > 0 || isShattered) {
+              resetEncounter();
+            }
+            lastGameActive = true;
+          }
+
+          // Halt cleanly on 0% HP or ws-shattered (unless just reset)
+          const postResetShattered = canvas.classList.contains('ws-shattered');
+          if ((hostHpRatio !== null && hostHpRatio <= 0) || postResetShattered) {
+            encounterTime = TOTAL_DURATION;
+            haltEncounterDefeated();
+            return;
+          }
+
+          if (prePhaseActive && (timeElapsed > 0.5 || (hostHpRatio !== null && hostHpRatio < 0.999))) {
+            startTimedPhases(timeElapsed);
+          }
 
           if (hostHpRatio !== null) {
-            // Direct boss HP binding (100% HP -> 0s, 0% HP -> TOTAL_DURATION)
-            if (prePhaseActive && (hostHpRatio < 0.999 || canvas.classList.contains('ws-shattered'))) {
-              startTimedPhases(hostTime);
-            }
-            encounterTime = Math.max(0, Math.min(TOTAL_DURATION, (1 - hostHpRatio) * TOTAL_DURATION));
+            encounterTime = Math.max(
+              0,
+              Math.min(TOTAL_DURATION, Math.max(timeElapsed, (1 - hostHpRatio) * TOTAL_DURATION))
+            );
+          } else if (prePhaseActive) {
+            prePhaseElapsed += dt;
+            encounterTime = 0;
           } else {
-            // Exact Ember Sentinel Purgatory binding: pre-phase until ws-shattered, then window.game.time across 480s
-            if (prePhaseActive && canvas.classList.contains('ws-shattered')) {
-              startTimedPhases(hostTime);
-            }
-            if (prePhaseActive) {
-              prePhaseElapsed += dt;
-              encounterTime = 0;
-            } else {
-              const baseTime = timedPhaseStartTime !== null ? timedPhaseStartTime : 0;
-              encounterTime = Math.max(0, Math.min(TOTAL_DURATION, Math.max(hostTime, hostTime - baseTime)));
-            }
+            encounterTime = Math.max(0, Math.min(TOTAL_DURATION, timeElapsed));
           }
         } else {
           if (lastGameActive) {
@@ -2829,7 +2927,13 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
             resetEncounter();
             return;
           }
+          if (isShattered) {
+            encounterTime = TOTAL_DURATION;
+            haltEncounterDefeated();
+            return;
+          }
           // Standalone arena preview clock
+          if (boss.halted) return;
           standaloneTime += dt;
           if (prePhaseActive && standaloneTime >= 0.65) {
             startTimedPhases(0);
@@ -2853,16 +2957,13 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         }
 
         const storyIdx = Math.min(14, Math.floor(progress * 15));
-        if (storyIdx !== lastStoryIdx && encounterTime > 4) {
+        if (phaseBannerHoldSec <= 0 && storyIdx !== lastStoryIdx && encounterTime > 4) {
           lastStoryIdx = storyIdx;
           if (narrativeEl) narrativeEl.innerText = window.WPBossStory.getPhaseLine(storyIdx);
         }
 
         if (encounterTime >= TOTAL_DURATION && !boss.halted) {
-          if (narrativeEl) narrativeEl.innerText = window.WPBossStory.config.defeat;
-          boss.halted = true;
-          clearDynamicEntities();
-          canvas.style.opacity = '0.28';
+          haltEncounterDefeated();
           return;
         }
 
@@ -2978,6 +3079,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         boss.halted = false;
         boss.manualPhaseLock = false;
         canvas.style.opacity = '1';
+        canvas.classList.remove('ws-shattered', 'ws-mimic-hidden');
         clearDynamicEntities();
         window.WPBossTime.reset();
         encounterTime = 0;
@@ -2987,6 +3089,7 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
         timedPhaseStartTime = null;
         attackClock = 0;
         lastStoryIdx = -1;
+        phaseBannerHoldSec = 0;
         boss.x = vw * 0.5;
         boss.y = layout.homeY;
         boss.scale = 1;
@@ -3010,9 +3113,9 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       }
 
       const shatterObserver = new MutationObserver(() => {
-        if (canvas.classList.contains('ws-shattered') && prePhaseActive) {
-          const hostTime = window.game && window.game.active ? Number(window.game.time || 0) : 0;
-          startTimedPhases(hostTime);
+        if (canvas.classList.contains('ws-shattered')) {
+          encounterTime = TOTAL_DURATION;
+          haltEncounterDefeated();
         }
       });
       shatterObserver.observe(canvas, { attributes: true, attributeFilter: ['class'] });
@@ -3020,12 +3123,13 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
       function loop(now) {
         rafId = requestAnimationFrame(loop);
         const t = window.WPBossTime.tick(now);
-        if (t.paused || boss.halted) return;
+        if (t.paused) return;
+        updateSimulation(t.dt, t.step);
+        if (boss.halted) return;
         attackClock += t.step;
         if (boss.activeDesc && boss.activeDesc.kind === 'fourfold') {
           boss.quadrantAngle += t.step * 0.0115;
         }
-        updateSimulation(t.dt, t.step);
         drawArenaFx(t.step);
         drawBossFrame();
       }
@@ -3087,6 +3191,12 @@ export function generateChimeraBossHtml(options: ChimeraHtmlOptions): string {
             slashStage: phoenixSlash.stage,
             slashLocked: phoenixSlash.locked,
             formLabel: describeLabel(boss.activeDesc),
+            narrativeText: window.WPBossStory ? window.WPBossStory.getCurrentLine() : '',
+            phaseBannerHoldSec: Number(phaseBannerHoldSec.toFixed(2)),
+            formThemes: FORM_IDS.reduce((acc, id) => {
+              acc[id] = { themeId: DATA.forms[id].themeId, themeName: DATA.forms[id].themeName, accentHex: DATA.forms[id].accentHex, inks: DATA.forms[id].inks };
+              return acc;
+            }, {}),
             halted: boss.halted
           };
         }
