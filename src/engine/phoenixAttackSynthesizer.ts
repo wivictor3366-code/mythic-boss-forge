@@ -66,92 +66,91 @@ interface PhoenixAttackKeyframe {
 
 const PHOENIX_ATTACK_KEYFRAMES: Record<string, PhoenixAttackKeyframe[]> = {
   'phoenix-flamethrower': [
-    // Wind-up inhale: pull head back, raise wings high
+    // Wind-up inhale: lift wings proudly, arch neck back cleanly without distorting silhouette
     {
       sourceIdx: 2,
       pose: {
-        torsoDx: -2, torsoDy: -2, torsoAngle: -5,
-        headAngle: -16, headDx: -2, headDy: -1,
-        wingLAngle: 18, wingLTipBend: 14,
-        wingRAngle: -18, wingRTipBend: -14,
-        tailAngle: 8, talonsAngle: -6,
+        torsoDx: -1, torsoDy: -2, torsoAngle: -3,
+        headAngle: -8, headDx: -1, headDy: -1,
+        wingLAngle: 12, wingLTipBend: 8,
+        wingRAngle: -12, wingRTipBend: -8,
+        tailAngle: 5, talonsAngle: -4,
       },
-      flashBoost: 0.06, phase: 'windup', hitbox: null, durationScale: 1.05, vfxProgress: 0.14,
+      flashBoost: 0.06, phase: 'windup', hitbox: null, durationScale: 1.05, vfxProgress: 0,
     },
     {
       sourceIdx: 8,
       pose: {
-        torsoDx: -4, torsoDy: -4, torsoAngle: -10,
-        headAngle: -26, headDx: -4, headDy: -2,
-        wingLAngle: 30, wingLTipBend: 22, wingLDy: -2,
-        wingRAngle: -30, wingRTipBend: -22, wingRDy: -2,
-        tailAngle: 14, tailTipBend: 10, talonsAngle: -12,
+        torsoDx: -2, torsoDy: -3, torsoAngle: -5,
+        headAngle: -14, headDx: -2, headDy: -2,
+        wingLAngle: 20, wingLTipBend: 14, wingLDy: -1,
+        wingRAngle: -20, wingRTipBend: -14, wingRDy: -1,
+        tailAngle: 9, tailTipBend: 6, talonsAngle: -8,
       },
-      flashBoost: 0.16, phase: 'windup', hitbox: null, durationScale: 1.3, vfxProgress: 0.28,
+      flashBoost: 0.14, phase: 'windup', hitbox: null, durationScale: 1.25, vfxProgress: 0,
     },
-    // Active Flamethrower jet: thrust neck forward and sweep burning cone!
+    // Active Flamethrower roaring stance (loops smoothly frames 2..5 while live aiming fire jet streams from beak)
     {
       sourceIdx: 14,
       pose: {
-        torsoDx: 3, torsoDy: 1, torsoAngle: 8,
-        headAngle: 20, headDx: 4, headDy: 2,
-        wingLAngle: -14, wingLTipBend: -12, wingLScale: 1.06,
-        wingRAngle: 14, wingRTipBend: 12, wingRScale: 1.06,
-        tailAngle: -12, talonsAngle: 8,
+        torsoDx: 2, torsoDy: 0, torsoAngle: 4,
+        headAngle: 8, headDx: 2, headDy: 1,
+        wingLAngle: -8, wingLTipBend: -6, wingLScale: 1.04,
+        wingRAngle: 6, wingRTipBend: 5, wingRScale: 1.04,
+        tailAngle: -7, talonsAngle: 5,
       },
-      flashBoost: 0.26, phase: 'active',
+      flashBoost: 0.20, phase: 'active',
       hitbox: { x: 0.42, y: 0.14, w: 0.54, h: 0.48 },
-      durationScale: 1.05, vfxProgress: 0.48,
-      limbTrailParts: ['head', 'wingL', 'wingR'],
+      durationScale: 1.05, vfxProgress: 0,
     },
     {
       sourceIdx: 20,
       pose: {
-        torsoDx: 6, torsoDy: 2, torsoAngle: 12,
-        headAngle: 28, headDx: 6, headDy: 3,
-        wingLAngle: -24, wingLTipBend: -20, wingLScale: 1.1,
-        wingRAngle: 24, wingRTipBend: 20, wingRScale: 1.1,
-        tailAngle: -18, tailTipBend: -14, talonsAngle: 12,
+        torsoDx: 3, torsoDy: 1, torsoAngle: 6,
+        headAngle: 12, headDx: 3, headDy: 1,
+        wingLAngle: -13, wingLTipBend: -10, wingLScale: 1.06,
+        wingRAngle: 9, wingRTipBend: 7, wingRScale: 1.06,
+        tailAngle: -11, tailTipBend: -8, talonsAngle: 8,
       },
-      flashBoost: 0.34, phase: 'active',
+      flashBoost: 0.26, phase: 'active',
       hitbox: { x: 0.40, y: 0.12, w: 0.56, h: 0.56 },
-      durationScale: 1.65, vfxProgress: 0.72,
-      limbTrailParts: ['head', 'wingL', 'wingR', 'tailPlumes'],
+      durationScale: 1.45, vfxProgress: 0,
     },
     {
       sourceIdx: 25,
       pose: {
-        torsoDx: 5, torsoDy: 2, torsoAngle: 10,
-        headAngle: 22, headDx: 5, headDy: 2,
-        wingLAngle: -18, wingLTipBend: -14, wingLScale: 1.08,
-        wingRAngle: 18, wingRTipBend: 14, wingRScale: 1.08,
-        tailAngle: -14, talonsAngle: 8,
+        torsoDx: 2, torsoDy: 1, torsoAngle: 5,
+        headAngle: 10, headDx: 2, headDy: 1,
+        wingLAngle: -10, wingLTipBend: -8, wingLScale: 1.05,
+        wingRAngle: 7, wingRTipBend: 5, wingRScale: 1.05,
+        tailAngle: -8, talonsAngle: 6,
       },
-      flashBoost: 0.24, phase: 'active',
+      flashBoost: 0.22, phase: 'active',
       hitbox: { x: 0.42, y: 0.16, w: 0.54, h: 0.50 },
-      durationScale: 1.15, vfxProgress: 0.88,
+      durationScale: 1.15, vfxProgress: 0,
     },
     {
       sourceIdx: 30,
       pose: {
-        torsoDx: 2, torsoDy: 1, torsoAngle: 5,
-        headAngle: 10, headDx: 2,
-        wingLAngle: -8, wingRAngle: 8,
-        tailAngle: -6, talonsAngle: 4,
+        torsoDx: 1, torsoDy: 0, torsoAngle: 3,
+        headAngle: 6, headDx: 1, headDy: 0,
+        wingLAngle: -5, wingLTipBend: -4, wingLScale: 1.02,
+        wingRAngle: 4, wingRTipBend: 3, wingRScale: 1.02,
+        tailAngle: -4, talonsAngle: 3,
       },
-      flashBoost: 0.12, phase: 'active',
+      flashBoost: 0.14, phase: 'active',
       hitbox: { x: 0.46, y: 0.20, w: 0.48, h: 0.42 },
-      durationScale: 1.0, vfxProgress: 0.98,
+      durationScale: 1.0, vfxProgress: 0,
     },
-    // Recovery
+    // Recovery smoothly back to neutral Phoenix stance
     {
       sourceIdx: 34,
-      pose: { torsoDx: 1, torsoDy: 0, torsoAngle: 2, headAngle: 4, wingLAngle: -4, wingRAngle: 4, tailAngle: -2, talonsAngle: 0 },
-      flashBoost: 0.04, phase: 'recovery', hitbox: null, durationScale: 1.0, vfxProgress: 0,
+      pose: { torsoDx: 1, torsoDy: 0, torsoAngle: 2, headAngle: 3, wingLAngle: -3, wingRAngle: 2, tailAngle: -2, talonsAngle: 0 },
+      flashBoost: 0.05, phase: 'recovery', hitbox: null, durationScale: 1.0, vfxProgress: 0,
     },
     {
       sourceIdx: 38,
-      pose: { torsoDx: 0, torsoDy: 0, torsoAngle: 0, headAngle: 2, wingLAngle: -2, wingRAngle: 2, tailAngle: 0, talonsAngle: 0 },
+      pose: { torsoDx: 0, torsoDy: 0, torsoAngle: 0, headAngle: 1, wingLAngle: -1, wingRAngle: 1, tailAngle: 0, talonsAngle: 0 },
       flashBoost: 0, phase: 'recovery', hitbox: null, durationScale: 1.0, vfxProgress: 0,
     },
     {
@@ -559,41 +558,9 @@ function paintPhoenixVfxCanonical(
   const talY = joints.talonsTip.y * rows;
 
   if (attackId === 'phoenix-flamethrower') {
-    if (kf.phase === 'windup') {
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2 + p * 6;
-        const rad = 8 - p * 12;
-        setVfxCell(chars, shades, vfxMask, rows, cols, beakY + Math.sin(a) * rad * 0.55, beakX + 3 + Math.cos(a) * rad, i % 2 === 0 ? '✦' : '*', 0.92);
-      }
-      return;
-    }
-
-    const jetT = clamp01((p - 0.35) / 0.65);
-    const jetLen = Math.round(24 + jetT * 34);
-    for (let s = 1; s <= jetLen; s++) {
-      const frac = s / jetLen;
-      const spread = 1.2 + frac * 9.5;
-      const cx = beakX + 2 + s * 1.15;
-      const cy = beakY + 2 + s * 0.38;
-      const bands = Math.max(2, Math.round(spread));
-      for (let b = -bands; b <= bands; b += 2) {
-        const norm = Math.abs(b) / Math.max(1, bands);
-        const flicker = Math.sin(s * 0.8 + b * 1.3 + p * 14) * 1.1;
-        const glyph = norm < 0.35 ? '▓' : norm < 0.7 ? '🔥' : '✦';
-        const safeGlyph = glyph === '🔥' ? '*' : glyph;
-        setVfxCell(
-          chars,
-          shades,
-          vfxMask,
-          rows,
-          cols,
-          cy + b * 0.7 + flicker * 0.4,
-          cx + flicker,
-          norm < 0.25 ? '█' : norm < 0.55 ? '▓' : norm < 0.82 ? '~' : safeGlyph,
-          0.98 - norm * 0.34 - frac * 0.14
-        );
-      }
-    }
+    // Keep the main Phoenix flamethrower sprite 100% pure articulated bird art with ZERO baked
+    // horizontal fire lines; the live aiming ASCII mouth jet and 🔥 icons are rendered dynamically
+    // from the beak tip on the arena overlay canvas.
     return;
   }
 

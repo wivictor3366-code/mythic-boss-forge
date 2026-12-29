@@ -64,7 +64,7 @@ const DEG_TO_RAD = Math.PI / 180;
 export const PHOENIX_CANONICAL_JOINTS = {
   torso: { c: 52, r: 33 },
   neck: { c: 52, r: 24 },
-  beakTip: { c: 56, r: 12 },
+  beakTip: { c: 61, r: 18 },
   wingLShoulder: { c: 39, r: 29 },
   wingLTip: { c: 8, r: 18 },
   wingRShoulder: { c: 65, r: 29 },
@@ -93,9 +93,9 @@ function clamp01(v: number): number {
  * on the canonical 65 rows x 102 cols source bounding box.
  */
 export function classifyPhoenixAnatomy(r: number, c: number): PhoenixPartId {
-  if (r <= 25 && c >= 40 && c <= 66) return 'head';
-  if (r <= 39 && c < 40) return 'wingL';
-  if (r <= 39 && c > 66) return 'wingR';
+  if (r <= 25 && c >= 41 && c <= 62) return 'head';
+  if (r <= 39 && c < 41) return 'wingL';
+  if (r <= 39 && c > 62) return 'wingR';
   if (r >= 41 && c <= 52) return 'tailPlumes';
   if (r >= 41 && c > 52) return 'talons';
   return 'torso';
@@ -112,9 +112,9 @@ export function isCellInPhoenixPartMask(
 ): boolean {
   switch (part) {
     case 'head':
-      return r <= 27 && c >= 39 && c <= 67;
+      return r <= 26 && c >= 41 && c <= 62;
     case 'wingL':
-      return r <= 40 && c <= 42;
+      return r <= 40 && c <= 41;
     case 'wingR':
       return r <= 40 && c >= 64;
     case 'tailPlumes':
@@ -168,9 +168,9 @@ const PHOENIX_PART_BOUNDS: Record<
   PhoenixPartId,
   { minC: number; maxC: number; minR: number; maxR: number }
 > = {
-  head: { minC: 39, maxC: 67, minR: 0, maxR: 27 },
-  wingL: { minC: 0, maxC: 42, minR: 4, maxR: 40 },
-  wingR: { minC: 64, maxC: 101, minR: 4, maxR: 40 },
+  head: { minC: 41, maxC: 62, minR: 0, maxR: 26 },
+  wingL: { minC: 0, maxC: 41, minR: 0, maxR: 40 },
+  wingR: { minC: 64, maxC: 101, minR: 0, maxR: 40 },
   torso: { minC: 36, maxC: 68, minR: 23, maxR: 43 },
   tailPlumes: { minC: 12, maxC: 54, minR: 39, maxR: 64 },
   talons: { minC: 51, maxC: 86, minR: 39, maxR: 64 },

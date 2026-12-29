@@ -949,6 +949,20 @@ test('phoenixRig classifies all 6 Phoenix parts and synthesizes 4 articulated at
   assert.ok(
     Math.abs(flipped[3].hitbox.x - (1 - normal[3].hitbox.x - normal[3].hitbox.w)) < 0.002
   );
+  // Flamethrower main Phoenix animation must contain zero baked leftover fire lines (vfxMask === 0)
+  // and stay faithful to the source Phoenix frame cell density (no ghost smear bloat)
+  for (let i = 0; i < normal.length; i++) {
+    const f = normal[i];
+    let bakedVfx = 0;
+    for (let k = 0; k < f.vfxMask!.length; k++) {
+      if (f.vfxMask![k] === 1) bakedVfx++;
+    }
+    assert.equal(bakedVfx, 0, `phoenix-flamethrower frame ${i} must have 0 baked leftover fire lines`);
+    assert.ok(
+      f.activeCells >= 2400 && f.activeCells <= 3000,
+      `phoenix-flamethrower frame ${i} silhouette cell count should stay close to source (${f.activeCells})`
+    );
+  }
 });
 
 test('generateBossHtml compiles 64-frame Solar Phoenix standalone HTML boss with flamethrower, revive supernova, and 20% pacing tuning', () => {
