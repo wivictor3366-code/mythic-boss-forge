@@ -75,7 +75,22 @@ type BossCommand =
   | 'WEB_TRAP'
   | 'ZIG_DASH'
   | 'COSMIC_SPIRAL'
+  | 'THREAD_LASH'
+  | 'HALO_BEAM'
+  | 'SHARD_VOLLEY'
+  | 'INK_CATACLYSM'
   | 'RESET';
+
+const VOID_SERAPH_TRIGGERS: Array<{
+  cmd: BossCommand;
+  label: string;
+  icon: typeof Swords;
+}> = [
+  { cmd: 'THREAD_LASH', label: 'Sacred Geometry', icon: Zap },
+  { cmd: 'SHARD_VOLLEY', label: 'Itano Circus', icon: Sparkles },
+  { cmd: 'HALO_BEAM', label: 'Bullet Dance', icon: Flame },
+  { cmd: 'INK_CATACLYSM', label: 'Organic Ink', icon: Waves },
+];
 
 const WEB_BLOOM_TRIGGERS: Array<{
   cmd: BossCommand;
@@ -175,29 +190,36 @@ export function BossArenaView({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [lastTriggered, setLastTriggered] = useState<BossCommand | null>(null);
   const [showVisualsPanel, setShowVisualsPanel] = useState(true);
-  const [specialBoss, setSpecialBoss] = useState<'none' | 'chimera' | 'web-bloom'>('none');
+  const [specialBoss, setSpecialBoss] = useState<'none' | 'chimera' | 'web-bloom' | 'void-seraph'>('none');
   const viewChimera = specialBoss === 'chimera';
   const viewWebBloom = specialBoss === 'web-bloom';
+  const viewVoidSeraph = specialBoss === 'void-seraph';
 
   const isPhoenix = creature === 'phoenix';
   const isKraken = creature === 'kraken';
   const isHydra = creature === 'hydra';
-  const attackTriggers = viewWebBloom
-    ? WEB_BLOOM_TRIGGERS
-    : viewChimera
-      ? CHIMERA_TRIGGERS
-      : isPhoenix
-        ? PHOENIX_TRIGGERS
-        : isKraken
-          ? KRAKEN_TRIGGERS
-          : isHydra
-            ? HYDRA_TRIGGERS
-            : GRIFFIN_TRIGGERS;
-  const bakedFrameCount = viewWebBloom || viewChimera
-    ? 56
-    : isPhoenix || isKraken || isHydra
-      ? 64
-      : 62;
+  const attackTriggers = viewVoidSeraph
+    ? VOID_SERAPH_TRIGGERS
+    : viewWebBloom
+      ? WEB_BLOOM_TRIGGERS
+      : viewChimera
+        ? CHIMERA_TRIGGERS
+        : isPhoenix
+          ? PHOENIX_TRIGGERS
+          : isKraken
+            ? KRAKEN_TRIGGERS
+            : isHydra
+              ? HYDRA_TRIGGERS
+              : GRIFFIN_TRIGGERS;
+  const bakedFrameCount = viewVoidSeraph
+    ? 68
+    : viewWebBloom
+      ? 78
+      : viewChimera
+        ? 56
+        : isPhoenix || isKraken || isHydra
+          ? 64
+          : 62;
   const fileSizeKb = Math.round(new Blob([bossHtml]).size / 1024);
 
   const sendCommand = (cmd: BossCommand) => {
@@ -227,32 +249,38 @@ export function BossArenaView({
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h1 className="font-display text-sm font-semibold text-[#F1F3F5]">
-              {viewWebBloom
-                ? 'Web Bloom — Entanglement Guard'
-                : viewChimera
-                  ? '5-Phase Shapeshifting Chimera Encounter'
-                  : 'Standalone Boss Encounter File'}
+              {viewVoidSeraph
+                ? 'Void Seraph — Choir of Severed Threads'
+                : viewWebBloom
+                  ? 'Web Bloom — Entanglement Guard'
+                  : viewChimera
+                    ? '5-Phase Shapeshifting Chimera Encounter'
+                    : 'Standalone Boss Encounter File'}
             </h1>
             <span className="font-mono text-xs tabular-nums text-[#8E99AB]">
-              {viewWebBloom
-                ? '56 sculpted 3D ASCII frames · 124×70 grid · 16-ink Cyber-Rose & Mantis palette · 48f .txt'
-                : viewChimera
-                  ? '56 baked frames · 4 merged bosses · 192-particle ASCII morph · -20% icon speed'
-                  : `${bakedFrameCount} baked frames · ${fileSizeKb} KB · ${textSetName} · ${theme.name}`}
+              {viewVoidSeraph
+                ? '68 rigged bit-faithful ASCII frames · 216×64 widescreen 16:9 grid · 16-ink Manga & Electric-Violet palette · 48f .txt'
+                : viewWebBloom
+                  ? '78 sculpted 3D ASCII frames · 124×70 grid · 16-ink Cyber-Rose & Mantis palette · 48f .txt'
+                  : viewChimera
+                    ? '56 baked frames · 4 merged bosses · 192-particle ASCII morph · -20% icon speed'
+                    : `${bakedFrameCount} baked frames · ${fileSizeKb} KB · ${textSetName} · ${theme.name}`}
             </span>
           </div>
           <p className="mt-0.5 text-xs text-[#8E99AB]">
-            {viewWebBloom
-              ? 'Upgraded 3D sculpted ASCII Cyber-Rose Mantis with 4-tier ruffled petals, faceted eyes, twin serrated plasma scythes, 6 articulated legs, gossamer web architecture, and full Purgatory HP sync.'
-              : viewChimera
-                ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), true ASCII character-blended 2-boss fusions with double attacks (P3–P4), and rotating 4-quadrant ASCII fusion (P5).'
-                : isPhoenix
-                  ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a live-tracking Ember Sentinel flamethrower, curved Talon Cleave dash, Revive Supernova, and HP-bound phase timeline.'
-                  : isKraken
-                    ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
-                    : isHydra
-                      ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with staggered tri-head serpentine snaps, scissoring jade venom streams, multiplying Mire Split pods, and HP-bound phases.'
-                      : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and HP-bound phase timeline.'}
+            {viewVoidSeraph
+              ? 'Full-screen stationary living-wallpaper manga Seraph with 9-layer rigged animations and 4 choreographed attacks: Sacred Geometry instant triangles/crescents, Itano Circus homing needle ribbons, Seraphic Rose bullet-dance formations + eye prism fan, and Organic Ink blooms + double-helix waltz.'
+              : viewWebBloom
+                ? 'Upgraded 3D sculpted ASCII Cyber-Rose Mantis with 4-tier ruffled petals, faceted eyes, twin serrated plasma scythes, 6 articulated legs, gossamer web architecture, and full Purgatory HP sync.'
+                : viewChimera
+                  ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), true ASCII character-blended 2-boss fusions with double attacks (P3–P4), and rotating 4-quadrant ASCII fusion (P5).'
+                  : isPhoenix
+                    ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a live-tracking Ember Sentinel flamethrower, curved Talon Cleave dash, Revive Supernova, and HP-bound phase timeline.'
+                    : isKraken
+                      ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
+                      : isHydra
+                        ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with staggered tri-head serpentine snaps, scissoring jade venom streams, multiplying Mire Split pods, and HP-bound phases.'
+                        : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and HP-bound phase timeline.'}
           </p>
         </div>
 
@@ -320,6 +348,22 @@ export function BossArenaView({
               <Flame className="h-3 w-3" aria-hidden="true" />
               <span>Web Bloom</span>
             </button>
+            <button
+              type="button"
+              aria-pressed={viewVoidSeraph}
+              onClick={() => {
+                setSpecialBoss('void-seraph');
+                setLastTriggered(null);
+              }}
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                viewVoidSeraph
+                  ? 'bg-[#8F4BFF]/25 text-[#D2A6FF]'
+                  : 'text-[#C9D1DF] hover:text-[#D2A6FF]'
+              }`}
+            >
+              <Zap className="h-3 w-3" aria-hidden="true" />
+              <span>Void Seraph</span>
+            </button>
           </div>
 
           <button
@@ -333,7 +377,15 @@ export function BossArenaView({
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{viewWebBloom ? 'Bloom Guide' : viewChimera ? 'Phase Guide' : 'Final HTML Visuals'}</span>
+            <span>
+              {viewVoidSeraph
+                ? 'Seraph Guide'
+                : viewWebBloom
+                  ? 'Bloom Guide'
+                  : viewChimera
+                    ? 'Phase Guide'
+                    : 'Final HTML Visuals'}
+            </span>
           </button>
 
           <button
@@ -347,21 +399,25 @@ export function BossArenaView({
           <button
             type="button"
             onClick={
-              viewWebBloom
-                ? () => handleDownloadStaticFile('/Web_Bloom.html', 'Web_Bloom.html')
-                : viewChimera
-                  ? () => handleDownloadStaticFile('/Chimera_Overlord.html', 'Chimera_Overlord.html')
-                  : onDownloadBossHtml
+              viewVoidSeraph
+                ? () => handleDownloadStaticFile('/Void_Seraph.html', 'Void_Seraph.html')
+                : viewWebBloom
+                  ? () => handleDownloadStaticFile('/Web_Bloom.html', 'Web_Bloom.html')
+                  : viewChimera
+                    ? () => handleDownloadStaticFile('/Chimera_Overlord.html', 'Chimera_Overlord.html')
+                    : onDownloadBossHtml
             }
             className="inline-flex items-center gap-2 rounded-md bg-[#E5A93B] px-4 py-2 text-xs font-semibold text-[#0E1014] transition-colors hover:bg-[#EEB954] whitespace-nowrap shrink-0"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              {viewWebBloom
-                ? 'Download Web Bloom .html'
-                : viewChimera
-                  ? 'Download Chimera .html'
-                  : 'Download Boss .html'}
+              {viewVoidSeraph
+                ? 'Download Void Seraph .html'
+                : viewWebBloom
+                  ? 'Download Web Bloom .html'
+                  : viewChimera
+                    ? 'Download Chimera .html'
+                    : 'Download Boss .html'}
             </span>
           </button>
         </div>
@@ -446,7 +502,15 @@ export function BossArenaView({
       {/* Main Split: Live Sandboxed Preview + Final HTML Visual Customizer */}
       <div className="flex flex-col lg:flex-row">
         <div className="relative h-[520px] min-w-0 flex-1 bg-[#04070A] lg:h-[640px]">
-          {viewWebBloom ? (
+          {viewVoidSeraph ? (
+            <iframe
+              key={`void-seraph-${reloadNonce}`}
+              ref={iframeRef}
+              title="Live Standalone Void Seraph Encounter Preview"
+              src="/Void_Seraph.html"
+              className="h-full w-full border-0 block"
+            />
+          ) : viewWebBloom ? (
             <iframe
               key={`web-bloom-${reloadNonce}`}
               ref={iframeRef}
@@ -472,6 +536,42 @@ export function BossArenaView({
             />
           )}
         </div>
+
+        {showVisualsPanel && viewVoidSeraph && (
+          <aside
+            aria-label="Void Seraph rigged artwork guide"
+            className="w-full border-t border-white/8 bg-[#101319] p-3.5 space-y-3 lg:w-[320px] lg:shrink-0 lg:border-t-0 lg:border-l lg:h-[640px] lg:overflow-y-auto"
+          >
+            <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[#F1F3F5]">
+              Bit-Faithful Rigged Manga ASCII
+            </h2>
+            <p className="text-xs leading-relaxed text-[#9AA5B8]">
+              Decoded directly from the uploaded illustration into a 216×64 widescreen 16:9 uncropped ASCII grid with 9 Z-layered skeletal bones and Sobel edge-tangent pen-stroke shading.
+            </p>
+            <div className="space-y-2 text-xs">
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#D2A6FF]">9-Layer Articulated Anatomy</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  Independent inverse-kinematics rigging for the double violet halo, tilted head &amp; glowing eye, left palm &amp; floating shard, flared winged right sleeve, crosshatched torso, waving gown, shoulder threads, and manga ink curtain.
+                </p>
+              </div>
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#B47BFF]">4 Choreographed Attacks + Accurate Telegraphs</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  Sacred Geometry instant triangles &amp; organic crescents with shrinking inner-contour countdowns, Itano Circus curling homing needles with launch arcs, Seraphic Rose rotating triangle/diamond bullet formations &amp; 3-ray prism fan, and Organic Ink blossoms with braided double-helix streams.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDownloadStaticFile('/assets/aistudio/void_seraph_48f.txt', 'void_seraph_48f.txt')}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-white/12 bg-[#181C24] px-3 py-2 text-xs font-medium text-[#D5DCE6] transition-colors hover:bg-[#222733]"
+              >
+                <Download className="h-3.5 w-3.5 text-[#D2A6FF]" aria-hidden="true" />
+                <span>Download 48-Frame ASCII .txt</span>
+              </button>
+            </div>
+          </aside>
+        )}
 
         {showVisualsPanel && viewWebBloom && (
           <aside
@@ -735,15 +835,19 @@ export function BossArenaView({
       {/* Bottom Bank Summary */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 bg-[#101319] px-4 py-2.5 text-[11px] text-[#8E99AB]">
         <span className="font-mono tabular-nums">
-          {viewChimera
-            ? 'Chimera Banks: Griffin (14f) · Hydra (14f) · Kraken (14f + Frame Tentacles) · Phoenix (14f + Flamethrower/Supernova) · 192-Particle Morph'
-            : isPhoenix
-              ? 'Baked Banks: Phoenix Idle (16f) · Flamethrower (12f) · Revive Supernova (12f) · Wing Blaze (12f) · Talon Cleave (12f)'
-              : isKraken
-                ? 'Baked Banks: Kraken Idle (16f) · Tentacle Lash (12f) · Barbed Sweep (12f) · Ink Spew (12f) · Maelstrom (12f) · Frame-Rigged Whiplash'
-                : isHydra
-                  ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Mire Split (12f) · Venom Deluge (12f)'
-                  : 'Baked Banks: Idle Wing Cycle (16f) · Talon Lunge (12f) · Gale Blast (12f) · Sky Dive (12f) · Roar Burst (10f)'}
+          {viewVoidSeraph
+            ? 'Void Seraph Banks: Idle (16f) · Severed Threads (14f) · Crown of Oblivion (14f) · Astral Conductor (12f) · Fallen Ink (12f) · 9-Layer Skeletal Rig'
+            : viewWebBloom
+              ? 'Web Bloom Banks: Idle (16f) · Rose Beam Windup/Fire (22f) · Full-Body Web Spin (16f) · Thread Dash (12f) · Cosmic Spiral (12f)'
+              : viewChimera
+                ? 'Chimera Banks: Griffin (14f) · Hydra (14f) · Kraken (14f + Frame Tentacles) · Phoenix (14f + Flamethrower/Supernova) · 192-Particle Morph'
+                : isPhoenix
+                  ? 'Baked Banks: Phoenix Idle (16f) · Flamethrower (12f) · Revive Supernova (12f) · Wing Blaze (12f) · Talon Cleave (12f)'
+                  : isKraken
+                    ? 'Baked Banks: Kraken Idle (16f) · Tentacle Lash (12f) · Barbed Sweep (12f) · Ink Spew (12f) · Maelstrom (12f) · Frame-Rigged Whiplash'
+                    : isHydra
+                      ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Mire Split (12f) · Venom Deluge (12f)'
+                      : 'Baked Banks: Idle Wing Cycle (16f) · Talon Lunge (12f) · Gale Blast (12f) · Sky Dive (12f) · Roar Burst (10f)'}
         </span>
         <span>
           2× adaptive portrait &amp; landscape scaling · False Phoenix typewriter HUD · Click arena for SFX

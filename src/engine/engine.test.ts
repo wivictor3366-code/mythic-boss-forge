@@ -72,6 +72,24 @@ import {
   generateWebBloomTxtAsset,
   WEB_BLOOM_INKS,
 } from './webBloomGenerator';
+import {
+  buildVoidSeraphAnimationBanks,
+  generateVoidSeraphBossHtml,
+  generateVoidSeraphTxtAsset,
+  loadSeraphSourceAsset,
+  PART_ARM_L,
+  PART_ARM_R,
+  PART_HALO,
+  PART_HEAD,
+  PART_INK_CURTAIN,
+  PART_SKIRT,
+  PART_THREADS_L,
+  PART_THREADS_R,
+  PART_TORSO,
+  VOID_SERAPH_COLS,
+  VOID_SERAPH_INKS,
+  VOID_SERAPH_ROWS,
+} from './voidSeraphGenerator';
 
 const GRIFFIN_PATH = path.resolve(
   process.cwd(),
@@ -1330,6 +1348,113 @@ test('webBloomGenerator builds uncropped 48-frame .txt asset and 78-frame articu
   assert.equal(payload.banks.webSpin.length, 16);
   assert.equal(payload.banks.dashStrike.length, 12);
 });
+
+test('voidSeraphGenerator decodes source artwork, segments all 9 rigged parts, and builds uncropped 68-frame Void_Seraph.html', () => {
+  const asset = loadSeraphSourceAsset();
+  assert.equal(asset.width, 1280);
+  assert.equal(asset.height, 720);
+
+  // Confirm every single anatomical bone part is richly populated from the actual PNG pixels
+  const partCounts = new Map<number, number>();
+  for (let i = 0; i < asset.partMask.length; i++) {
+    const p = asset.partMask[i];
+    if (p > 0) partCounts.set(p, (partCounts.get(p) ?? 0) + 1);
+  }
+  for (const partId of [
+    PART_HALO,
+    PART_HEAD,
+    PART_ARM_L,
+    PART_ARM_R,
+    PART_TORSO,
+    PART_SKIRT,
+    PART_THREADS_L,
+    PART_THREADS_R,
+    PART_INK_CURTAIN,
+  ]) {
+    const cnt = partCounts.get(partId) ?? 0;
+    assert.ok(cnt > 2000, `Void Seraph anatomical part ${partId} should have >2000 source pixels, got ${cnt}`);
+  }
+
+  // Pure-ASCII 48-frame source .txt asset (test with 6 frames for fast CI)
+  const txt = generateVoidSeraphTxtAsset(6);
+  assert.ok(/^[\x09\x0A\x0D\x20-\x7E]*$/.test(txt), 'Void Seraph .txt asset must be pure 7-bit ASCII');
+  const parsed = parseGriffinTxt(txt);
+  assert.equal(parsed.frames.length, 6);
+  assert.ok(parsed.cols >= 120 && parsed.cols < VOID_SERAPH_COLS, `Tight parsed cols should leave safe margin inside ${VOID_SERAPH_COLS}, got ${parsed.cols}`);
+  assert.ok(parsed.rows >= 44 && parsed.rows < VOID_SERAPH_ROWS, `Tight parsed rows should leave safe margin inside ${VOID_SERAPH_ROWS}, got ${parsed.rows}`);
+  assert.ok(parsed.frames[0].nonSpaceCount >= 2200, `Frame 0 should preserve dense pen-and-ink strokes, got ${parsed.frames[0].nonSpaceCount}`);
+
+  // All 5 animation banks (68 total frames)
+  const banks = buildVoidSeraphAnimationBanks();
+  assert.equal(banks.idle.length, 16);
+  assert.equal(banks.idle[0].w, VOID_SERAPH_COLS);
+  assert.equal(banks.idle[0].h, VOID_SERAPH_ROWS);
+  assert.equal(banks.threadLash.length, 14);
+  assert.equal(banks.haloBeam.length, 14);
+  assert.equal(banks.shardVolley.length, 12);
+  assert.equal(banks.inkCataclysm.length, 12);
+
+  // Zero border cropping across ALL 68 frames of ALL 5 rigged banks
+  for (const [bankName, frames] of Object.entries(banks)) {
+    for (let fi = 0; fi < frames.length; fi++) {
+      const f = frames[fi];
+      for (const [rowIdx, spans] of f.r) {
+        assert.ok(rowIdx > 0 && rowIdx < f.h - 1, `${bankName}[${fi}] cropped vertically at row ${rowIdx}/${f.h}`);
+        for (const [startCol, text] of spans) {
+          assert.ok(
+            startCol > 0 && startCol + text.length < f.w - 1,
+            `${bankName}[${fi}] cropped horizontally at col ${startCol}..${startCol + text.length}/${f.w}`
+          );
+        }
+      }
+    }
+  }
+
+  // Verify genuine skeletal hand/halo articulation during attacks
+  const lashHandLY = banks.threadLash.map((f) => f.handL[1]);
+  const lashHandRY = banks.threadLash.map((f) => f.handR[1]);
+  assert.ok(Math.max(...lashHandLY) - Math.min(...lashHandLY) > 0.2, 'Left arm must articulate broadly during threadLash');
+  assert.ok(Math.max(...lashHandRY) - Math.min(...lashHandRY) > 0.2, 'Right arm must articulate broadly during threadLash');
+
+  const html = generateVoidSeraphBossHtml({ banks });
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('id="wp-boss-favicon"'));
+  assert.ok(html.includes('window.__VOID_SERAPH_DATA__ = JSON.parse('));
+  assert.ok(html.includes('MIMIC_CORE'));
+  assert.ok(html.includes('ws-shattered'));
+  assert.ok(html.includes('THREAD_LASH') && html.includes('HALO_BEAM') && html.includes('SHARD_VOLLEY') && html.includes('INK_CATACLYSM'));
+  assert.ok(
+    html.includes('coverScale') &&
+      html.includes('buildTrianglePoly') &&
+      html.includes('buildCrescentPoly') &&
+      html.includes('buildOrganicInkPoly') &&
+      html.includes('pointInPoly') &&
+      html.includes('itano_homing') &&
+      html.includes('spawnGeometricFormation') &&
+      html.includes('sine_helix') &&
+      html.includes('roseBlueprints') &&
+      html.includes('prismRays')
+  );
+
+  // Validate every inline script compiles cleanly
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+  assert.ok(scripts.length >= 3);
+  for (const s of scripts) {
+    new Function(s);
+  }
+
+  const match = html.match(/window\.__VOID_SERAPH_DATA__ = JSON\.parse\(("[\s\S]*?")\);/);
+  assert.ok(match && match[1]);
+  const payload = JSON.parse(JSON.parse(match[1]));
+  assert.equal(payload.meta.creature, 'void-seraph');
+  assert.equal(payload.meta.inks.length, VOID_SERAPH_INKS.length);
+  assert.equal(payload.banks.idle.length, 16);
+  assert.equal(payload.banks.threadLash.length, 14);
+  assert.equal(payload.banks.haloBeam.length, 14);
+  assert.equal(payload.banks.shardVolley.length, 12);
+  assert.equal(payload.banks.inkCataclysm.length, 12);
+});
+
 
 
 
