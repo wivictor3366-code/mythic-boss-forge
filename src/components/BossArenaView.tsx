@@ -79,7 +79,22 @@ type BossCommand =
   | 'HALO_BEAM'
   | 'SHARD_VOLLEY'
   | 'INK_CATACLYSM'
+  | 'DELAYED_CLEAVE'
+  | 'BEAST_ROAR'
+  | 'DESTINED_DEATH'
+  | 'CRIMSON_FLURRY'
   | 'RESET';
+
+const MALIKETH_TRIGGERS: Array<{
+  cmd: BossCommand;
+  label: string;
+  icon: typeof Swords;
+}> = [
+  { cmd: 'DELAYED_CLEAVE', label: 'Delayed Cleave', icon: Swords },
+  { cmd: 'BEAST_ROAR', label: 'Growling Roar', icon: Flame },
+  { cmd: 'DESTINED_DEATH', label: 'Destined Death', icon: Zap },
+  { cmd: 'CRIMSON_FLURRY', label: 'Triple Blade Arcs', icon: Wind },
+];
 
 const VOID_SERAPH_TRIGGERS: Array<{
   cmd: BossCommand;
@@ -190,36 +205,41 @@ export function BossArenaView({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [lastTriggered, setLastTriggered] = useState<BossCommand | null>(null);
   const [showVisualsPanel, setShowVisualsPanel] = useState(true);
-  const [specialBoss, setSpecialBoss] = useState<'none' | 'chimera' | 'web-bloom' | 'void-seraph'>('none');
+  const [specialBoss, setSpecialBoss] = useState<'none' | 'chimera' | 'web-bloom' | 'void-seraph' | 'black-blade'>('none');
   const viewChimera = specialBoss === 'chimera';
   const viewWebBloom = specialBoss === 'web-bloom';
   const viewVoidSeraph = specialBoss === 'void-seraph';
+  const viewBlackBlade = specialBoss === 'black-blade';
 
   const isPhoenix = creature === 'phoenix';
   const isKraken = creature === 'kraken';
   const isHydra = creature === 'hydra';
-  const attackTriggers = viewVoidSeraph
-    ? VOID_SERAPH_TRIGGERS
-    : viewWebBloom
-      ? WEB_BLOOM_TRIGGERS
-      : viewChimera
-        ? CHIMERA_TRIGGERS
-        : isPhoenix
-          ? PHOENIX_TRIGGERS
-          : isKraken
-            ? KRAKEN_TRIGGERS
-            : isHydra
-              ? HYDRA_TRIGGERS
-              : GRIFFIN_TRIGGERS;
-  const bakedFrameCount = viewVoidSeraph
-    ? 68
-    : viewWebBloom
-      ? 78
-      : viewChimera
-        ? 56
-        : isPhoenix || isKraken || isHydra
-          ? 64
-          : 62;
+  const attackTriggers = viewBlackBlade
+    ? MALIKETH_TRIGGERS
+    : viewVoidSeraph
+      ? VOID_SERAPH_TRIGGERS
+      : viewWebBloom
+        ? WEB_BLOOM_TRIGGERS
+        : viewChimera
+          ? CHIMERA_TRIGGERS
+          : isPhoenix
+            ? PHOENIX_TRIGGERS
+            : isKraken
+              ? KRAKEN_TRIGGERS
+              : isHydra
+                ? HYDRA_TRIGGERS
+                : GRIFFIN_TRIGGERS;
+  const bakedFrameCount = viewBlackBlade
+    ? 84
+    : viewVoidSeraph
+      ? 68
+      : viewWebBloom
+        ? 78
+        : viewChimera
+          ? 56
+          : isPhoenix || isKraken || isHydra
+            ? 64
+            : 62;
   const fileSizeKb = Math.round(new Blob([bossHtml]).size / 1024);
 
   const sendCommand = (cmd: BossCommand) => {
@@ -249,38 +269,44 @@ export function BossArenaView({
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h1 className="font-display text-sm font-semibold text-[#F1F3F5]">
-              {viewVoidSeraph
-                ? 'Void Seraph — Choir of Severed Threads'
-                : viewWebBloom
-                  ? 'Web Bloom — Entanglement Guard'
-                  : viewChimera
-                    ? '5-Phase Shapeshifting Chimera Encounter'
-                    : 'Standalone Boss Encounter File'}
+              {viewBlackBlade
+                ? 'Maliketh — The Black Blade'
+                : viewVoidSeraph
+                  ? 'Void Seraph — Choir of Severed Threads'
+                  : viewWebBloom
+                    ? 'Web Bloom — Entanglement Guard'
+                    : viewChimera
+                      ? '5-Phase Shapeshifting Chimera Encounter'
+                      : 'Standalone Boss Encounter File'}
             </h1>
             <span className="font-mono text-xs tabular-nums text-[#8E99AB]">
-              {viewVoidSeraph
-                ? '68 rigged bit-faithful ASCII frames · 216×64 widescreen 16:9 grid · 16-ink Manga & Electric-Violet palette · 48f .txt'
-                : viewWebBloom
-                  ? '78 sculpted 3D ASCII frames · 124×70 grid · 16-ink Cyber-Rose & Mantis palette · 48f .txt'
-                  : viewChimera
-                    ? '56 baked frames · 4 merged bosses · 192-particle ASCII morph · -20% icon speed'
-                    : `${bakedFrameCount} baked frames · ${fileSizeKb} KB · ${textSetName} · ${theme.name}`}
+              {viewBlackBlade
+                ? '84 rigged ASCII frames · 192×68 grid · 11 skeletal bones · Giant Black Blade + Running Idle + Mane & Roar · 48f .txt'
+                : viewVoidSeraph
+                  ? '68 rigged bit-faithful ASCII frames · 216×64 widescreen 16:9 grid · 16-ink Manga & Electric-Violet palette · 48f .txt'
+                  : viewWebBloom
+                    ? '78 sculpted 3D ASCII frames · 124×70 grid · 16-ink Cyber-Rose & Mantis palette · 48f .txt'
+                    : viewChimera
+                      ? '56 baked frames · 4 merged bosses · 192-particle ASCII morph · -20% icon speed'
+                      : `${bakedFrameCount} baked frames · ${fileSizeKb} KB · ${textSetName} · ${theme.name}`}
             </span>
           </div>
           <p className="mt-0.5 text-xs text-[#8E99AB]">
-            {viewVoidSeraph
-              ? 'Full-screen stationary living-wallpaper manga Seraph with 9-layer rigged animations and 4 choreographed attacks: Sacred Geometry instant triangles/crescents, Itano Circus homing needle ribbons, Seraphic Rose bullet-dance formations + eye prism fan, and Organic Ink blooms + double-helix waltz.'
-              : viewWebBloom
-                ? 'Upgraded 3D sculpted ASCII Cyber-Rose Mantis with 4-tier ruffled petals, faceted eyes, twin serrated plasma scythes, 6 articulated legs, gossamer web architecture, and full Purgatory HP sync.'
-                : viewChimera
-                  ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), true ASCII character-blended 2-boss fusions with double attacks (P3–P4), and rotating 4-quadrant ASCII fusion (P5).'
-                  : isPhoenix
-                    ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a live-tracking Ember Sentinel flamethrower, curved Talon Cleave dash, Revive Supernova, and HP-bound phase timeline.'
-                    : isKraken
-                      ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
-                      : isHydra
-                        ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with staggered tri-head serpentine snaps, scissoring jade venom streams, multiplying Mire Split pods, and HP-bound phases.'
-                        : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and HP-bound phase timeline.'}
+            {viewBlackBlade
+              ? 'Maliketh-inspired Black Blade encounter rigged across 11 skeletal layers from the pixel-art sprite: predatory 4-leg quadruped running idle, streaming silver mane & cape waves, hinged-jaw growling roar, and delayed-gratification giant Black Blade cleaves with golden dodge glints.'
+              : viewVoidSeraph
+                ? 'Full-screen stationary living-wallpaper manga Seraph with 9-layer rigged animations and 4 choreographed attacks: Sacred Geometry instant triangles/crescents, Itano Circus homing needle ribbons, Seraphic Rose bullet-dance formations + eye prism fan, and Organic Ink blooms + double-helix waltz.'
+                : viewWebBloom
+                  ? 'Upgraded 3D sculpted ASCII Cyber-Rose Mantis with 4-tier ruffled petals, faceted eyes, twin serrated plasma scythes, 6 articulated legs, gossamer web architecture, and full Purgatory HP sync.'
+                  : viewChimera
+                    ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), true ASCII character-blended 2-boss fusions with double attacks (P3–P4), and rotating 4-quadrant ASCII fusion (P5).'
+                    : isPhoenix
+                      ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a live-tracking Ember Sentinel flamethrower, curved Talon Cleave dash, Revive Supernova, and HP-bound phase timeline.'
+                      : isKraken
+                        ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
+                        : isHydra
+                          ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with staggered tri-head serpentine snaps, scissoring jade venom streams, multiplying Mire Split pods, and HP-bound phases.'
+                          : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and HP-bound phase timeline.'}
           </p>
         </div>
 
@@ -364,6 +390,22 @@ export function BossArenaView({
               <Zap className="h-3 w-3" aria-hidden="true" />
               <span>Void Seraph</span>
             </button>
+            <button
+              type="button"
+              aria-pressed={viewBlackBlade}
+              onClick={() => {
+                setSpecialBoss('black-blade');
+                setLastTriggered(null);
+              }}
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                viewBlackBlade
+                  ? 'bg-[#EE2A34]/25 text-[#FF8C7A]'
+                  : 'text-[#C9D1DF] hover:text-[#FF8C7A]'
+              }`}
+            >
+              <Swords className="h-3 w-3" aria-hidden="true" />
+              <span>Black Blade</span>
+            </button>
           </div>
 
           <button
@@ -378,13 +420,15 @@ export function BossArenaView({
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              {viewVoidSeraph
-                ? 'Seraph Guide'
-                : viewWebBloom
-                  ? 'Bloom Guide'
-                  : viewChimera
-                    ? 'Phase Guide'
-                    : 'Final HTML Visuals'}
+              {viewBlackBlade
+                ? 'Blade Guide'
+                : viewVoidSeraph
+                  ? 'Seraph Guide'
+                  : viewWebBloom
+                    ? 'Bloom Guide'
+                    : viewChimera
+                      ? 'Phase Guide'
+                      : 'Final HTML Visuals'}
             </span>
           </button>
 
@@ -399,25 +443,29 @@ export function BossArenaView({
           <button
             type="button"
             onClick={
-              viewVoidSeraph
-                ? () => handleDownloadStaticFile('/Void_Seraph.html', 'Void_Seraph.html')
-                : viewWebBloom
-                  ? () => handleDownloadStaticFile('/Web_Bloom.html', 'Web_Bloom.html')
-                  : viewChimera
-                    ? () => handleDownloadStaticFile('/Chimera_Overlord.html', 'Chimera_Overlord.html')
-                    : onDownloadBossHtml
+              viewBlackBlade
+                ? () => handleDownloadStaticFile('/Black_Blade.html', 'Black_Blade.html')
+                : viewVoidSeraph
+                  ? () => handleDownloadStaticFile('/Void_Seraph.html', 'Void_Seraph.html')
+                  : viewWebBloom
+                    ? () => handleDownloadStaticFile('/Web_Bloom.html', 'Web_Bloom.html')
+                    : viewChimera
+                      ? () => handleDownloadStaticFile('/Chimera_Overlord.html', 'Chimera_Overlord.html')
+                      : onDownloadBossHtml
             }
             className="inline-flex items-center gap-2 rounded-md bg-[#E5A93B] px-4 py-2 text-xs font-semibold text-[#0E1014] transition-colors hover:bg-[#EEB954] whitespace-nowrap shrink-0"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              {viewVoidSeraph
-                ? 'Download Void Seraph .html'
-                : viewWebBloom
-                  ? 'Download Web Bloom .html'
-                  : viewChimera
-                    ? 'Download Chimera .html'
-                    : 'Download Boss .html'}
+              {viewBlackBlade
+                ? 'Download Black Blade .html'
+                : viewVoidSeraph
+                  ? 'Download Void Seraph .html'
+                  : viewWebBloom
+                    ? 'Download Web Bloom .html'
+                    : viewChimera
+                      ? 'Download Chimera .html'
+                      : 'Download Boss .html'}
             </span>
           </button>
         </div>
@@ -502,7 +550,15 @@ export function BossArenaView({
       {/* Main Split: Live Sandboxed Preview + Final HTML Visual Customizer */}
       <div className="flex flex-col lg:flex-row">
         <div className="relative h-[520px] min-w-0 flex-1 bg-[#04070A] lg:h-[640px]">
-          {viewVoidSeraph ? (
+          {viewBlackBlade ? (
+            <iframe
+              key={`black-blade-${reloadNonce}`}
+              ref={iframeRef}
+              title="Live Standalone Maliketh Black Blade Encounter Preview"
+              src="/Black_Blade.html"
+              className="h-full w-full border-0 block"
+            />
+          ) : viewVoidSeraph ? (
             <iframe
               key={`void-seraph-${reloadNonce}`}
               ref={iframeRef}
@@ -536,6 +592,42 @@ export function BossArenaView({
             />
           )}
         </div>
+
+        {showVisualsPanel && viewBlackBlade && (
+          <aside
+            aria-label="Maliketh Black Blade rigged artwork guide"
+            className="w-full border-t border-white/8 bg-[#101319] p-3.5 space-y-3 lg:w-[320px] lg:shrink-0 lg:border-t-0 lg:border-l lg:h-[640px] lg:overflow-y-auto"
+          >
+            <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[#F1F3F5]">
+              11-Bone Rigged Black Blade
+            </h2>
+            <p className="text-xs leading-relaxed text-[#9AA5B8]">
+              Segmented directly from the Maliketh pixel artwork into an uncropped 192×68 ASCII grid with 84 baked frames across 5 animation banks and a 16-ink Obsidian, Erdtree Gold, Silver Mane &amp; Destined Death Crimson palette.
+            </p>
+            <div className="space-y-2 text-xs">
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#FF8C7A]">Giant Blade, Running Idle, Hair &amp; Roar</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  Full 215° overhead-to-ground giant blade sweeps with crimson ASCII smear trails, 4-leg predatory quadruped running idle, travelling wind-wave silver mane &amp; cape physics, and a rearing hinged-jaw growling roar.
+                </p>
+              </div>
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#F5DA92]">4 Delayed-Gratification Attacks</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  Delayed Cleave with trembling overhead hold &amp; golden dodge glint, Beast Clergyman Growling Roar with 5 fissure claw lanes, aerial Destined Death Sphere of Slashes, and Triple Delayed Crimson Blade Arcs.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDownloadStaticFile('/assets/aistudio/black_blade_48f.txt', 'black_blade_48f.txt')}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-white/12 bg-[#181C24] px-3 py-2 text-xs font-medium text-[#D5DCE6] transition-colors hover:bg-[#222733]"
+              >
+                <Download className="h-3.5 w-3.5 text-[#FF8C7A]" aria-hidden="true" />
+                <span>Download 48-Frame ASCII .txt</span>
+              </button>
+            </div>
+          </aside>
+        )}
 
         {showVisualsPanel && viewVoidSeraph && (
           <aside

@@ -90,6 +90,26 @@ import {
   VOID_SERAPH_INKS,
   VOID_SERAPH_ROWS,
 } from './voidSeraphGenerator';
+import {
+  buildAllMalikethBanks,
+  generateMalikethBossHtml,
+  generateMalikethTxt48,
+  loadMalikethSourceAsset,
+  MALIKETH_COLS,
+  MALIKETH_INKS,
+  MALIKETH_ROWS,
+  PART_BLADE,
+  PART_CAPE,
+  PART_FRONT_ARM_L,
+  PART_FRONT_LEG_R,
+  PART_HAIR,
+  PART_HEAD as MALIKETH_PART_HEAD,
+  PART_HIND_LEG_FAR,
+  PART_HIND_LEG_NEAR,
+  PART_JAW,
+  PART_TAIL,
+  PART_TORSO as MALIKETH_PART_TORSO,
+} from './malikethGenerator';
 
 const GRIFFIN_PATH = path.resolve(
   process.cwd(),
@@ -1454,6 +1474,103 @@ test('voidSeraphGenerator decodes source artwork, segments all 9 rigged parts, a
   assert.equal(payload.banks.shardVolley.length, 12);
   assert.equal(payload.banks.inkCataclysm.length, 12);
 });
+
+test('malikethGenerator decodes pixel art, rigs all 11 bones, and builds uncropped 84-frame Black_Blade.html', () => {
+  const asset = loadMalikethSourceAsset();
+  assert.ok(asset.width >= 1000 && asset.height >= 700);
+
+  // Confirm all 11 anatomical skeletal parts are segmented cleanly
+  const partCounts = new Map<number, number>();
+  for (let i = 0; i < asset.partMask.length; i++) {
+    const p = asset.partMask[i];
+    if (p > 0) partCounts.set(p, (partCounts.get(p) || 0) + 1);
+  }
+  const requiredParts = [
+    PART_BLADE,
+    PART_HAIR,
+    MALIKETH_PART_HEAD,
+    PART_JAW,
+    MALIKETH_PART_TORSO,
+    PART_FRONT_ARM_L,
+    PART_FRONT_LEG_R,
+    PART_HIND_LEG_FAR,
+    PART_HIND_LEG_NEAR,
+    PART_CAPE,
+    PART_TAIL,
+  ];
+  for (const part of requiredParts) {
+    assert.ok((partCounts.get(part) || 0) > 500, `Expected part ${part} to have >500 segmented pixels`);
+  }
+
+  // Verify 48-frame plain ASCII .txt export
+  const txt = generateMalikethTxt48(asset);
+  const frameHeaders = txt.match(/^FRAME \d+$/gm) || [];
+  assert.equal(frameHeaders.length, 48);
+
+  // Build all 5 animation banks (84 total frames) and verify ZERO border cropping
+  const banks = buildAllMalikethBanks(asset);
+  assert.equal(banks.idle.length, 16);
+  assert.equal(banks.roar.length, 16);
+  assert.equal(banks.bladeCleave.length, 18);
+  assert.equal(banks.destinedDeath.length, 18);
+  assert.equal(banks.bladeWaves.length, 16);
+
+  for (const [bankName, frames] of Object.entries(banks)) {
+    for (let fi = 0; fi < frames.length; fi++) {
+      const f = frames[fi];
+      assert.equal(f.w, MALIKETH_COLS);
+      assert.equal(f.h, MALIKETH_ROWS);
+      for (const [rowIdx, spans] of f.r) {
+        assert.ok(rowIdx > 0 && rowIdx < f.h - 1, `${bankName}[${fi}] cropped vertically at row ${rowIdx}/${f.h}`);
+        for (const [startCol, text] of spans) {
+          assert.ok(
+            startCol > 0 && startCol + text.length < f.w - 1,
+            `${bankName}[${fi}] cropped horizontally at col ${startCol}..${startCol + text.length}/${f.w}`
+          );
+        }
+      }
+    }
+  }
+
+  // Verify giant Black Blade swings dramatically during delayed cleave & jaw articulates during roar
+  const cleaveTipY = banks.bladeCleave.map((f) => f.bladeTip[1]);
+  assert.ok(Math.max(...cleaveTipY) - Math.min(...cleaveTipY) > 0.5, 'Giant Black Blade must sweep broadly during bladeCleave');
+  const roarJawY = banks.roar.map((f) => f.jaw[1]);
+  assert.ok(Math.max(...roarJawY) - Math.min(...roarJawY) > 0.02, 'Beast jaw must articulate during growling roar');
+
+  const html = generateMalikethBossHtml({ banks });
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('id="wp-boss-favicon"'));
+  assert.ok(html.includes('window.__MALIKETH_DATA__ = JSON.parse('));
+  assert.ok(html.includes('MIMIC_CORE'));
+  assert.ok(html.includes('ws-shattered'));
+  assert.ok(
+    html.includes('DELAYED_CLEAVE') &&
+      html.includes('BEAST_ROAR') &&
+      html.includes('DESTINED_DEATH') &&
+      html.includes('CRIMSON_FLURRY')
+  );
+  assert.ok(html.includes('spawnGlint') && html.includes('buildCrescentPoly') && html.includes('pointInPoly'));
+
+  // Validate every inline script compiles cleanly
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+  assert.ok(scripts.length >= 3);
+  for (const s of scripts) {
+    new Function(s);
+  }
+
+  const match = html.match(/window\.__MALIKETH_DATA__ = JSON\.parse\(("[\s\S]*?")\);\s*<\/script>/);
+  assert.ok(match && match[1]);
+  const payload = JSON.parse(JSON.parse(match[1]));
+  assert.equal(payload.meta.creature, 'maliketh-black-blade');
+  assert.equal(payload.meta.inks.length, MALIKETH_INKS.length);
+  assert.equal(payload.banks.idle.length, 16);
+  assert.equal(payload.banks.roar.length, 16);
+  assert.equal(payload.banks.bladeCleave.length, 18);
+  assert.equal(payload.banks.destinedDeath.length, 18);
+  assert.equal(payload.banks.bladeWaves.length, 16);
+});
+
 
 
 
