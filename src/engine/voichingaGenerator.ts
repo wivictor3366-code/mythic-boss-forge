@@ -2075,6 +2075,7 @@ export function generateVoichingaBossHtml(options?: {
       --accent: #00ff99;
       --accent-pink: #ff64c8;
       --accent-rgb: 0, 255, 150;
+      --hud-accent-rgb: 0, 255, 153;
       --flash: 0;
     }
 
@@ -2145,40 +2146,6 @@ export function generateVoichingaBossHtml(options?: {
       transition: width 0.25s linear;
     }
 
-    .narrative {
-      position: fixed;
-      top: 22px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 60;
-      font-size: clamp(11px, 1.35vw, 15px);
-      font-weight: 700;
-      letter-spacing: 0.16em;
-      color: #f5f1e8;
-      text-shadow: 0 0 18px rgba(0, 255, 153, 0.72), 0 2px 6px rgba(0, 0, 0, 0.95);
-      white-space: nowrap;
-      pointer-events: none;
-      text-align: center;
-      max-width: 92vw;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .narrative[data-tone="danger"] {
-      color: #ffb8e6;
-      text-shadow: 0 0 22px rgba(255, 100, 200, 0.92), 0 2px 8px rgba(0, 0, 0, 0.95);
-    }
-
-    .narrative[data-tone="jade"] {
-      color: #a8ffdc;
-      text-shadow: 0 0 20px rgba(0, 255, 153, 0.92), 0 2px 8px rgba(0, 0, 0, 0.95);
-    }
-
-    .narrative[data-tone="success"] {
-      color: #d1fae5;
-      text-shadow: 0 0 22px rgba(0, 255, 153, 0.78);
-    }
-
     .matrix-image {
       position: fixed;
       top: 0;
@@ -2193,10 +2160,408 @@ export function generateVoichingaBossHtml(options?: {
       filter: grayscale(0.75) !important;
     }
   </style>
+
+  <!-- ==== BOSS STORY - typewriter lore HUD ==== -->
+  <style id="wp-boss-story-style">
+    #narrative-container {
+      position: fixed !important;
+      left: 50% !important;
+      bottom: clamp(78px, 14vh, 148px) !important;
+      transform: translateX(-50%) !important;
+      width: min(88vw, 860px) !important;
+      max-width: min(88vw, 860px) !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: transparent !important;
+      background-image: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      text-align: center !important;
+      pointer-events: none !important;
+      z-index: 110 !important;
+      transition: opacity 0.65s ease !important;
+    }
+    #narrative {
+      display: inline-block !important;
+      max-width: 100% !important;
+      margin: 0 auto !important;
+      padding: 0 6px !important;
+      background: transparent !important;
+      background-image: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      outline: none !important;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace !important;
+      font-size: clamp(0.9rem, min(1.85vw, 3.1vh), 1.32rem) !important;
+      line-height: 1.48 !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.03em !important;
+      text-transform: none !important;
+      text-align: center !important;
+      white-space: normal !important;
+      overflow-wrap: break-word !important;
+      color: #f5f1e8 !important;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.96), 0 0 14px rgba(0, 0, 0, 0.92), 0 0 24px rgba(var(--hud-accent-rgb, 0, 255, 153), 0.38) !important;
+      transition: opacity 0.7s ease, color 0.35s ease !important;
+    }
+    #narrative[data-tone="success"] { color: #d1fae5 !important; text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 16px rgba(52,211,153,0.5) !important; }
+    #narrative[data-tone="danger"] { color: #fee2e2 !important; text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 18px rgba(248,113,113,0.55) !important; }
+    #narrative[data-tone="warn"] { color: #fef3c7 !important; text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 16px rgba(251,191,36,0.48) !important; }
+    #narrative[data-tone="muted"] { color: #cbd5e1 !important; }
+    #narrative[data-typing="1"]::after {
+      content: "▍";
+      display: inline-block;
+      margin-left: 3px;
+      color: rgba(var(--hud-accent-rgb, 0, 255, 153), 0.95);
+      opacity: 0.9;
+      animation: wpStoryCaret 0.72s steps(1, end) infinite;
+    }
+    @keyframes wpStoryCaret {
+      0%, 49% { opacity: 0.95; }
+      50%, 100% { opacity: 0.08; }
+    }
+    @media (max-width: 640px) {
+      #narrative-container {
+        bottom: clamp(46px, 9vh, 88px) !important;
+        width: 92vw !important;
+        max-width: 92vw !important;
+      }
+      #narrative {
+        font-size: clamp(0.76rem, min(3.7vw, 3.0vh), 1.02rem) !important;
+        line-height: 1.38 !important;
+        letter-spacing: 0.015em !important;
+      }
+    }
+    @media (max-height: 480px) and (orientation: landscape) {
+      #narrative-container {
+        bottom: clamp(26px, 8vh, 52px) !important;
+        width: min(82vw, 760px) !important;
+      }
+      #narrative {
+        font-size: clamp(0.72rem, min(2.4vh, 2.6vw), 0.94rem) !important;
+        line-height: 1.3 !important;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #narrative[data-typing="1"]::after { animation: none; opacity: 0; }
+    }
+  </style>
+  <script>
+    (function () {
+      if (window.WPBossStory) return;
+      var CFG = JSON.parse(${safeJsonForScriptTag(JSON.stringify({
+        slug: 'voi chin nga',
+        isLight: false,
+        intro: '"Alas… thou wakest the nine-tusked bastion of the fen."',
+        defeat: '"Lay me down… soft moss shall veil my crimson cloth."',
+        phases: [
+          '"Nine ivory tusks have guarded this marsh road an age."',
+          '"Crimson silk and gold grow heavy upon my weathered back."',
+          '"Pass not, O stray. The mire lieth deep beneath my feet."',
+          '"My golden diadem dimmeth in the endless mist."',
+          '"I recall not the king who bound this sun-cloth to my spine."',
+          '"Thy steel ringeth sorrowful against my nine curved tusks."',
+          '"Hngh… why dost thou bruise an ancient royal ward?"',
+          '"Khh! A tusk splintereth above the peat!"',
+          '"Even sacred ivory remembereth the weight of war."',
+          '"Tch… my foreleg bendeth toward the reeds."',
+          '"Strike on, if thy road granteth no mercy."',
+          '"Hrk… my gilded brow sinketh into the mud…"',
+          '"Agh… hear the old bronze bells give way."',
+          '"Blessed stillness… cometh at long last."',
+          '"Pass, O wanderer… tread gently by my tusks."',
+        ],
+        extra: {},
+        autoCycleSec: 0,
+      }))});
+      var CHARS_PER_SEC = 42;
+      var HOLD_SEC = 5.8;
+      var DIM_OPACITY = 0.22;
+
+      var el = null;
+      var currentFull = '';
+      var shownLen = 0;
+      var typingActive = false;
+      var charAcc = 0;
+      var holdElapsed = 0;
+      var lastStamp = 0;
+      var rafId = 0;
+      var autoCycleAcc = 0;
+      var autoCycleIdx = 0;
+      var writingInternal = false;
+      var rawDesc = null;
+      var speakSeq = 0;
+      var pendingLiveSpeak = false;
+      var lastSpeakAt = -10;
+
+      function getRawSetter() {
+        if (rawDesc) return rawDesc;
+        var proto = window.HTMLElement && HTMLElement.prototype;
+        var nodeProto = window.Node && Node.prototype;
+        rawDesc = {
+          innerText: proto ? Object.getOwnPropertyDescriptor(proto, 'innerText') : null,
+          textContent: nodeProto ? Object.getOwnPropertyDescriptor(nodeProto, 'textContent') : null,
+        };
+        return rawDesc;
+      }
+
+      function writeRaw(node, text) {
+        var desc = getRawSetter();
+        writingInternal = true;
+        try {
+          if (desc.textContent && desc.textContent.set) {
+            desc.textContent.set.call(node, text);
+          } else {
+            node.nodeValue = text;
+          }
+        } finally {
+          writingInternal = false;
+        }
+      }
+
+      function normalizeInput(txt) {
+        var s = String(txt == null ? '' : txt).replace(/\\s+/g, ' ').trim();
+        if (!s) return '';
+        var upper = s.toUpperCase();
+        if (CFG.extra) {
+          if (Object.prototype.hasOwnProperty.call(CFG.extra, upper)) return CFG.extra[upper];
+          if (Object.prototype.hasOwnProperty.call(CFG.extra, s)) return CFG.extra[s];
+        }
+        if (upper === 'CHALLENGE PASSED' || upper === 'VICTORY') return CFG.defeat || s;
+        if (upper === 'EXIT SIGNAL FOUND' || upper === 'BOSS DEFEATED' || upper === 'SYSTEM OFFLINE') return CFG.defeat || s;
+        if (upper === 'PUNISHMENT!') return 'Entropy exacts its toll in blinding weight.';
+        return s;
+      }
+
+      function isPaused() {
+        try {
+          return Boolean(window.game && window.game.active === true && window.game.paused === true);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function isCombatLive() {
+        try {
+          var g = window.game;
+          if (g) {
+            if (g.active !== true || g.paused === true) return false;
+            if (g.launchOpen || g.armoryOpen || g.levelUpOpen || g.victoryOpen || g.defeatOpen || g.bossPrologueActive) return false;
+            return true;
+          }
+          return !window.WPBossLoading || window.WPBossLoading.ready !== false;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function prefersReducedMotion() {
+        try {
+          return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function triggerSpeakRoarAndJiggle(text, seq) {
+        var nowSec = ((window.performance && typeof performance.now === 'function') ? performance.now() : Date.now()) / 1000;
+        if (nowSec - lastSpeakAt < 0.42) return;
+        lastSpeakAt = nowSec;
+        try {
+          window.dispatchEvent(new CustomEvent('wp-boss-speak', {
+            detail: { slug: CFG.slug, text: text, seq: seq }
+          }));
+        } catch (_) {}
+        if (prefersReducedMotion()) return;
+        try {
+          var bosses = document.querySelectorAll('[data-ws-mimic-boss="true"]');
+          for (var i = 0; i < bosses.length; i++) {
+            var bEl = bosses[i];
+            if (bEl && typeof bEl.animate === 'function') {
+              bEl.animate([
+                { scale: '1 1', translate: '0px 0px' },
+                { scale: '1.06 0.94', translate: '-6px 3px' },
+                { scale: '0.95 1.05', translate: '6px -4px' },
+                { scale: '1.03 0.98', translate: '-3px 2px' },
+                { scale: '1 1', translate: '0px 0px' }
+              ], { duration: 460, easing: 'ease-out' });
+            }
+          }
+        } catch (_) {}
+        try {
+          if (document.body && typeof document.body.animate === 'function') {
+            document.body.animate([
+              { translate: '0px 0px' },
+              { translate: '4px -3px' },
+              { translate: '-4px 3px' },
+              { translate: '2px -2px' },
+              { translate: '0px 0px' }
+            ], { duration: 380, easing: 'ease-out' });
+          }
+        } catch (_) {}
+      }
+
+      function ensureLoop() {
+        if (rafId) return;
+        lastStamp = (window.performance && typeof performance.now === 'function') ? performance.now() : Date.now();
+        rafId = requestAnimationFrame(step);
+      }
+
+      function startTyping(text) {
+        var target = normalizeInput(text);
+        if (!el || !target) return;
+        if (target === currentFull && (typingActive || shownLen >= target.length)) return;
+
+        currentFull = target;
+        shownLen = 0;
+        charAcc = 0;
+        holdElapsed = 0;
+        typingActive = true;
+        el.dataset.fullText = target;
+        el.dataset.typing = '1';
+        el.style.opacity = '1';
+        writeRaw(el, '');
+        if (isCombatLive()) {
+          pendingLiveSpeak = false;
+          triggerSpeakRoarAndJiggle(target, speakSeq++);
+        } else {
+          pendingLiveSpeak = true;
+        }
+        ensureLoop();
+      }
+
+      function step(now) {
+        rafId = requestAnimationFrame(step);
+        if (!el || !el.isConnected) {
+          bind();
+          if (!el) return;
+        }
+        var stamp = typeof now === 'number' ? now : Date.now();
+        var dt = Math.max(0, Math.min(0.1, (stamp - lastStamp) / 1000));
+        lastStamp = stamp;
+        if (isPaused()) return;
+
+        if (pendingLiveSpeak && currentFull && isCombatLive()) {
+          pendingLiveSpeak = false;
+          triggerSpeakRoarAndJiggle(currentFull, speakSeq++);
+        }
+
+        if (CFG.autoCycleSec > 0 && CFG.phases && CFG.phases.length > 0) {
+          autoCycleAcc += dt;
+          if (autoCycleAcc >= CFG.autoCycleSec) {
+            autoCycleAcc = 0;
+            startTyping(CFG.phases[autoCycleIdx % CFG.phases.length]);
+            autoCycleIdx++;
+          }
+        }
+
+        if (!currentFull) return;
+
+        if (typingActive) {
+          charAcc += dt * CHARS_PER_SEC;
+          var nextLen = Math.min(currentFull.length, Math.floor(charAcc));
+          if (nextLen !== shownLen) {
+            shownLen = nextLen;
+            writeRaw(el, currentFull.slice(0, shownLen));
+          }
+          if (shownLen >= currentFull.length) {
+            typingActive = false;
+            holdElapsed = 0;
+            el.dataset.typing = '0';
+          }
+        } else if (holdElapsed < HOLD_SEC + 1.2) {
+          holdElapsed += dt;
+          if (holdElapsed >= HOLD_SEC && el.style.opacity !== String(DIM_OPACITY)) {
+            el.style.opacity = String(DIM_OPACITY);
+          }
+        }
+      }
+
+      function bind() {
+        var node = document.getElementById('narrative');
+        if (!node) return;
+        el = node;
+        if (!node.__wpStoryBound) {
+          node.__wpStoryBound = true;
+          var desc = getRawSetter();
+          var readFull = function () { return currentFull; };
+          var intercept = function (val) {
+            if (writingInternal) {
+              if (desc.textContent && desc.textContent.set) desc.textContent.set.call(node, val);
+              return;
+            }
+            startTyping(val);
+          };
+          try {
+            Object.defineProperty(node, 'innerText', {
+              configurable: true,
+              enumerable: true,
+              get: readFull,
+              set: intercept,
+            });
+          } catch (_) {}
+          try {
+            Object.defineProperty(node, 'textContent', {
+              configurable: true,
+              enumerable: true,
+              get: readFull,
+              set: intercept,
+            });
+          } catch (_) {}
+        }
+        var seed = (node.dataset && node.dataset.fullText) || (getRawSetter().textContent && getRawSetter().textContent.get.call(node)) || CFG.intro || '';
+        if (seed && !currentFull) {
+          startTyping(seed);
+        } else {
+          ensureLoop();
+        }
+      }
+
+      window.addEventListener('purgatory-boss-reset', function () {
+        currentFull = '';
+        shownLen = 0;
+        typingActive = false;
+        autoCycleAcc = 0;
+        autoCycleIdx = 0;
+        if (CFG.intro) startTyping(CFG.intro);
+      });
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bind, { once: true });
+      } else {
+        bind();
+      }
+
+      window.WPBossStory = {
+        config: CFG,
+        say: startTyping,
+        getCurrentLine: function () { return currentFull; },
+        isTyping: function () { return typingActive; },
+        getPhaseLine: function (phaseIndex) {
+          var idx = Math.max(0, Math.min(CFG.phases.length - 1, phaseIndex));
+          return CFG.phases[idx];
+        },
+        reset: function () {
+          currentFull = '';
+          shownLen = 0;
+          typingActive = false;
+          if (CFG.intro) startTyping(CFG.intro);
+        },
+        bind: bind,
+      };
+    })();
+  </script>
+  <!-- ==== /BOSS STORY ==== -->
 </head>
 <body>
   <div class="progress-bar" id="progressBar"></div>
-  <div class="narrative" id="narrative">&quot;Alas… thou wakest the nine-tusked bastion of the fen.&quot;</div>
+  <div id="narrative-container">
+    <div id="narrative">&quot;Alas… thou wakest the nine-tusked bastion of the fen.&quot;</div>
+  </div>
   <canvas id="boss-canvas" data-ws-mimic-boss="true"></canvas>
   <canvas id="arena-fx"></canvas>
   <div class="flash-overlay"></div>
@@ -2206,6 +2571,7 @@ export function generateVoichingaBossHtml(options?: {
     window.__VOICHINGA_DATA__ = JSON.parse(${jsonPayload});
   </script>
 
+  <!-- ==== BOSS TIME ==== -->
   <script>
     (function () {
       const state = { lastNow: 0, accumulated: 0, paused: false };
@@ -2226,6 +2592,7 @@ export function generateVoichingaBossHtml(options?: {
       };
     })();
   </script>
+  <!-- ==== /BOSS TIME ==== -->
 
   <script>
     (function () {
@@ -2257,7 +2624,22 @@ export function generateVoichingaBossHtml(options?: {
       }
       window.addEventListener('pointerdown', unlockAudio, { passive: true });
 
-      function playSfx(kind) {
+      function playSfx(kind, xOrPan, extra) {
+        const ba = window.WPBossAudio;
+        if (ba) {
+          const px = typeof xOrPan === 'number' ? xOrPan : bossX;
+          if (kind === 'stomp') { ba.slam(px, extra || 380); return; }
+          if (kind === 'glint' || kind === 'telegraph') { ba.telegraph(px, extra || 1); return; }
+          if (kind === 'trumpet') { ba.windup(px); ba.charge(px, 2); return; }
+          if (kind === 'cleave') { ba.slash(px, extra || 210); return; }
+          if (kind === 'charge') { ba.dash(px, extra || 740); return; }
+          if (kind === 'charge_coil') { ba.charge(px, extra || 1); return; }
+          if (kind === 'root_spike') { ba.pop(px, extra || 165); return; }
+          if (kind === 'shot') { ba.shot(px, extra || 90); return; }
+          if (kind === 'windup') { ba.windup(px); return; }
+          if (kind === 'roar') { ba.roar(px); return; }
+          if (kind === 'defeat') { ba.defeat(); return; }
+        }
         if (!audioCtx || audioCtx.state !== 'running') return;
         const now = audioCtx.currentTime;
         try {
@@ -2436,39 +2818,75 @@ export function generateVoichingaBossHtml(options?: {
           o.restore();
         }, 96, 96);
 
-        // 5: Ivory Ward Instant-Spawn Lingering Fen Root & Lotus Pillar (pillar_hazard)
+        // 5: Spiked Bamboo Root Spear (pillar_hazard — domino fen root eruption!)
         spriteCache.rootPillar = makeSprite((o, s, sh) => {
           const cx = s / 2;
           o.save();
           o.shadowColor = '#00ff99';
-          o.shadowBlur = 18;
-          const grad = o.createLinearGradient(0, sh, 0, 0);
-          grad.addColorStop(0, '#007d50');
-          grad.addColorStop(0.55, '#00ff99');
-          grad.addColorStop(1, '#ff64c8');
+          o.shadowBlur = 16;
+
+          // Flared tangled fen root spurs at base
+          o.fillStyle = '#005c3b';
+          o.beginPath();
+          o.moveTo(cx - 30, sh - 8);
+          o.lineTo(cx - 14, sh - 34);
+          o.lineTo(cx + 14, sh - 34);
+          o.lineTo(cx + 30, sh - 8);
+          o.closePath();
+          o.fill();
+
+          // Tapered spiked bamboo culm spear shaft
+          const grad = o.createLinearGradient(0, sh, 0, 8);
+          grad.addColorStop(0, '#006b44');
+          grad.addColorStop(0.5, '#00ff99');
+          grad.addColorStop(0.84, '#ffb8e6');
+          grad.addColorStop(1, '#ffffff');
           o.fillStyle = grad;
           o.beginPath();
-          o.roundRect(cx - 22, 12, 44, sh - 24, 14);
+          o.moveTo(cx, 6);
+          o.lineTo(cx + 17, sh * 0.30);
+          o.lineTo(cx + 21, sh - 12);
+          o.lineTo(cx - 21, sh - 12);
+          o.lineTo(cx - 17, sh * 0.30);
+          o.closePath();
           o.fill();
-          // Bamboo-root segmented nodes & thorns
-          o.strokeStyle = '#ffffff';
-          o.lineWidth = 3;
-          for (let y = 38; y < sh - 28; y += 36) {
+
+          // Sharp diagonal side-thorns / bamboo root spikes jutting from culm nodes
+          const nodeYs = [sh * 0.32, sh * 0.54, sh * 0.76];
+          for (let ni = 0; ni < nodeYs.length; ni++) {
+            const ny = nodeYs[ni];
+            const hw = 16 + ni * 2.5;
+            // Left barb
+            o.fillStyle = ni === 0 ? '#ffb8e6' : '#00ff99';
             o.beginPath();
-            o.moveTo(cx - 26, y);
-            o.lineTo(cx + 26, y);
+            o.moveTo(cx - hw + 2, ny + 8);
+            o.lineTo(cx - hw - 15, ny - 12);
+            o.lineTo(cx - hw + 5, ny - 4);
+            o.closePath();
+            o.fill();
+            // Right barb
+            o.beginPath();
+            o.moveTo(cx + hw - 2, ny + 8);
+            o.lineTo(cx + hw + 15, ny - 12);
+            o.lineTo(cx + hw - 5, ny - 4);
+            o.closePath();
+            o.fill();
+            // Crisp bamboo culm ring ridge
+            o.strokeStyle = '#ffffff';
+            o.lineWidth = 3;
+            o.beginPath();
+            o.moveTo(cx - hw - 2, ny);
+            o.lineTo(cx + hw + 2, ny);
             o.stroke();
           }
-          // Glowing lotus bud crown
-          o.shadowColor = '#ff64c8';
-          o.fillStyle = '#ffb8e6';
+
+          // Center spear-edge highlight
+          o.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          o.lineWidth = 2.4;
           o.beginPath();
-          o.arc(cx, 24, 16, 0, Math.PI * 2);
-          o.fill();
-          o.fillStyle = '#ffffff';
-          o.beginPath();
-          o.arc(cx, 24, 7, 0, Math.PI * 2);
-          o.fill();
+          o.moveTo(cx, 10);
+          o.lineTo(cx, sh - 18);
+          o.stroke();
           o.restore();
         }, 96, 192);
 
@@ -2606,19 +3024,24 @@ export function generateVoichingaBossHtml(options?: {
       computeLayout();
       window.addEventListener('resize', computeLayout);
 
-      // Boss & Arena State (Ivory Ward — Petrified Bastion of the Fen poetic phases)
+      // Boss & Arena State (Ivory Ward — Petrified Bastion of the Fen 15 poetic phases)
       const TOTAL_DURATION = 480;
       const phases = [
         { time: 0, cooldown: 2.4, pattern: 'seismic_stomp', text: '"Nine ivory tusks have guarded this marsh road an age."' },
-        { time: 36, cooldown: 2.2, pattern: 'trunk_tusk_cleave', text: '"Crimson silk and jade grow heavy upon my weathered back."' },
-        { time: 72, cooldown: 2.1, pattern: 'trumpet_barrage', text: '"Pass not, O stray. The mire lieth deep beneath my feet."' },
-        { time: 112, cooldown: 1.95, pattern: 'tusk_charge', text: '"My gilded diadem dimmeth in the endless fen mist."' },
-        { time: 156, cooldown: 1.8, pattern: 'seismic_stomp', text: '"Thy steel ringeth sorrowful against my nine curved tusks."' },
-        { time: 204, cooldown: 1.65, pattern: 'trunk_tusk_cleave', text: '"Khh! A tusk splintereth above the emerald peat!"' },
-        { time: 256, cooldown: 1.5, pattern: 'trumpet_barrage', text: '"Even sacred ivory remembereth the weight of war."' },
-        { time: 312, cooldown: 1.35, pattern: 'tusk_charge', text: '"Strike on, if thy road granteth no mercy."' },
-        { time: 372, cooldown: 1.15, pattern: 'seismic_stomp', text: '"Agh… hear the old bronze bells give way."' },
-        { time: 424, cooldown: 0.95, pattern: 'trumpet_barrage', text: '"Pass, O wanderer… tread gently by my tusks."' }
+        { time: 32, cooldown: 2.3, pattern: 'trunk_tusk_cleave', text: '"Crimson silk and gold grow heavy upon my weathered back."' },
+        { time: 64, cooldown: 2.2, pattern: 'trumpet_barrage', text: '"Pass not, O stray. The mire lieth deep beneath my feet."' },
+        { time: 96, cooldown: 2.1, pattern: 'tusk_charge', text: '"My golden diadem dimmeth in the endless mist."' },
+        { time: 128, cooldown: 2.0, pattern: 'seismic_stomp', text: '"I recall not the king who bound this sun-cloth to my spine."' },
+        { time: 160, cooldown: 1.9, pattern: 'trunk_tusk_cleave', text: '"Thy steel ringeth sorrowful against my nine curved tusks."' },
+        { time: 192, cooldown: 1.8, pattern: 'trumpet_barrage', text: '"Hngh… why dost thou bruise an ancient royal ward?"' },
+        { time: 224, cooldown: 1.7, pattern: 'tusk_charge', text: '"Khh! A tusk splintereth above the peat!"' },
+        { time: 256, cooldown: 1.6, pattern: 'seismic_stomp', text: '"Even sacred ivory remembereth the weight of war."' },
+        { time: 288, cooldown: 1.5, pattern: 'trunk_tusk_cleave', text: '"Tch… my foreleg bendeth toward the reeds."' },
+        { time: 320, cooldown: 1.4, pattern: 'trumpet_barrage', text: '"Strike on, if thy road granteth no mercy."' },
+        { time: 352, cooldown: 1.3, pattern: 'tusk_charge', text: '"Hrk… my gilded brow sinketh into the mud…"' },
+        { time: 384, cooldown: 1.2, pattern: 'seismic_stomp', text: '"Agh… hear the old bronze bells give way."' },
+        { time: 416, cooldown: 1.1, pattern: 'trunk_tusk_cleave', text: '"Blessed stillness… cometh at long last."' },
+        { time: 448, cooldown: 0.95, pattern: 'trumpet_barrage', text: '"Pass, O wanderer… tread gently by my tusks."' }
       ];
 
       let bossX = layout.homeX;
@@ -2729,17 +3152,44 @@ export function generateVoichingaBossHtml(options?: {
         });
       }
 
-      function spawnRootTelegraph(x, w, h, durationFrames, onTrigger) {
-        const clampedX = Math.max(w * 0.55, Math.min(vw - w * 0.55, x));
+      const DOMINO_STEP_FRAMES = 5;
+
+      function spawnDominoRootChain(x0, y0, angle, count, warnFrames) {
+        const n = Math.max(4, count || 9);
+        const pillarW = Math.round(76 * layout.arenaScale);
+        const pillarH = Math.round(168 * layout.arenaScale);
+        const stepDist = Math.round(68 * layout.arenaScale);
+        const marginX = pillarW * 0.6;
+        const marginY = pillarH * 0.52;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const slots = [];
+        for (let k = 0; k < n; k++) {
+          const rawX = x0 + cosA * (k * stepDist);
+          const rawY = y0 + sinA * (k * stepDist);
+          const sx = Math.max(marginX, Math.min(vw - marginX, rawX));
+          const sy = Math.max(marginY, Math.min(vh - marginY, rawY));
+          slots.push({ x: sx, y: sy, w: pillarW, h: pillarH });
+        }
+        const first = slots[0];
+        const last = slots[slots.length - 1];
         rootTelegraphs.push({
-          x: clampedX,
-          y: vh,
-          w,
-          h,
-          life: durationFrames,
-          maxLife: durationFrames,
-          onTrigger
+          x0: first.x,
+          y0: first.y,
+          x1: last.x,
+          y1: last.y,
+          angle: Math.atan2(last.y - first.y, last.x - first.x),
+          halfW: pillarW * 0.48,
+          slots,
+          phase: 'warn',
+          warnLife: warnFrames,
+          maxWarn: warnFrames,
+          glinted: false,
+          nextIdx: 0,
+          dominoTimer: 0,
+          stepFrames: DOMINO_STEP_FRAMES
         });
+        playSfx('telegraph', first.x, n);
       }
 
       function buildCrescentPoly(cx, cy, rOuter, rInner, centerAng, halfArc) {
@@ -2982,38 +3432,41 @@ export function generateVoichingaBossHtml(options?: {
           animBank = 'stomp';
           animIdx = 0;
           stompBeat = 0;
-          if (narrEl) { narrEl.innerText = 'VOICHINGA: JADE QUAKE FEN STOMP'; narrEl.dataset.tone = 'jade'; }
+          playSfx('windup', bossX);
         } else if (pat === 'tusk_charge') {
           bossState = 'tusk_charge';
           animBank = 'charge';
           animIdx = 0;
           chargeBeat = 1;
           beginAnticipatedChargeDash(40, 16);
-          if (narrEl) { narrEl.innerText = 'VOICHINGA: ANTICIPATED NINE-TUSK STAMPEDE'; narrEl.dataset.tone = 'danger'; }
+          playSfx('charge_coil', bossX, 1);
         } else if (pat === 'trunk_tusk_cleave') {
           bossState = 'trunk_tusk_cleave';
           animBank = 'cleave';
           animIdx = 0;
           cleaveBeat = 0;
-          if (narrEl) { narrEl.innerText = 'VOICHINGA: NINE-TUSK CLEAVE & HOMING LOTUS BLAST'; narrEl.dataset.tone = 'danger'; }
+          playSfx('windup', bossX);
         } else if (pat === 'trumpet_barrage' || pat === 'root_eruption') {
           bossState = 'trumpet_barrage';
           animBank = 'trumpet';
           animIdx = 0;
           trumpetBeat = 0;
-          if (narrEl) { narrEl.innerText = 'VOICHINGA: FEN ROOT PILLARS & NINE-TUSK CROWN'; narrEl.dataset.tone = 'jade'; }
+          playSfx('windup', bossX);
         }
       }
 
       function cleanseAndHalt() {
         if (isBossDead) return;
         isBossDead = true;
+        playSfx('defeat', bossX);
         clearDynamicEntities();
         canvas.style.opacity = '0.24';
         if (progBar) progBar.style.width = '100%';
         if (narrEl) {
-          narrEl.innerText = '"Lay me down… soft moss shall veil my crimson cloth."';
           narrEl.dataset.tone = 'success';
+          narrEl.innerText = (window.WPBossStory && window.WPBossStory.config && window.WPBossStory.config.defeat)
+            ? window.WPBossStory.config.defeat
+            : '"Lay me down… soft moss shall veil my crimson cloth."';
         }
       }
 
@@ -3037,12 +3490,15 @@ export function generateVoichingaBossHtml(options?: {
         canvas.style.opacity = '1';
         canvas.classList.remove('ws-shattered', 'ws-mimic-hidden');
         if (progBar) progBar.style.width = '0%';
-        if (narrEl) {
+        if (window.WPBossStory && typeof window.WPBossStory.reset === 'function') {
+          window.WPBossStory.reset();
+        } else if (narrEl) {
           narrEl.innerText = '"Alas… thou wakest the nine-tusked bastion of the fen."';
           delete narrEl.dataset.tone;
         }
         window.WPBossTime.reset();
       }
+      window.addEventListener('purgatory-boss-reset', resetEncounter);
 
       const shatterObserver = new MutationObserver(() => {
         if (canvas.classList.contains('ws-shattered')) cleanseAndHalt();
@@ -3120,42 +3576,130 @@ export function generateVoichingaBossHtml(options?: {
           if (d.life <= 0) dustMotes.splice(i, 1);
         }
 
-        // 0A. Ivory Ward Rising Vertical Fen Root Pillar Telegraphs (bottom of screen -> instant pillar eruption!)
+        // 0A. Domino Spiked Bamboo Root Eruption Telegraphs (full range + one-by-one domino eruption!)
         for (let i = rootTelegraphs.length - 1; i >= 0; i--) {
           const rt = rootTelegraphs[i];
-          rt.life -= step;
-          const prog = Math.min(1, 1 - Math.max(0, rt.life / rt.maxLife));
-          const left = rt.x - rt.w * 0.5;
-          const top = rt.y - rt.h;
-          const fillH = rt.h * prog;
-          const near = prog > 0.78;
+          const slots = rt.slots || [];
+          const n = slots.length;
+          if (n === 0) { rootTelegraphs.splice(i, 1); continue; }
 
-          fxCtx.save();
-          fxCtx.fillStyle = 'rgba(0, 255, 150, 0.10)';
-          fxCtx.fillRect(left, top, rt.w, rt.h);
+          if (rt.phase === 'warn') {
+            rt.warnLife -= step;
+            const prog = Math.min(1, 1 - Math.max(0, rt.warnLife / Math.max(1, rt.maxWarn)));
+            const near = prog > 0.78;
+            if (near && !rt.glinted) {
+              rt.glinted = true;
+              spawnGlint(slots[0].x, slots[0].y, 92, '#ffb8e6');
+            }
 
-          const grad = fxCtx.createLinearGradient(0, rt.y, 0, rt.y - fillH);
-          grad.addColorStop(0, near ? 'rgba(255, 100, 200, 0.72)' : 'rgba(255, 100, 200, 0.52)');
-          grad.addColorStop(1, near ? 'rgba(255, 255, 255, 0.62)' : 'rgba(0, 255, 150, 0.55)');
-          fxCtx.fillStyle = grad;
-          fxCtx.fillRect(left, rt.y - fillH, rt.w, fillH);
+            // Draw full-range domino corridor from first slot to last slot
+            const dx = rt.x1 - rt.x0;
+            const dy = rt.y1 - rt.y0;
+            const len = Math.max(1, Math.hypot(dx, dy));
+            const cosA = dx / len;
+            const sinA = dy / len;
+            const px = -sinA * rt.halfW;
+            const py = cosA * rt.halfW;
 
-          fxCtx.strokeStyle = near ? '#ffffff' : 'rgba(0, 255, 150, 0.88)';
-          fxCtx.lineWidth = near ? 3.2 : 2.0;
-          fxCtx.strokeRect(left, top, rt.w, rt.h);
+            fxCtx.save();
+            fxCtx.beginPath();
+            fxCtx.moveTo(rt.x0 - cosA * rt.halfW + px, rt.y0 - sinA * rt.halfW + py);
+            fxCtx.lineTo(rt.x1 + cosA * rt.halfW + px, rt.y1 + sinA * rt.halfW + py);
+            fxCtx.lineTo(rt.x1 + cosA * rt.halfW - px, rt.y1 + sinA * rt.halfW - py);
+            fxCtx.lineTo(rt.x0 - cosA * rt.halfW - px, rt.y0 - sinA * rt.halfW - py);
+            fxCtx.closePath();
+            fxCtx.fillStyle = near
+              ? 'rgba(255, 100, 200, ' + (0.18 + (prog - 0.78) * 0.52).toFixed(3) + ')'
+              : 'rgba(0, 255, 150, ' + (0.09 + prog * 0.12).toFixed(3) + ')';
+            fxCtx.fill();
 
-          // Rising glowing crest line
-          fxCtx.strokeStyle = '#ffb8e6';
-          fxCtx.lineWidth = 3;
-          fxCtx.beginPath();
-          fxCtx.moveTo(left, rt.y - fillH);
-          fxCtx.lineTo(left + rt.w, rt.y - fillH);
-          fxCtx.stroke();
-          fxCtx.restore();
+            fxCtx.setLineDash([12, 8]);
+            fxCtx.lineDashOffset = -prog * 64;
+            fxCtx.strokeStyle = near ? '#ffffff' : '#00ff99';
+            fxCtx.lineWidth = near ? 3.2 : 2.1;
+            fxCtx.stroke();
+            fxCtx.setLineDash([]);
 
-          if (rt.life <= 0) {
-            if (typeof rt.onTrigger === 'function') rt.onTrigger(rt.x, rt.y, rt.w, rt.h);
-            rootTelegraphs.splice(i, 1);
+            // Draw each domino bamboo spike slot marker & directional charge sweep across full range
+            for (let k = 0; k < n; k++) {
+              const s = slots[k];
+              const slotFrac = n > 1 ? k / (n - 1) : 0;
+              const charged = prog >= slotFrac * 0.88;
+              fxCtx.beginPath();
+              fxCtx.arc(s.x, s.y, rt.halfW * 0.52, 0, Math.PI * 2);
+              fxCtx.fillStyle = charged
+                ? (near ? 'rgba(255, 255, 255, 0.34)' : 'rgba(255, 100, 200, 0.30)')
+                : 'rgba(0, 255, 153, 0.14)';
+              fxCtx.fill();
+              fxCtx.strokeStyle = charged ? '#ffb8e6' : 'rgba(0, 255, 153, 0.72)';
+              fxCtx.lineWidth = charged ? 2.4 : 1.5;
+              fxCtx.stroke();
+
+              // Faint spiked bamboo spear tip indicator at each slot
+              const tipH = s.h * (charged ? 0.36 : 0.22);
+              fxCtx.beginPath();
+              fxCtx.moveTo(s.x, s.y - tipH);
+              fxCtx.lineTo(s.x + 10, s.y + 4);
+              fxCtx.lineTo(s.x - 10, s.y + 4);
+              fxCtx.closePath();
+              fxCtx.fillStyle = charged ? 'rgba(255, 184, 230, 0.55)' : 'rgba(0, 255, 153, 0.28)';
+              fxCtx.fill();
+
+              // Directional domino chevron pointing to next spike
+              if (k < n - 1) {
+                const ns = slots[k + 1];
+                const mx = (s.x + ns.x) * 0.5;
+                const my = (s.y + ns.y) * 0.5;
+                fxCtx.strokeStyle = charged ? '#ffffff' : 'rgba(0, 255, 153, 0.65)';
+                fxCtx.lineWidth = 2.0;
+                fxCtx.beginPath();
+                fxCtx.moveTo(mx - cosA * 9 + px * 0.22, my - sinA * 9 + py * 0.22);
+                fxCtx.lineTo(mx + cosA * 6, my + sinA * 6);
+                fxCtx.lineTo(mx - cosA * 9 - px * 0.22, my - sinA * 9 - py * 0.22);
+                fxCtx.stroke();
+              }
+            }
+            fxCtx.restore();
+
+            if (rt.warnLife <= 0) {
+              rt.phase = 'erupting';
+              rt.nextIdx = 0;
+              rt.dominoTimer = 0;
+            }
+          } else {
+            // Active domino eruption: spawn one spiked bamboo root every stepFrames!
+            rt.dominoTimer -= step;
+            while (rt.dominoTimer <= 0 && rt.nextIdx < n) {
+              const s = slots[rt.nextIdx];
+              rt.nextIdx++;
+              rt.dominoTimer += rt.stepFrames || DOMINO_STEP_FRAMES;
+              if (!isBossDead) {
+                spawnProjectile('pillar_hazard', s.x, s.y, 0, 0, { life: 165, size: s.w });
+                shockRings.push({ x: s.x, y: s.y, r0: 10, r1: s.w * 1.15, life: 18, maxLife: 18, color: rt.nextIdx % 2 === 0 ? '#ff64c8' : '#00ff99' });
+                spawnProjectile('impact_spark', s.x, s.y, Math.random() * Math.PI * 2, 0, { size: Math.round(44 * layout.arenaScale), life: 12, spin: 0.18 });
+                screenShake = Math.max(screenShake, 5.5);
+                playSfx('root_spike', s.x, 165);
+              }
+            }
+
+            // Keep telegraphing remaining un-erupted tail slots so full range stays readable
+            if (rt.nextIdx < n) {
+              fxCtx.save();
+              for (let k = rt.nextIdx; k < n; k++) {
+                const s = slots[k];
+                const isNext = k === rt.nextIdx;
+                fxCtx.beginPath();
+                fxCtx.arc(s.x, s.y, rt.halfW * (isNext ? 0.62 : 0.46), 0, Math.PI * 2);
+                fxCtx.fillStyle = isNext ? 'rgba(255, 184, 230, 0.42)' : 'rgba(255, 100, 200, 0.18)';
+                fxCtx.fill();
+                fxCtx.strokeStyle = isNext ? '#ffffff' : '#00ff99';
+                fxCtx.lineWidth = isNext ? 2.8 : 1.6;
+                fxCtx.stroke();
+              }
+              fxCtx.restore();
+            } else {
+              rootTelegraphs.splice(i, 1);
+            }
           }
         }
 
@@ -3771,30 +4315,19 @@ export function generateVoichingaBossHtml(options?: {
             if (trumpetBeat === 0 && executeThrottle >= 12) {
               trumpetBeat = 1;
               const tr = getTrunkTipPos();
-              playSfx('trumpet');
+              const foot = getStompFootPos();
+              playSfx('trumpet', tr.x);
               shockRings.push({ x: tr.x, y: tr.y, r0: 16, r1: 270 * layout.arenaScale, life: 30, maxLife: 30, color: '#00ff99' });
               shockRings.push({ x: tr.x, y: tr.y, r0: 10, r1: 200 * layout.arenaScale, life: 24, maxLife: 24, color: '#ff64c8' });
 
-              // Ivory Ward signature: 2 rising vertical Fen Root Pillar zones from bottom of screen!
+              // Domino Fen Root Eruption: 2 full-range telegraphed bamboo root chains erupting one by one!
               const target = getPlayerPos();
-              const zoneW = Math.round(230 * layout.arenaScale);
-              const zoneH = Math.round(vh * 0.78);
-              const offsets = [0, target.x > vw * 0.5 ? -zoneW * 1.35 : zoneW * 1.35];
-              for (let zIdx = 0; zIdx < offsets.length; zIdx++) {
-                const zx = target.x + offsets[zIdx];
-                spawnRootTelegraph(zx, zoneW, zoneH, 46 + zIdx * 10, (cx, cy, w, h) => {
-                  playSfx('stomp');
-                  screenShake = Math.max(screenShake, 12);
-                  setFlash(0.55, cx, cy - h * 0.5);
-                  // Instant-spawn towering lingering Fen Root & Lotus Pillars inside the telegraphed column
-                  const pillarCount = 6;
-                  for (let k = 0; k < pillarCount; k++) {
-                    const px = (cx - w * 0.42) + ((k + 0.5) / pillarCount) * (w * 0.84) + (Math.random() - 0.5) * 18;
-                    const py = cy - (0.14 + (k / pillarCount) * 0.72) * h;
-                    spawnProjectile('pillar_hazard', px, py, 0, 0, { life: 175 });
-                  }
-                });
-              }
+              const aim1 = Math.atan2(target.y - foot.y, target.x - foot.x);
+              spawnDominoRootChain(foot.x, foot.y, aim1, 9, 44);
+              const crossAng = aim1 + (target.x > vw * 0.5 ? -0.62 : 0.62);
+              const start2X = Math.max(vw * 0.14, Math.min(vw * 0.86, target.x - Math.cos(crossAng) * 240 * layout.arenaScale));
+              const start2Y = Math.max(vh * 0.22, Math.min(vh * 0.84, target.y - Math.sin(crossAng) * 240 * layout.arenaScale));
+              spawnDominoRootChain(start2X, start2Y, crossAng, 8, 56);
             }
 
             if (trumpetBeat === 1 && executeThrottle >= 58) {
@@ -3841,16 +4374,23 @@ export function generateVoichingaBossHtml(options?: {
             }
           }
 
-          // Autonomous Phase Progression
+          // Autonomous Phase Progression (15 HP/time-bound Getig Lore 2.0 phases)
           let activePhase = phases[0];
+          let activeIdx = 0;
           for (let i = 0; i < phases.length; i++) {
-            if (gameTime >= phases[i].time) activePhase = phases[i];
+            if (gameTime >= phases[i].time) {
+              activePhase = phases[i];
+              activeIdx = i;
+            }
           }
           if (currentPhase !== activePhase) {
             currentPhase = activePhase;
-            if (narrEl) {
-              narrEl.innerText = activePhase.text;
+            const phaseLine = (window.WPBossStory && typeof window.WPBossStory.getPhaseLine === 'function')
+              ? window.WPBossStory.getPhaseLine(activeIdx)
+              : activePhase.text;
+            if (narrEl && phaseLine) {
               delete narrEl.dataset.tone;
+              narrEl.innerText = phaseLine;
             }
           }
           if (bossState === 'idle' && gameTime >= nextAttackTime) {
@@ -3933,9 +4473,11 @@ export function generateVoichingaBossHtml(options?: {
             m.vy *= drag;
             m.scale = Math.max(0.42, m.scale * Math.pow(0.994, step));
           } else if (m.kind === 'pillar_hazard') {
-            // Stationary lingering fen root pillar that pops in and smoothly fades out at end
-            const popIn = Math.min(1, m.age / 8);
-            m.scale = 0.65 + 0.35 * popIn;
+            // Domino spiked bamboo root thrusting upward from ground base!
+            const tPop = Math.min(1, m.age / 9);
+            const overshoot = tPop < 0.7 ? (0.14 + (tPop / 0.7) * 0.96) : (1.10 - ((tPop - 0.7) / 0.3) * 0.10);
+            m.scaleX = 0.72 + 0.28 * tPop;
+            m.scaleY = Math.max(0.14, overshoot);
             if (m.life < 32) {
               m.el.style.opacity = Math.max(0, m.life / 32).toFixed(3);
             }
@@ -3951,8 +4493,16 @@ export function generateVoichingaBossHtml(options?: {
           }
           const ox = m.w * 0.5;
           const oy = m.h * 0.5;
-          m.el.style.transform =
-            'translate3d(' + (m.x - ox).toFixed(1) + 'px,' + (m.y - oy).toFixed(1) + 'px,0) scale(' + m.scale.toFixed(3) + ') rotate(' + m.angle.toFixed(3) + 'rad)';
+          if (m.kind === 'pillar_hazard') {
+            const sy = m.scaleY || 1;
+            const sx = m.scaleX || 1;
+            const baseShiftY = oy * (1 - sy);
+            m.el.style.transform =
+              'translate3d(' + (m.x - ox).toFixed(1) + 'px,' + (m.y - oy + baseShiftY).toFixed(1) + 'px,0) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')';
+          } else {
+            m.el.style.transform =
+              'translate3d(' + (m.x - ox).toFixed(1) + 'px,' + (m.y - oy).toFixed(1) + 'px,0) scale(' + m.scale.toFixed(3) + ') rotate(' + m.angle.toFixed(3) + 'rad)';
+          }
           m.life -= step;
           if (m.life <= 0 || m.x < -260 || m.x > vw + 260 || m.y < -260 || m.y > vh + 260) {
             if (m.el.isConnected) m.el.remove();
@@ -3995,6 +4545,8 @@ export function generateVoichingaBossHtml(options?: {
             activeZoneCount: activeZones.length,
             circleTelegraphCount: circleTelegraphs.length,
             rootTelegraphCount: rootTelegraphs.length,
+            dominoRootChainCount: rootTelegraphs.length,
+            rootTelegraphSlots: rootTelegraphs.map((rt) => (rt.slots ? rt.slots.length : 0)),
             fissureLaneCount: fissureLanes.length,
             chargeCorridorCount: chargeCorridors.length,
             shockRingCount: shockRings.length,

@@ -181,9 +181,15 @@ test('voichingaGenerator strips background, rigs all 14 bones, articulates stomp
       html.includes('jade_quake') &&
       html.includes('pillar_hazard') &&
       html.includes('rootTelegraphs') &&
+      html.includes('spawnDominoRootChain') &&
+      html.includes('DOMINO_STEP_FRAMES') &&
+      html.includes('wp-boss-story-style') &&
+      html.includes('window.WPBossStory') &&
+      html.includes('narrative-container') &&
+      !html.includes("VOICHINGA: JADE QUAKE FEN STOMP") &&
       html.includes('#00FF99') &&
       html.includes('#FF64C8'),
-    'Standalone Voi_Chin_Nga.html must include Ivory Ward palette, anticipated chargePhase, and upgraded attack mechanics'
+    'Standalone Voi_Chin_Nga.html must include WPBossStory dialogue HUD, domino bamboo root eruption, Ivory Ward palette, and upgraded attack mechanics'
   );
 
   const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
