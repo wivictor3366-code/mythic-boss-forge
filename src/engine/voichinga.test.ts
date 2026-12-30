@@ -70,6 +70,30 @@ test('voichingaGenerator strips background, rigs all 14 bones, articulates stomp
   assert.equal(samplePart(0.50, 0.10), 0, 'Top sky & mist clouds must be stripped');
   assert.equal(samplePart(0.50, 0.92), 0, 'Bottom stone pedestal must be stripped');
 
+  // 1b. Verify occluded front-leg pixels behind tusks are preserved via underPartMask + inpainting (no hollow legs!)
+  let underFrontL = 0;
+  let underFrontR = 0;
+  let underFrontLInpainted = 0;
+  let underFrontRInpainted = 0;
+  for (let i = 0; i < asset.underPartMask.length; i++) {
+    const up = asset.underPartMask[i];
+    if (up === PART_FRONT_LEG_L) {
+      underFrontL++;
+      if (asset.underLum[i] > 0.02) underFrontLInpainted++;
+    } else if (up === PART_FRONT_LEG_R) {
+      underFrontR++;
+      if (asset.underLum[i] > 0.02) underFrontRInpainted++;
+    }
+  }
+  assert.ok(underFrontL > 150, `Expected >150 occluded front-left leg pixels preserved, got ${underFrontL}`);
+  assert.ok(underFrontR > 150, `Expected >150 occluded front-right leg pixels preserved, got ${underFrontR}`);
+  assert.ok(underFrontLInpainted / underFrontL > 0.9, 'Occluded front-left leg pixels must be inpainted cleanly');
+  assert.ok(underFrontRInpainted / underFrontR > 0.9, 'Occluded front-right leg pixels must be inpainted cleanly');
+
+  // Verify Ivory Ward emerald (#00FF99) & lotus-pink (#FF64C8) palette inks are present
+  assert.ok(VOICHINGA_INKS.includes('#00FF99'), 'Ivory Ward emerald #00FF99 must be in VOICHINGA_INKS');
+  assert.ok(VOICHINGA_INKS.includes('#FF64C8'), 'Ivory Ward lotus-pink #FF64C8 must be in VOICHINGA_INKS');
+
   // 2. Fast pure-ASCII .txt sample check (4 frames in test; full 48f asset verified on disk below)
   const txtSample = generateVoichingaTxt48(asset, 4);
   assert.ok(/^[\x09\x0A\x0D\x20-\x7E]*$/.test(txtSample), 'Voichinga .txt must be pure 7-bit ASCII');
@@ -111,7 +135,7 @@ test('voichingaGenerator strips background, rigs all 14 bones, articulates stomp
     }
   }
 
-  // Verify genuine anatomical articulation for stomp foot, trunk whip cleave, and war-trumpet curl
+  // Verify genuine anatomical articulation for stomp foot, trunk whip cleave, war-trumpet curl, and 4-phase anticipated charge
   const stompFootY = banks.stomp.map((f) => f.stompFoot[1]);
   assert.ok(Math.max(...stompFootY) - Math.min(...stompFootY) > 0.08, 'Stomping foreleg must hoist and slam vertically');
   const cleaveTrunkX = banks.cleave.map((f) => f.trunkTip[0]);
@@ -124,6 +148,20 @@ test('voichingaGenerator strips background, rigs all 14 bones, articulates stomp
   const trumpetTrunkY = banks.trumpet.map((f) => f.trunkTip[1]);
   assert.ok(Math.max(...trumpetTrunkY) - Math.min(...trumpetTrunkY) > 0.12, 'Trunk must curl skyward during war-trumpet');
 
+  // Verify 4-phase anticipated charge poses: coil-back -> frozen glint hold -> explosive gallop
+  const chargeCoil = buildVoichingaPose('charge', 3, 16);
+  const chargeGlint = buildVoichingaPose('charge', 7, 16);
+  const chargeDash = buildVoichingaPose('charge', 10, 16);
+  assert.ok(chargeCoil.bodyShiftX > 0.04, `Charge coil must recoil backward (got bodyShiftX=${chargeCoil.bodyShiftX})`);
+  assert.ok(
+    chargeGlint.tremble >= 0.9 && chargeGlint.tuskGlow >= 0.9,
+    `Charge glint hold must peak tremble & tuskGlow (got ${chargeGlint.tremble}, ${chargeGlint.tuskGlow})`
+  );
+  assert.ok(
+    chargeDash.bodyShiftX < 0 && chargeDash.chargeWind > 0.65,
+    `Charge gallop must surge forward with wind streaks (got bodyShiftX=${chargeDash.bodyShiftX}, chargeWind=${chargeDash.chargeWind})`
+  );
+
   // 4. Verify standalone Voi_Chin_Nga.html generation + full pre-baked 84-frame file on disk
   const html = generateVoichingaBossHtml({ banks });
   assert.ok(html.startsWith('<!DOCTYPE html>'));
@@ -134,7 +172,18 @@ test('voichingaGenerator strips background, rigs all 14 bones, articulates stomp
     html.includes('SEISMIC_STOMP') &&
       html.includes('TUSK_CHARGE') &&
       html.includes('TRUNK_TUSK_CLEAVE') &&
-      html.includes('TRUMPET_BARRAGE')
+      html.includes('TRUMPET_BARRAGE') &&
+      html.includes('ROOT_ERUPTION')
+  );
+  assert.ok(
+    html.includes('chargePhase') &&
+      html.includes('lotus_fan') &&
+      html.includes('jade_quake') &&
+      html.includes('pillar_hazard') &&
+      html.includes('rootTelegraphs') &&
+      html.includes('#00FF99') &&
+      html.includes('#FF64C8'),
+    'Standalone Voi_Chin_Nga.html must include Ivory Ward palette, anticipated chargePhase, and upgraded attack mechanics'
   );
 
   const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
@@ -143,13 +192,15 @@ test('voichingaGenerator strips background, rigs all 14 bones, articulates stomp
     new Function(s);
   }
 
-  // Verify the baked 84-frame public/Voi_Chin_Nga.html payload counts
+  // Verify the baked 84-frame public/Voi_Chin_Nga.html payload counts and Ivory Ward inks
   const diskHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/Voi_Chin_Nga.html'), 'utf8');
+  assert.ok(diskHtml.includes('chargePhase') && diskHtml.includes('lotus_fan') && diskHtml.includes('jade_quake'));
   const match = diskHtml.match(/window\.__VOICHINGA_DATA__ = JSON\.parse\(("[\s\S]*?")\);\s*<\/script>/);
   assert.ok(match && match[1], 'Baked public/Voi_Chin_Nga.html must contain embedded payload');
   const payload = JSON.parse(JSON.parse(match[1]));
   assert.equal(payload.meta.creature, 'voichinga-nine-tusk');
   assert.equal(payload.meta.inks.length, VOICHINGA_INKS.length);
+  assert.ok(payload.meta.inks.includes('#00FF99') && payload.meta.inks.includes('#FF64C8'));
   assert.equal(payload.banks.idle.length, 16);
   assert.equal(payload.banks.stomp.length, 18);
   assert.equal(payload.banks.charge.length, 16);

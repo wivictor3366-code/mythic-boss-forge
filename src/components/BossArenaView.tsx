@@ -94,10 +94,10 @@ const VOICHINGA_TRIGGERS: Array<{
   label: string;
   icon: typeof Swords;
 }> = [
-  { cmd: 'SEISMIC_STOMP', label: 'Seismic Stomp', icon: Zap },
-  { cmd: 'TUSK_CHARGE', label: 'Tusk Charge', icon: Wind },
-  { cmd: 'TRUNK_TUSK_CLEAVE', label: 'Trunk & Tusk Cleave', icon: Swords },
-  { cmd: 'TRUMPET_BARRAGE', label: '9-Tusk Trumpet', icon: Flame },
+  { cmd: 'SEISMIC_STOMP', label: 'Jade Quake Stomp', icon: Zap },
+  { cmd: 'TUSK_CHARGE', label: 'Anticipated Charge', icon: Wind },
+  { cmd: 'TRUNK_TUSK_CLEAVE', label: 'Tusk & Lotus Cleave', icon: Swords },
+  { cmd: 'TRUMPET_BARRAGE', label: 'Fen Root Eruption', icon: Flame },
 ];
 
 const MALIKETH_TRIGGERS: Array<{
@@ -288,7 +288,7 @@ export function BossArenaView({
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h1 className="font-display text-sm font-semibold text-[#F1F3F5]">
               {viewVoichinga
-                ? 'Voi Chín Ngà — Voichinga'
+                ? 'Voi Chín Ngà — Petrified Bastion of the Fen'
                 : viewBlackBlade
                   ? 'Maliketh — The Black Blade'
                   : viewVoidSeraph
@@ -301,7 +301,7 @@ export function BossArenaView({
             </h1>
             <span className="font-mono text-xs tabular-nums text-[#8E99AB]">
               {viewVoichinga
-                ? '84 rigged ASCII frames · 186×70 grid · 14 skeletal bones · 9 Ivory Tusks + Stomp, Charge & Trunk Cleave · 48f .txt'
+                ? '84 rigged ASCII frames · 186×70 grid · Ivory Ward White/Emerald/Lotus palette · Top-Layer Trunk & Solid Legs · 48f .txt'
                 : viewBlackBlade
                   ? '84 rigged ASCII frames · 192×68 grid · 11 skeletal bones · Giant Black Blade + Running Idle + Mane & Roar · 48f .txt'
                   : viewVoidSeraph
@@ -315,7 +315,7 @@ export function BossArenaView({
           </div>
           <p className="mt-0.5 text-xs text-[#8E99AB]">
             {viewVoichinga
-              ? 'Mythic Vietnamese Nine-Tusked Elephant (Voi Chín Ngà) isolated cleanly from its backdrop and rigged across 14 skeletal bones: Đông Sơn crown & thigh markings, rose ears, golden bell anklets, Seismic Stomp slams, full-arena Tusk Stampede Charges, and 9-Tusk + Trunk-Whip Cleaves.'
+              ? 'Nine-Tusked Bastion of the Fen (Voi Chín Ngà) rigged in Ivory Ward’s luminous alabaster, emerald-jade, and lotus-pink palette: top-layer ringed trunk, solid inpainted legs behind all 9 tusks, anticipated coil-glint stampede charges, Jade Quake circle slams, homing Pink Lotus trunk blasts, and instant Fen Root Pillars.'
               : viewBlackBlade
                 ? 'Maliketh-inspired Black Blade encounter rigged across 11 skeletal layers from the pixel-art sprite: predatory 4-leg quadruped running idle, streaming silver mane & cape waves, hinged-jaw growling roar, and delayed-gratification giant Black Blade cleaves with golden dodge glints.'
               : viewVoidSeraph
@@ -439,8 +439,8 @@ export function BossArenaView({
               }}
               className={`inline-flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 viewVoichinga
-                  ? 'bg-[#F2BC46]/25 text-[#FFF0A8]'
-                  : 'text-[#C9D1DF] hover:text-[#FFF0A8]'
+                  ? 'bg-[#00FF99]/20 text-[#96FFCE]'
+                  : 'text-[#C9D1DF] hover:text-[#96FFCE]'
               }`}
             >
               <Sparkles className="h-3 w-3" aria-hidden="true" />
@@ -653,22 +653,22 @@ export function BossArenaView({
             className="w-full border-t border-white/8 bg-[#101319] p-3.5 space-y-3 lg:w-[320px] lg:shrink-0 lg:border-t-0 lg:border-l lg:h-[640px] lg:overflow-y-auto"
           >
             <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[#F1F3F5]">
-              14-Bone Rigged Voi Chín Ngà
+              14-Bone Ivory Ward Voichinga
             </h2>
             <p className="text-xs leading-relaxed text-[#9AA5B8]">
-              Surgically isolated from its backdrop (zero sky, mist, cliffs, banner, or seal) into an uncropped 186×70 ASCII grid with 84 baked frames across 5 animation banks and a 16-ink Thunder-Slate, Nine-Ivory, Đông Sơn Gold, Rose-Ear &amp; Mountain-Jade palette.
+              Surgically isolated from its backdrop into an uncropped 186×70 ASCII grid with 84 baked frames in Ivory Ward’s luminous alabaster-silver, emerald-jade (#00ff99), pearl-ivory, and lotus-pink (#ff64c8) fen palette.
             </p>
             <div className="space-y-2 text-xs">
               <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
-                <div className="font-semibold text-[#FFF0A8]">9 Articulated Tusks, Ringed Trunk &amp; Gold Anklets</div>
+                <div className="font-semibold text-[#96FFCE]">Top-Layer Trunk &amp; Solid Inpainted Legs</div>
                 <p className="mt-1 text-[#9AA5B8]">
-                  Independent skeletal rigging for all 9 gold-banded ivory tusks (4 left + 5 right), progressive S-bend ringed trunk, flapping rose-pink ears, crowned Đông Sơn dome, raised stomping forelegs, and tufted tail.
+                  The ringed muscular trunk always renders strictly above every tusk and limb, while hidden leg and chest pixels behind overlapping tusks are seamlessly inpainted so all 9 tusks and 4 legs articulate independently with zero hollow gaps.
                 </p>
               </div>
               <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
-                <div className="font-semibold text-[#96FFF0]">4 Mythic Boss Attacks</div>
+                <div className="font-semibold text-[#FF8FD6]">4 Ivory Ward + Stampede Attacks</div>
                 <p className="mt-1 text-[#9AA5B8]">
-                  Seismic Earth-Shatter Stomp (double slam + 6 rock-fissure lanes), Nine-Tusk Stampede Charge (2 full-arena dashes at player), 9-Tusk Gore Sweep + Ringed Trunk-Whip Cleave, and Royal War-Trumpet 9-Tusk Spirit Crown.
+                  Jade Quake Stomp (staggered pink-dashed circles erupting into emerald leaf rings), Anticipated Stampede Charge (coil-back &amp; pawing → frozen white-pink glint → explosive rush), 9-Tusk Gore + Homing Pink Lotus Trunk Blast, and instant Fen Root Pillars + 9-Tusk Spirit Crown.
                 </p>
               </div>
               <button
@@ -676,7 +676,7 @@ export function BossArenaView({
                 onClick={() => handleDownloadStaticFile('/assets/aistudio/voichinga_48f.txt', 'voichinga_48f.txt')}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-white/12 bg-[#181C24] px-3 py-2 text-xs font-medium text-[#D5DCE6] transition-colors hover:bg-[#222733]"
               >
-                <Download className="h-3.5 w-3.5 text-[#F2BC46]" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5 text-[#00FF99]" aria-hidden="true" />
                 <span>Download 48-Frame ASCII .txt</span>
               </button>
             </div>
