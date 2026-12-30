@@ -1532,14 +1532,23 @@ test('malikethGenerator decodes pixel art, rigs all 11 bones, and builds uncropp
     }
   }
 
+  // Verify default idle keeps the iconic downward-stab sword pose (tip strictly well below hilt)
+  for (let fi = 0; fi < banks.idle.length; fi++) {
+    const f = banks.idle[fi];
+    assert.ok(
+      f.bladeTip[1] - f.bladeHilt[1] > 0.30,
+      `idle[${fi}] must keep downward-stab sword pose (tipY=${f.bladeTip[1]}, hiltY=${f.bladeHilt[1]})`
+    );
+  }
+
   // Verify giant Black Blade swings dramatically both horizontally & vertically during delayed cleave,
-  // extra armored claw arm articulates independently, and jaw articulates during roar
+  // under-layer leg-style third arm articulates independently, and jaw articulates during roar
   const cleaveTipX = banks.bladeCleave.map((f) => f.bladeTip[0]);
   const cleaveTipY = banks.bladeCleave.map((f) => f.bladeTip[1]);
   assert.ok(Math.max(...cleaveTipX) - Math.min(...cleaveTipX) > 0.35, 'Giant Black Blade must sweep broadly horizontally during bladeCleave');
   assert.ok(Math.max(...cleaveTipY) - Math.min(...cleaveTipY) > 0.40, 'Giant Black Blade must sweep broadly vertically during bladeCleave');
   const cleaveExtraY = banks.bladeCleave.map((f) => f.extraClaw[1]);
-  assert.ok(Math.max(...cleaveExtraY) - Math.min(...cleaveExtraY) > 0.08, 'Extra armored claw arm must articulate across bladeCleave');
+  assert.ok(Math.max(...cleaveExtraY) - Math.min(...cleaveExtraY) > 0.08, 'Under-layer leg-style third arm must articulate across bladeCleave');
   const roarJawY = banks.roar.map((f) => f.jaw[1]);
   assert.ok(Math.max(...roarJawY) - Math.min(...roarJawY) > 0.02, 'Beast jaw must articulate during growling roar');
 
