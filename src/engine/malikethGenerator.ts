@@ -2171,19 +2171,21 @@ export function generateMalikethBossHtml(options?: {
         screenShake = Math.max(screenShake, 12);
         shockRings.push({ x: z.cx, y: z.cy, r0: 18, r1: 185 * layout.arenaScale, life: 22, maxLife: 22, color: '#ee2a34' });
 
-        // Populate the EXACT warned telegraph geometry symmetrically with .matrix-image fracture sparks!
-        const sparkSize = Math.round(52 * layout.arenaScale);
+        // Populate the EXACT warned telegraph geometry densely & symmetrically with .matrix-image fracture sparks!
+        const sparkSize = Math.round(60 * layout.arenaScale);
         if (z.kind === 'crescent' && z.meta) {
           const { ox, oy, rIn, rOut, aimAng, halfArc } = z.meta;
           const rings = [
-            { r: rIn + (rOut - rIn) * 0.30, count: 7 },
-            { r: rIn + (rOut - rIn) * 0.72, count: 9 }
+            { r: rIn + (rOut - rIn) * 0.16, count: 11 },
+            { r: rIn + (rOut - rIn) * 0.40, count: 14 },
+            { r: rIn + (rOut - rIn) * 0.65, count: 17 },
+            { r: rIn + (rOut - rIn) * 0.88, count: 20 }
           ];
           for (let ri = 0; ri < rings.length; ri++) {
             const ring = rings[ri];
             for (let k = 0; k < ring.count; k++) {
               const frac = ring.count > 1 ? k / (ring.count - 1) : 0.5;
-              const a = aimAng - halfArc * 0.90 + frac * (halfArc * 1.80);
+              const a = aimAng - halfArc * 0.94 + frac * (halfArc * 1.88);
               const px = ox + Math.cos(a) * ring.r;
               const py = oy + Math.sin(a) * ring.r;
               spawnProjectile('death_spark', px, py, a, 0, {
@@ -2197,8 +2199,9 @@ export function generateMalikethBossHtml(options?: {
           const { ox, oy, r } = z.meta;
           spawnProjectile('death_spark', ox, oy, 0, 0, { size: sparkSize, life: 16, spin: 0.16 });
           const rings = [
-            { rad: r * 0.42, count: 6 },
-            { rad: r * 0.78, count: 10 }
+            { rad: r * 0.28, count: 8 },
+            { rad: r * 0.56, count: 14 },
+            { rad: r * 0.84, count: 20 }
           ];
           for (let ri = 0; ri < rings.length; ri++) {
             for (let k = 0; k < rings[ri].count; k++) {
@@ -2240,7 +2243,7 @@ export function generateMalikethBossHtml(options?: {
       }
 
       function spawnProjectile(kind, ox, oy, angle, speed, opts) {
-        if (isBossDead || mimics.length > 170) return null;
+        if (isBossDead || mimics.length > 260) return null;
         const cfg = opts || {};
         const img = document.createElement('img');
         let src = spriteCache.deathShard;
