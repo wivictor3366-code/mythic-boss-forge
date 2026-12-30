@@ -2150,7 +2150,7 @@ export function generateMalikethBossHtml(options?: {
         return inside;
       }
 
-      function queueDangerZone(kind, pts, cx, cy, warnFrames, color, onDetonate) {
+      function queueDangerZone(kind, pts, cx, cy, warnFrames, color, onDetonate, meta) {
         activeZones.push({
           kind,
           pts,
@@ -2160,7 +2160,8 @@ export function generateMalikethBossHtml(options?: {
           maxWarn: warnFrames,
           color: color || '#ee2a34',
           glinted: false,
-          onDetonate: onDetonate || null
+          onDetonate: onDetonate || null,
+          meta: meta || null
         });
       }
 
@@ -2170,25 +2171,68 @@ export function generateMalikethBossHtml(options?: {
         screenShake = Math.max(screenShake, 12);
         shockRings.push({ x: z.cx, y: z.cy, r0: 18, r1: 185 * layout.arenaScale, life: 22, maxLife: 22, color: '#ee2a34' });
 
-        // Populate exact polygon interior with brief .matrix-image fracture sparks for accurate hit detection
-        let minX = vw, maxX = 0, minY = vh, maxY = 0;
-        for (let i = 0; i < z.pts.length; i++) {
-          if (z.pts[i].x < minX) minX = z.pts[i].x;
-          if (z.pts[i].x > maxX) maxX = z.pts[i].x;
-          if (z.pts[i].y < minY) minY = z.pts[i].y;
-          if (z.pts[i].y > maxY) maxY = z.pts[i].y;
-        }
-        const stepPx = Math.max(54, Math.round(64 * layout.arenaScale));
-        let spawned = 0;
-        for (let y = minY + stepPx * 0.45; y <= maxY - stepPx * 0.35 && spawned < 18; y += stepPx) {
-          for (let x = minX + stepPx * 0.45; x <= maxX - stepPx * 0.35 && spawned < 18; x += stepPx) {
-            if (pointInPoly(x, y, z.pts)) {
-              spawnProjectile('death_spark', x, y, Math.random() * Math.PI * 2, 0, {
-                size: Math.round(52 * layout.arenaScale),
-                life: 14,
+        // Populate the EXACT warned telegraph geometry symmetrically with .matrix-image fracture sparks!
+        const sparkSize = Math.round(52 * layout.arenaScale);
+        if (z.kind === 'crescent' && z.meta) {
+          const { ox, oy, rIn, rOut, aimAng, halfArc } = z.meta;
+          const rings = [
+            { r: rIn + (rOut - rIn) * 0.30, count: 7 },
+            { r: rIn + (rOut - rIn) * 0.72, count: 9 }
+          ];
+          for (let ri = 0; ri < rings.length; ri++) {
+            const ring = rings[ri];
+            for (let k = 0; k < ring.count; k++) {
+              const frac = ring.count > 1 ? k / (ring.count - 1) : 0.5;
+              const a = aimAng - halfArc * 0.90 + frac * (halfArc * 1.80);
+              const px = ox + Math.cos(a) * ring.r;
+              const py = oy + Math.sin(a) * ring.r;
+              spawnProjectile('death_spark', px, py, a, 0, {
+                size: sparkSize,
+                life: 16,
                 spin: 0.16
               });
-              spawned++;
+            }
+          }
+        } else if (z.kind === 'dome' && z.meta) {
+          const { ox, oy, r } = z.meta;
+          spawnProjectile('death_spark', ox, oy, 0, 0, { size: sparkSize, life: 16, spin: 0.16 });
+          const rings = [
+            { rad: r * 0.42, count: 6 },
+            { rad: r * 0.78, count: 10 }
+          ];
+          for (let ri = 0; ri < rings.length; ri++) {
+            for (let k = 0; k < rings[ri].count; k++) {
+              const a = (k / rings[ri].count) * Math.PI * 2;
+              spawnProjectile(
+                'death_spark',
+                ox + Math.cos(a) * rings[ri].rad,
+                oy + Math.sin(a) * rings[ri].rad,
+                a,
+                0,
+                { size: sparkSize, life: 16, spin: 0.16 }
+              );
+            }
+          }
+        } else {
+          let minX = vw, maxX = 0, minY = vh, maxY = 0;
+          for (let i = 0; i < z.pts.length; i++) {
+            if (z.pts[i].x < minX) minX = z.pts[i].x;
+            if (z.pts[i].x > maxX) maxX = z.pts[i].x;
+            if (z.pts[i].y < minY) minY = z.pts[i].y;
+            if (z.pts[i].y > maxY) maxY = z.pts[i].y;
+          }
+          const stepPx = Math.max(54, Math.round(64 * layout.arenaScale));
+          let spawned = 0;
+          for (let y = minY + stepPx * 0.45; y <= maxY - stepPx * 0.35 && spawned < 18; y += stepPx) {
+            for (let x = minX + stepPx * 0.45; x <= maxX - stepPx * 0.35 && spawned < 18; x += stepPx) {
+              if (pointInPoly(x, y, z.pts)) {
+                spawnProjectile('death_spark', x, y, Math.random() * Math.PI * 2, 0, {
+                  size: sparkSize,
+                  life: 16,
+                  spin: 0.16
+                });
+                spawned++;
+              }
             }
           }
         }
@@ -2848,7 +2892,7 @@ export function generateMalikethBossHtml(options?: {
                 () => {
                   // Instant detonation strictly inside the exact locked crescent polygon!
                   for (let k = 0; k < 7; k++) {
-                    const a = aimAng - halfArc * 0.85 + (k / 6) * (halfArc * 1.7);
+                    const a = aimAng - halfArc * 0.90 + (k / 6) * (halfArc * 1.80);
                     slashWires.push({
                       x0: lockX + Math.cos(a) * rIn,
                       y0: lockY + Math.sin(a) * rIn,
@@ -2857,7 +2901,8 @@ export function generateMalikethBossHtml(options?: {
                       life: 22, maxLife: 22, width: 9
                     });
                   }
-                }
+                },
+                { ox: lockX, oy: lockY, rIn, rOut, aimAng, halfArc }
               );
             }
 
@@ -3029,6 +3074,7 @@ export function generateMalikethBossHtml(options?: {
                     life: 24,
                     maxLife: 24,
                     onFire: (ln) => {
+                      spawnProjectile('death_spark', ln.x0, ln.y0, ln.angle, 0, { size: Math.round(44 * layout.arenaScale), life: 10, spin: 0.2 });
                       spawnProjectile('death_shard', ln.x0, ln.y0, ln.angle, ln.speed, {
                         size: shardSize,
                         trail: true,
@@ -3037,7 +3083,7 @@ export function generateMalikethBossHtml(options?: {
                     }
                   });
                 }
-              });
+              }, { ox: deathDomePos.x, oy: deathDomePos.y, r: domeR });
             }
 
             if (executeThrottle >= 132) {
