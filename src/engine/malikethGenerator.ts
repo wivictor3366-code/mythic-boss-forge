@@ -49,6 +49,11 @@ export interface MalikethPose {
   /** Giant Black Blade translation offset X & Y (normalized upright units) */
   bladeShiftX: number;
   bladeShiftY: number;
+  /** 2.5D wide cleave transform (false in idle/roar for pure downward-stab pose; true during cleaves) */
+  blade25DActive: boolean;
+  blade25DWidth: number;
+  blade25DLength: number;
+  blade25DShear: number;
   /** Blade Destined Death crimson ignition glow (0..1) */
   bladeGlow: number;
   /** Giant Blade ASCII motion smear arc intensity (0..1) & angular sweep direction (-1 = downward cleave, +1 = rising uppercut) */
@@ -193,9 +198,9 @@ const LANDMARKS = {
   bladeHilt: toLocal(0.335, 0.318),
   bladeCrossguard: toLocal(0.318, 0.382),
   bladeTip: toLocal(0.268, 0.758),
-  bladeSwingPivot: toLocal(0.335, 0.318),
+  bladeSwingPivot: toLocal(0.438, 0.535),
   frontArmLShoulder: toLocal(0.475, 0.555),
-  extraArmShoulder: toLocal(0.492, 0.505),
+  extraArmShoulder: toLocal(0.455, 0.585),
   frontLegRShoulder: toLocal(0.558, 0.592),
   frontLegRKnee: toLocal(0.565, 0.675),
   hindLegFarHip: toLocal(0.505, 0.618),
@@ -553,10 +558,12 @@ export function renderRiggedMalikethFrame(
   const paletteCodes = new Uint8Array(rows * cols);
   let nonSpaceCount = 0;
 
-  // Z-order back -> front so swinging giant blade & near limbs cleanly overlap body without tearing
+  // Z-order back -> front so swinging giant blade & near limbs cleanly overlap body without tearing;
+  // PART_EXTRA_ARM sits on the under layer behind torso, mane, head, jaw, legs & blade!
   const partOrder = [
     PART_TAIL,
     PART_CAPE,
+    PART_EXTRA_ARM,
     PART_HIND_LEG_FAR,
     PART_HAIR,
     PART_FRONT_LEG_R,
@@ -603,7 +610,9 @@ export function renderRiggedMalikethFrame(
   const [neckX, neckY] = LANDMARKS.neckPivot;
   const [jawX, jawY] = LANDMARKS.jawPivot;
   const [hairRootX, hairRootY] = LANDMARKS.hairRoot;
+  const [bladePivotX, bladePivotY] = LANDMARKS.bladeSwingPivot;
   const [bladeHiltX, bladeHiltY] = LANDMARKS.bladeHilt;
+  const [bladeTipLX, bladeTipLY] = LANDMARKS.bladeTip;
   const [armLX, armLY] = LANDMARKS.frontArmLShoulder;
   const [extraShX, extraShY] = LANDMARKS.extraArmShoulder;
   const [legRX, legRY] = LANDMARKS.frontLegRShoulder;
@@ -613,6 +622,46 @@ export function renderRiggedMalikethFrame(
   const [hindNearKX, hindNearKY] = LANDMARKS.hindLegNearKnee;
   const [capeRX, capeRY] = LANDMARKS.capeRoot;
   const [tailRX, tailRY] = LANDMARKS.tailRoot;
+
+  // Rest spine & flat-width orthonormal basis of PART_BLADE in aspect-corrected local coords
+  const spineDX = (bladeTipLX - bladeHiltX) * srcAspect;
+  const spineDY = bladeTipLY - bladeHiltY;
+  const spineLen = Math.max(0.001, Math.hypot(spineDX, spineDY));
+  const sxU = spineDX / spineLen;
+  const syU = spineDY / spineLen;
+  const wxU = -syU;
+  const wyU = sxU;
+
+  // Under-layer 2-bone third arm endpoints in torso-local space (sleek proportions matching the leg-side arm!)
+  const extraUpperLen = 0.155;
+  const extraForeLen = 0.175;
+  const extraShAng = pose.extraArmShoulderRot;
+  const extraForeAng = extraShAng + pose.extraArmElbowRot;
+  const extraElX = extraShX + (Math.cos(extraShAng) * extraUpperLen) / srcAspect;
+  const extraElY = extraShY + Math.sin(extraShAng) * extraUpperLen;
+  const extraPawX = extraElX + (Math.cos(extraForeAng) * extraForeLen) / srcAspect;
+  const extraPawY = extraElY + Math.sin(extraForeAng) * extraForeLen;
+
+  const projectSeg = (
+    px: number,
+    py: number,
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number
+  ): { u: number; dist: number; signedPerp: number } => {
+    const abx = (bx - ax) * srcAspect;
+    const aby = by - ay;
+    const apx = (px - ax) * srcAspect;
+    const apy = py - ay;
+    const lenSq = Math.max(1e-6, abx * abx + aby * aby);
+    const u = clamp01((apx * abx + apy * aby) / lenSq);
+    const rx = apx - abx * u;
+    const ry = apy - aby * u;
+    const len = Math.sqrt(lenSq);
+    const signedPerp = (apx * -aby + apy * abx) / len;
+    return { u, dist: Math.hypot(rx, ry), signedPerp };
+  };
 
   for (let row = 1; row < rows - 1; row++) {
     const gy = (row + 0.5) / rows;
@@ -626,6 +675,7 @@ export function renderRiggedMalikethFrame(
 
       let chosenIdx = -1;
       let chosenPart = PART_EMPTY;
+      let chosenExtraSegAng = 0;
 
       // Test parts top-down (front to back) so front layers occlude rear layers cleanly!
       for (let pi = partOrder.length - 1; pi >= 0; pi--) {
@@ -634,13 +684,73 @@ export function renderRiggedMalikethFrame(
         let v = by;
 
         if (part === PART_BLADE) {
-          // 1. Giant Black Blade rotates around its ACTUAL GRIP/HILT (`bladeHilt`) anchored to his swinging sword-arm!
-          let [tx, ty] = invRotateAround(u, v, spineX, spineY, pose.torsoPitch * 0.45, srcAspect);
-          tx -= pose.bladeShiftX;
-          ty -= pose.bladeShiftY;
-          [tx, ty] = invRotateAround(tx, ty, bladeHiltX, bladeHiltY, pose.bladeRot, srcAspect);
-          u = tx;
-          v = ty;
+          if (!pose.blade25DActive) {
+            // Exact commit 0cc4965 downward-stabbing stance around shoulder swing pivot!
+            let [tx, ty] = invRotateAround(
+              u - pose.bladeShiftX,
+              v - pose.bladeShiftY,
+              spineX,
+              spineY,
+              pose.torsoPitch * 0.55,
+              srcAspect
+            );
+            [tx, ty] = invRotateAround(tx, ty, bladePivotX, bladePivotY, pose.bladeRot, srcAspect);
+            u = tx;
+            v = ty;
+          } else {
+            // 2.5D wide cleave transform: foreshortening & oblique plane shear around bladeHilt!
+            let [tx, ty] = invRotateAround(u, v, spineX, spineY, pose.torsoPitch * 0.45, srcAspect);
+            tx -= pose.bladeShiftX;
+            ty -= pose.bladeShiftY;
+            [tx, ty] = invRotateAround(tx, ty, bladeHiltX, bladeHiltY, pose.bladeRot, srcAspect);
+            const dx0 = (tx - bladeHiltX) * srcAspect;
+            const dy0 = ty - bladeHiltY;
+            const qsPrime = dx0 * sxU + dy0 * syU;
+            const qwPrime = dx0 * wxU + dy0 * wyU;
+            const wScale = Math.max(0.25, pose.blade25DWidth);
+            const lScale = Math.max(0.25, pose.blade25DLength);
+            const qw = qwPrime / wScale;
+            const qs = (qsPrime - qw * pose.blade25DShear) / lScale;
+            u = bladeHiltX + (qs * sxU + qw * wxU) / srcAspect;
+            v = bladeHiltY + (qs * syU + qw * wyU);
+          }
+        } else if (part === PART_EXTRA_ARM) {
+          // Under-layer third arm cloned from the actual leg-side black/gold vambrace & white wolf paw!
+          const [tx, ty] = invRotateAround(u, v, spineX, spineY, pose.torsoPitch * 0.85, srcAspect);
+          const s1 = projectSeg(tx, ty, extraShX, extraShY, extraElX, extraElY);
+          const s2 = projectSeg(tx, ty, extraElX, extraElY, extraPawX, extraPawY);
+          const useS1 = s1.dist <= s2.dist;
+          const dist = useS1 ? s1.dist : s2.dist;
+          const tArm = useS1 ? s1.u * 0.46 : 0.46 + s2.u * 0.54;
+          const signedPerp = useS1 ? s1.signedPerp : s2.signedPerp;
+          const segAng = useS1 ? extraShAng : extraForeAng;
+
+          let rad: number;
+          if (tArm < 0.76) {
+            rad = 0.033 - 0.007 * (tArm / 0.76);
+          } else if (tArm < 0.88) {
+            rad = 0.026 + 0.003 * Math.sin(((tArm - 0.76) / 0.12) * Math.PI);
+          } else {
+            rad = 0.027 * Math.sqrt(Math.max(0, 1 - Math.pow((tArm - 0.88) / 0.12, 2)));
+          }
+
+          if (dist <= rad && rad > 0.002) {
+            const normPerp = (signedPerp / rad) * (Math.cos(segAng) < 0 ? -1 : 1);
+            const srcNX = 0.478 + tArm * (0.604 - 0.478);
+            const srcNY = 0.594 + 0.013 * tArm + normPerp * 0.017;
+            const sx = Math.floor(srcNX * (width - 1));
+            const sy = Math.floor(srcNY * (height - 1));
+            if (sx >= 0 && sx < width && sy >= 0 && sy < height) {
+              const srcIdx = sy * width + sx;
+              if (partMask[srcIdx] !== PART_EMPTY) {
+                chosenIdx = srcIdx;
+                chosenPart = PART_EXTRA_ARM;
+                chosenExtraSegAng = segAng;
+                break;
+              }
+            }
+          }
+          continue;
         } else if (part === PART_HEAD) {
           let [tx, ty] = invRotateAround(u, v, spineX, spineY, pose.torsoPitch, srcAspect);
           [tx, ty] = invRotateAround(tx, ty, neckX, neckY, pose.headPitch, srcAspect);
@@ -731,11 +841,14 @@ export function renderRiggedMalikethFrame(
       }
 
       if (chosenIdx >= 0) {
-        const l = lum[chosenIdx];
-        const c = crimson[chosenIdx];
+        const isExtraArm = chosenPart === PART_EXTRA_ARM;
+        const l = isExtraArm ? lum[chosenIdx] * 0.88 : lum[chosenIdx];
+        const c = isExtraArm ? crimson[chosenIdx] * 0.45 : crimson[chosenIdx];
         const g = gold[chosenIdx];
-        const ch = pickStrokeChar(l, edgeMag[chosenIdx], edgeAng[chosenIdx], chosenPart);
-        const ink = pickInkCode(l, c, g, chosenPart, pose);
+        const eAng = isExtraArm ? edgeAng[chosenIdx] + (chosenExtraSegAng - 0.08) : edgeAng[chosenIdx];
+        const stylePart = isExtraArm ? PART_FRONT_ARM_L : chosenPart;
+        const ch = pickStrokeChar(l, edgeMag[chosenIdx], eAng, stylePart);
+        const ink = pickInkCode(l, c, g, stylePart, pose);
         const cell = row * cols + col;
         chars[cell] = ch;
         paletteCodes[cell] = ink;
@@ -746,7 +859,22 @@ export function renderRiggedMalikethFrame(
 
   // Forward-transform exact live anatomical anchor coordinates for VFX & projectiles
   const transformBladePoint = (lx: number, ly: number): [number, number] => {
-    let [x, y] = fwdRotateAround(lx, ly, bladeHiltX, bladeHiltY, pose.bladeRot, srcAspect);
+    if (!pose.blade25DActive) {
+      let [x, y] = fwdRotateAround(lx, ly, bladePivotX, bladePivotY, pose.bladeRot, srcAspect);
+      [x, y] = fwdRotateAround(x, y, spineX, spineY, pose.torsoPitch * 0.55, srcAspect);
+      x += pose.bladeShiftX + pose.bodyShiftX + jitterX;
+      y += pose.bladeShiftY + pose.bodyLift + jitterY;
+      return [x, y];
+    }
+    const dx0 = (lx - bladeHiltX) * srcAspect;
+    const dy0 = ly - bladeHiltY;
+    const qs = dx0 * sxU + dy0 * syU;
+    const qw = dx0 * wxU + dy0 * wyU;
+    const qsPrime = qs * pose.blade25DLength + qw * pose.blade25DShear;
+    const qwPrime = qw * pose.blade25DWidth;
+    let x = bladeHiltX + (qsPrime * sxU + qwPrime * wxU) / srcAspect;
+    let y = bladeHiltY + (qsPrime * syU + qwPrime * wyU);
+    [x, y] = fwdRotateAround(x, y, bladeHiltX, bladeHiltY, pose.bladeRot, srcAspect);
     x += pose.bladeShiftX;
     y += pose.bladeShiftY;
     [x, y] = fwdRotateAround(x, y, spineX, spineY, pose.torsoPitch * 0.45, srcAspect);
@@ -775,120 +903,27 @@ export function renderRiggedMalikethFrame(
   const chestMX = spineX + pose.bodyShiftX;
   const chestMY = spineY + pose.bodyLift;
 
-  // RENDER 12TH BONE: EXTRA ARTICULATED ARMORED CLAW ARM (`PART_EXTRA_ARM`)!
-  // Differentiates this Sovereign from standard Maliketh with a distinct third obsidian-and-gold armored arm
-  // mounted on his upper back/shoulder, ending in a silver-furred wrist & 4 razor Destined-Death crimson claws!
-  let [eaShMX, eaShMY] = fwdRotateAround(extraShX, extraShY, spineX, spineY, pose.torsoPitch, srcAspect);
-  eaShMX += pose.bodyShiftX + jitterX;
-  eaShMY += pose.bodyLift + jitterY;
+  // Forward-transform under-layer third arm paw tip anchor
+  let [eaClawTipMX, eaClawTipMY] = fwdRotateAround(
+    extraPawX,
+    extraPawY,
+    spineX,
+    spineY,
+    pose.torsoPitch * 0.85,
+    srcAspect
+  );
+  eaClawTipMX += pose.bodyShiftX + jitterX;
+  eaClawTipMY += pose.bodyLift + jitterY;
 
-  const shAng = pose.extraArmShoulderRot + pose.torsoPitch * 0.6;
-  const upperLen = 0.27;
-  const eaElMX = eaShMX + (Math.cos(shAng) * upperLen) / srcAspect;
-  const eaElMY = eaShMY + Math.sin(shAng) * upperLen;
-
-  const foreAng = shAng + pose.extraArmElbowRot;
-  const foreLen = 0.28;
-  const eaWrMX = eaElMX + (Math.cos(foreAng) * foreLen) / srcAspect;
-  const eaWrMY = eaElMY + Math.sin(foreAng) * foreLen;
-
-  const stampExtraArmCell = (mx: number, my: number, glyph: string, ink: number) => {
-    const [gx, gy] = modelToGrid(mx, my);
-    const col = Math.round(gx * (cols - 1));
-    const row = Math.round(gy * (rows - 1));
-    if (col <= 1 || col >= cols - 2 || row <= 1 || row >= rows - 2) return;
-    const cell = row * cols + col;
-    if (chars[cell] === ' ') nonSpaceCount++;
-    chars[cell] = glyph;
-    paletteCodes[cell] = ink;
-  };
-
-  const drawArmorSegment = (
-    ax: number,
-    ay: number,
-    bx: number,
-    by: number,
-    rStart: number,
-    rEnd: number,
-    goldBands: number[],
-    isForearm: boolean
-  ) => {
-    const dx = (bx - ax) * srcAspect;
-    const dy = by - ay;
-    const len = Math.max(0.001, Math.hypot(dx, dy));
-    const ux = dx / len;
-    const uy = dy / len;
-    const px = -uy;
-    const py = ux;
-    const steps = 28;
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      const rad = rStart + (rEnd - rStart) * t;
-      const cx = ax + ((bx - ax) * t);
-      const cy = ay + ((by - ay) * t);
-      const isGoldBand = goldBands.some((gb) => Math.abs(t - gb) < 0.085);
-      const isFurCuff = isForearm && t > 0.80;
-      const perpSteps = Math.max(2, Math.round(rad * 72));
-      for (let k = -perpSteps; k <= perpSteps; k++) {
-        const pf = k / perpSteps;
-        const off = pf * rad;
-        const mx = cx + (px * off) / srcAspect;
-        const my = cy + py * off;
-        const edgeDist = Math.abs(pf);
-        let glyph = edgeDist > 0.72 ? '=' : edgeDist > 0.35 ? 'W' : '#';
-        let ink = edgeDist > 0.72 ? 3 : edgeDist > 0.38 ? 2 : 1;
-        if (isFurCuff) {
-          glyph = edgeDist > 0.65 ? '~' : '@';
-          ink = edgeDist > 0.55 ? 10 : 11;
-        } else if (isGoldBand || (edgeDist > 0.68 && (s % 4 === 0))) {
-          glyph = edgeDist > 0.68 ? '*' : 'H';
-          ink = edgeDist < 0.45 ? 7 : 6;
-        }
-        stampExtraArmCell(mx, my, glyph, ink);
-      }
-    }
-  };
-
-  // Armored Pauldron -> Upper Arm -> Gold-Trimmed Vambrace Forearm -> Silver-Furred Wrist
-  drawArmorSegment(eaShMX, eaShMY, eaElMX, eaElMY, 0.056, 0.040, [0.10, 0.48, 0.88], false);
-  drawArmorSegment(eaElMX, eaElMY, eaWrMX, eaWrMY, 0.044, 0.034, [0.18, 0.58], true);
-
-  // 4 Long Curved Razor Wolf-Knight Claws radiating from the extra armored gauntlet!
-  const clawOffsets = [-0.52, -0.18, 0.16, 0.50];
-  let eaClawTipMX = eaWrMX;
-  let eaClawTipMY = eaWrMY;
-  for (let ci = 0; ci < clawOffsets.length; ci++) {
-    const cAng = foreAng + clawOffsets[ci];
-    const cLen = ci === 1 || ci === 2 ? 0.145 : 0.120;
-    const steps = 11;
-    for (let s = 1; s <= steps; s++) {
-      const f = s / steps;
-      // Predatory inward talon curve
-      const curveAng = cAng - f * 0.24;
-      const mx = eaWrMX + (Math.cos(curveAng) * cLen * f) / srcAspect;
-      const my = eaWrMY + Math.sin(curveAng) * cLen * f;
-      if (ci === 1 && s === steps) {
-        eaClawTipMX = mx;
-        eaClawTipMY = my;
-      }
-      const glyph = f > 0.72 ? (Math.cos(curveAng) < 0 ? '<' : '>') : f > 0.35 ? '/' : 'X';
-      const ink =
-        f > 0.58
-          ? (pose.extraArmClawGlow > 0.55 ? 15 : 14)
-          : f > 0.28
-            ? (pose.extraArmClawGlow > 0.45 ? 13 : 11)
-            : 10;
-      stampExtraArmCell(mx, my, glyph, ink);
-    }
-  }
-
-  // STAMP LIVE ASCII CRIMSON DESTINED-DEATH BLADE SMEAR ARC during explosive giant-sword swings!
+  // STAMP LIVE ASCII CRIMSON DESTINED-DEATH BLADE SMEAR ARC during explosive 2.5D wide sword swings!
   if (pose.bladeSmear > 0.08) {
     const tipAng = Math.atan2(bTipMY - bHiltMY, (bTipMX - bHiltMX) * srcAspect);
     const bladeRadius = Math.hypot((bTipMX - bHiltMX) * srcAspect, bTipMY - bHiltMY);
     const arcSpan = 1.65 * pose.bladeSmear;
     const steps = 46;
     const radialLayers = 5;
+    const smearScaleX = pose.blade25DActive ? 1.14 : 1.0;
+    const smearScaleY = pose.blade25DActive ? 0.80 : 1.0;
     for (let si = 0; si <= steps; si++) {
       const frac = si / steps;
       const a = tipAng - pose.bladeSmearDir * frac * arcSpan;
@@ -896,8 +931,8 @@ export function renderRiggedMalikethFrame(
       if (fade < 0.08) continue;
       for (let ri = 0; ri < radialLayers; ri++) {
         const rad = bladeRadius * (0.52 + ri * 0.12);
-        const smX = bHiltMX + (Math.cos(a) * rad) / srcAspect;
-        const smY = bHiltMY + Math.sin(a) * rad;
+        const smX = bHiltMX + (Math.cos(a) * rad * smearScaleX) / srcAspect;
+        const smY = bHiltMY + Math.sin(a) * rad * smearScaleY;
         const [ggx, ggy] = modelToGrid(smX, smY);
         const col = Math.round(ggx * (cols - 1));
         const row = Math.round(ggy * (rows - 1));
@@ -977,7 +1012,7 @@ export function buildMalikethPose(
   const phase = frameIdx / Math.max(1, totalFrames);
   const tau = phase * Math.PI * 2;
 
-  // Base neutral pose (sword carried off-ground over shoulder + extra armored claw arm reaching forward-left!)
+  // Base neutral pose (iconic downward-stabbing Black Blade from commit 0cc4965 + under-layer leg-side-style third arm!)
   const p: MalikethPose = {
     phase,
     bodyLift: 0,
@@ -988,10 +1023,14 @@ export function buildMalikethPose(
     headPitch: 0,
     jawOpen: 0,
     roarIntensity: 0,
-    bladeRot: -2.28,
-    bladeShiftX: 0.20,
-    bladeShiftY: 0.34,
-    bladeGlow: 0.32 + 0.14 * Math.sin(tau),
+    bladeRot: 0,
+    bladeShiftX: 0,
+    bladeShiftY: 0,
+    blade25DActive: false,
+    blade25DWidth: 1,
+    blade25DLength: 1,
+    blade25DShear: 0,
+    bladeGlow: 0.25 + 0.12 * Math.sin(tau),
     bladeSmear: 0,
     bladeSmearDir: -1,
     frontArmLRot: 0,
@@ -1007,43 +1046,43 @@ export function buildMalikethPose(
     capeWaveAmp: 1.0,
     tailWhipPhase: tau - 1.1,
     tailWhipAmp: 1.0,
-    extraArmShoulderRot: -2.42,
-    extraArmElbowRot: -0.58,
-    extraArmClawGlow: 0.45,
+    extraArmShoulderRot: 2.06,
+    extraArmElbowRot: 0.88,
+    extraArmClawGlow: 0,
   };
 
   if (bank === 'idle') {
-    // PREDATORY QUADRUPED RUNNING IDLE: Giant Black Blade slung & swaying high over shoulder (NEVER stabbing the ground!),
-    // 4 legs bounding in lupine stride, flowing mane & cape, AND extra armored claw arm raking forward!
+    // PREDATORY QUADRUPED RUNNING IDLE: Giant Black Blade in iconic downward-stabbing pose (exact commit 0cc4965!),
+    // 4 legs bounding in lupine stride, flowing mane & cape, AND sleek under-layer third arm prowling beneath chest!
     const gallop = Math.sin(tau);
     const gallopCos = Math.cos(tau);
     const doubleBeat = Math.sin(tau * 2);
 
-    p.bodyLift = -0.02 + Math.abs(gallop) * -0.042;
+    p.bodyLift = -0.022 + Math.abs(gallop) * -0.042;
     p.bodyShiftX = gallopCos * 0.022;
     p.torsoPitch = gallop * 0.085 - 0.02;
     p.headPitch = -gallop * 0.065 + 0.02;
-    p.jawOpen = 0.08 + Math.max(0, Math.sin(tau - 0.6)) * 0.14;
+    p.jawOpen = 0.08 + Math.max(0, Math.sin(tau - 0.6)) * 0.12;
 
     // 4-leg lupine bounding gait
     p.frontLegRRot = gallop * 0.42;
     p.frontLegRKnee = Math.max(0, -gallopCos) * 0.48;
-    p.frontArmLRot = -0.45 - gallop * 0.24;
+    p.frontArmLRot = -gallop * 0.24;
 
     p.hindLegNearRot = -gallop * 0.44;
     p.hindLegNearKnee = Math.max(0, gallopCos) * 0.42;
     p.hindLegFarRot = Math.sin(tau + 0.95) * 0.38;
 
-    // Giant Black Blade carried dynamically angled high back over his shoulder, swaying with every gallop stride!
-    p.bladeRot = -2.28 + gallop * 0.30 + doubleBeat * 0.07;
-    p.bladeShiftX = 0.20 + gallopCos * 0.025;
-    p.bladeShiftY = 0.32 + gallop * 0.032;
-    p.bladeGlow = 0.36 + 0.20 * (0.5 + 0.5 * Math.sin(tau));
+    // Giant Black Blade held in downward-stabbing stance, bobbing & canting with every stride (exact 0cc4965)!
+    p.blade25DActive = false;
+    p.bladeRot = 0.14 + gallop * 0.16 + doubleBeat * 0.04;
+    p.bladeShiftX = gallopCos * 0.015;
+    p.bladeShiftY = -0.02 + gallop * 0.022;
+    p.bladeGlow = 0.32 + 0.18 * (0.5 + 0.5 * Math.sin(tau));
 
-    // Extra armored claw arm reaching forward-left ahead of helm, prowling & flexing talons with every stride!
-    p.extraArmShoulderRot = -2.42 + gallop * 0.26;
-    p.extraArmElbowRot = -0.58 - gallopCos * 0.32;
-    p.extraArmClawGlow = 0.45 + 0.25 * (0.5 + 0.5 * Math.sin(tau + 0.5));
+    // Under-layer third arm prowling naturally beneath chest/throat
+    p.extraArmShoulderRot = 2.06 + gallop * 0.24;
+    p.extraArmElbowRot = 0.88 + gallopCos * 0.22;
 
     // Continuous streaming silver-white mane, billowing cape & counter-whipping tail
     p.hairWavePhase = tau * 2.0;
@@ -1057,7 +1096,8 @@ export function buildMalikethPose(
   }
 
   if (bank === 'roar') {
-    // GROWLING ROAR ANIMATION: crouched rumbling growl -> rearing helm + wide-open fanged jaw + giant blade & extra claw arm raised skyward!
+    // GROWLING ROAR ANIMATION: crouched rumbling growl -> rearing helm + wide-open fanged jaw (downward-stabbing sword from 0cc4965!)
+    p.blade25DActive = false;
     if (phase < 0.28) {
       const t = phase / 0.28;
       p.bodyLift = 0.045 * t;
@@ -1066,14 +1106,11 @@ export function buildMalikethPose(
       p.jawOpen = 0.22 * t;
       p.tremble = 0.55 * t;
       p.roarIntensity = 0.18 * t;
-      p.bladeRot = -2.28 + 0.24 * t;
-      p.bladeShiftX = 0.20 + 0.03 * t;
-      p.bladeShiftY = 0.34 + 0.04 * t;
+      p.bladeRot = -0.14 * t;
       p.frontLegRRot = 0.22 * t;
       p.hindLegNearRot = -0.22 * t;
-      p.extraArmShoulderRot = -2.42 - 0.38 * t;
-      p.extraArmElbowRot = -0.58 + 0.42 * t;
-      p.extraArmClawGlow = 0.55 + 0.25 * t;
+      p.extraArmShoulderRot = 2.06 + 0.18 * t;
+      p.extraArmElbowRot = 0.88 - 0.20 * t;
       p.hairWaveAmp = 1.0 + 0.4 * t;
       p.hairWindPush = 0.2;
     } else if (phase < 0.76) {
@@ -1085,19 +1122,15 @@ export function buildMalikethPose(
       p.jawOpen = 0.92 * env;
       p.tremble = 0.90 * env;
       p.roarIntensity = 1.0 * env;
-      // Giant Black Blade brandished high skyward during battlecry!
-      p.bladeRot = -2.28 - 1.02 * env;
-      p.bladeShiftX = 0.20 + 0.04 * env;
-      p.bladeShiftY = 0.34 - 0.16 * env;
-      p.bladeGlow = 0.50 + 0.50 * env;
-      p.frontArmLRot = -0.82 * env;
+      p.bladeRot = 0.52 * env;
+      p.bladeShiftY = -0.05 * env;
+      p.bladeGlow = 0.45 + 0.55 * env;
+      p.frontArmLRot = -0.38 * env;
       p.frontLegRRot = -0.26 * env;
       p.hindLegNearRot = 0.28 * env;
       p.hindLegFarRot = 0.18 * env;
-      // Extra armored claw arm flares dramatically skyward-forward!
-      p.extraArmShoulderRot = -2.42 + 0.42 * env;
-      p.extraArmElbowRot = -0.58 - 0.28 * env;
-      p.extraArmClawGlow = 0.65 + 0.35 * env;
+      p.extraArmShoulderRot = 2.06 - 0.46 * env;
+      p.extraArmElbowRot = 0.88 + 0.20 * env;
       p.hairWavePhase = tau * 3.0;
       p.hairWaveAmp = 2.05;
       p.hairWindPush = 1.45 * env;
@@ -1113,10 +1146,9 @@ export function buildMalikethPose(
       p.headPitch = -0.14 * inv;
       p.jawOpen = 0.35 * inv;
       p.roarIntensity = 0.25 * inv;
-      p.bladeRot = -2.28 - 0.45 * inv;
-      p.bladeShiftY = 0.34 - 0.06 * inv;
-      p.extraArmShoulderRot = -2.42 + 0.18 * inv;
-      p.extraArmElbowRot = -0.58 - 0.12 * inv;
+      p.bladeRot = 0.20 * inv;
+      p.extraArmShoulderRot = 2.06 - 0.18 * inv;
+      p.extraArmElbowRot = 0.88 + 0.08 * inv;
       p.hairWaveAmp = 1.15;
       p.hairWindPush = 0.45;
     }
@@ -1124,28 +1156,27 @@ export function buildMalikethPose(
   }
 
   if (bank === 'bladeCleave') {
-    // SUPER-RIGGED DELAYED GRATIFICATION FULL 175-DEGREE GIANT BLADE SWING!
-    // 0.00..0.22: Hoist hilt high overhead, blade angled back-skyward (-2.85 rad)
-    // 0.22..0.56: ICONIC DELAYED GRATIFICATION HOLD! Trembling poise overhead (-2.85 -> -3.12 rad)
-    // 0.56..0.82: EXPLOSIVE FULL OVERHEAD-TO-HORIZONTAL-TO-LOW FORWARD CLEAVE (-3.12 -> -5.65 rad) + blazing ASCII crimson smear!
-    // 0.82..1.00: Heavy sweep back to dynamic shoulder carry (-2.28 rad)
+    // DELAYED GRATIFICATION 2.5D WIDE CLEAVE:
+    // Starts from downward stab (0) -> hoists back into 2.5D edge-on poise -> whips 2.5D-wide across camera -> settles back to downward stab (-2π)!
+    p.blade25DActive = true;
     if (phase < 0.22) {
       const t = smoothstep(0, 1, phase / 0.22);
       p.bodyLift = -0.04 * t;
       p.bodyShiftX = 0.04 * t;
       p.torsoPitch = -0.22 * t;
       p.headPitch = 0.10 * t;
-      p.bladeRot = -2.28 - 0.57 * t;
-      p.bladeShiftX = 0.20 + 0.05 * t;
-      p.bladeShiftY = 0.34 - 0.20 * t;
+      p.bladeRot = -2.85 * t;
+      p.bladeShiftX = 0.24 * t;
+      p.bladeShiftY = 0.14 * t;
+      p.blade25DWidth = 1.0 - 0.44 * t;
+      p.blade25DLength = 1.0 - 0.10 * t;
+      p.blade25DShear = -0.26 * t;
       p.bladeGlow = 0.40 + 0.35 * t;
       p.frontArmLRot = -0.85 * t;
       p.frontLegRRot = -0.22 * t;
       p.hindLegNearRot = 0.22 * t;
-      // Extra claw arm aims menacingly straight forward toward victim!
-      p.extraArmShoulderRot = -2.42 - 0.38 * t;
-      p.extraArmElbowRot = -0.58 + 0.32 * t;
-      p.extraArmClawGlow = 0.55 + 0.35 * t;
+      p.extraArmShoulderRot = 2.06 + 1.15 * t;
+      p.extraArmElbowRot = 0.88 - 0.52 * t;
       p.hairWaveAmp = 1.3;
       p.hairWindPush = 0.85 * t;
     } else if (phase < 0.56) {
@@ -1156,42 +1187,46 @@ export function buildMalikethPose(
       p.headPitch = 0.12 + 0.05 * t;
       p.jawOpen = 0.40 * t;
       p.tremble = 0.40 + 0.60 * t;
-      p.bladeRot = -2.85 - 0.27 * t; // inches skyward right before snap!
-      p.bladeShiftX = 0.25 + 0.02 * t;
+      p.bladeRot = -2.85 - 0.27 * t;
+      p.bladeShiftX = 0.24 + 0.02 * t;
       p.bladeShiftY = 0.14 - 0.03 * t;
+      p.blade25DWidth = 0.56 - 0.06 * t;
+      p.blade25DLength = 0.90 - 0.02 * t;
+      p.blade25DShear = -0.26 - 0.06 * t;
       p.bladeGlow = 0.75 + 0.25 * t;
       p.frontArmLRot = -0.85 - 0.15 * t;
       p.frontLegRRot = -0.25;
       p.hindLegNearRot = 0.26;
-      p.extraArmShoulderRot = -2.80 - 0.08 * t;
-      p.extraArmElbowRot = -0.26 + 0.06 * t;
-      p.extraArmClawGlow = 0.90 + 0.10 * t;
+      p.extraArmShoulderRot = 3.21 + 0.18 * t;
+      p.extraArmElbowRot = 0.36 - 0.10 * t;
       p.hairWavePhase = tau * 2.5;
       p.hairWaveAmp = 1.65;
       p.hairWindPush = 0.95;
       p.capeWaveAmp = 1.5;
     } else if (phase < 0.82) {
-      // EXPLOSIVE FULL-ARC OVERHEAD -> HORIZONTAL -> LOW-FORWARD SWING!
+      // EXPLOSIVE 2.5D WIDE HORIZONTAL CLEAVE!
       const t = (phase - 0.56) / 0.26;
-      const snap = 1 - Math.pow(1 - t, 2.6);
+      const snap = 1 - Math.pow(1 - t, 2.5);
+      const bell = Math.sin(t * Math.PI);
       p.bodyLift = -0.065 + 0.105 * snap;
       p.bodyShiftX = 0.06 - 0.12 * snap;
       p.torsoPitch = -0.30 + 0.54 * snap;
       p.headPitch = 0.16 - 0.18 * snap;
       p.jawOpen = 0.68 * (1 - t * 0.4);
-      p.bladeRot = -3.12 - 2.53 * snap; // sweeps from straight UP (-3.12) -> horizontal LEFT (-4.92) -> low-left (-5.65)!
-      p.bladeShiftX = 0.27 - 0.18 * snap;
-      p.bladeShiftY = 0.11 + 0.30 * snap;
+      p.bladeRot = -3.12 - 3.28 * snap; // -3.12 -> -4.76 (wide horizontal!) -> -6.40 (downward stab follow-through!)
+      p.bladeShiftX = 0.26 * (1 - snap) - 0.06 * bell;
+      p.bladeShiftY = 0.11 * (1 - snap) + 0.03 * bell;
+      p.blade25DWidth = 0.50 + 0.50 * snap + 0.36 * bell;
+      p.blade25DLength = 0.88 + 0.12 * snap + 0.09 * bell;
+      p.blade25DShear = -0.32 * (1 - snap) + 0.34 * bell;
       p.bladeGlow = 1.0;
-      p.bladeSmear = Math.sin(t * Math.PI) * 1.0;
-      p.bladeSmearDir = -1; // smear trails overhead behind decreasing tip angle!
+      p.bladeSmear = bell;
+      p.bladeSmearDir = -1;
       p.frontArmLRot = -1.00 + 1.55 * snap;
       p.frontLegRRot = -0.25 + 0.62 * snap;
       p.hindLegNearRot = 0.26 - 0.56 * snap;
-      // Extra claw arm counter-slashes wide downward-back as the blade cleaves forward!
-      p.extraArmShoulderRot = -2.88 + 0.92 * snap;
-      p.extraArmElbowRot = -0.20 - 0.68 * snap;
-      p.extraArmClawGlow = 1.0;
+      p.extraArmShoulderRot = 3.39 - 2.15 * snap;
+      p.extraArmElbowRot = 0.26 + 0.48 * snap;
       p.hairWavePhase = tau * 3.5;
       p.hairWaveAmp = 1.9;
       p.hairWindPush = -0.55;
@@ -1202,17 +1237,19 @@ export function buildMalikethPose(
       p.bodyLift = 0.04 * inv;
       p.bodyShiftX = -0.06 * inv;
       p.torsoPitch = 0.24 * inv;
-      // Return swing sweeps cleanly back up to shoulder carry (-2.28)
-      p.bladeRot = -5.65 + 3.37 * t;
-      p.bladeShiftX = 0.09 + 0.11 * t;
-      p.bladeShiftY = 0.41 - 0.07 * t;
-      p.bladeGlow = 0.38 + 0.52 * inv;
+      // Settle cleanly back into exact downward-stabbing stance (-2π === 0)
+      p.bladeRot = -Math.PI * 2 - 0.117 * inv;
+      p.bladeShiftX = 0;
+      p.bladeShiftY = 0.02 * inv;
+      p.blade25DWidth = 1.0;
+      p.blade25DLength = 1.0;
+      p.blade25DShear = 0;
+      p.bladeGlow = 0.35 + 0.55 * inv;
       p.frontArmLRot = 0.55 * inv;
       p.frontLegRRot = 0.37 * inv;
       p.hindLegNearRot = -0.30 * inv;
-      p.extraArmShoulderRot = -1.96 - 0.46 * t;
-      p.extraArmElbowRot = -0.88 + 0.30 * t;
-      p.extraArmClawGlow = 0.45 + 0.45 * inv;
+      p.extraArmShoulderRot = 1.24 + 0.82 * t;
+      p.extraArmElbowRot = 0.74 + 0.14 * t;
       p.hairWaveAmp = 1.25;
       p.hairWindPush = 0.35;
     }
@@ -1220,22 +1257,25 @@ export function buildMalikethPose(
   }
 
   if (bank === 'destinedDeath') {
-    // AERIAL LEAP -> DELAYED SKYWARD POISE -> COLOSSAL FULL-ARC DESTINED DEATH SLASH!
+    // AERIAL LEAP -> DELAYED 2.5D SKYWARD POISE -> COLOSSAL 2.5D WIDE PLUNGE CLEAVE -> DOWNWARD STAB!
+    p.blade25DActive = true;
     if (phase < 0.24) {
-      const t = phase / 0.24;
+      const t = smoothstep(0, 1, phase / 0.24);
       p.bodyLift = 0.055 * t;
       p.torsoPitch = 0.20 * t;
-      p.bladeRot = -2.28 - 0.22 * t;
-      p.bladeShiftX = 0.20 + 0.02 * t;
-      p.bladeShiftY = 0.34 - 0.06 * t;
+      p.bladeRot = -2.40 * t;
+      p.bladeShiftX = 0.22 * t;
+      p.bladeShiftY = 0.22 * t;
+      p.blade25DWidth = 1.0 - 0.42 * t;
+      p.blade25DLength = 1.0 - 0.08 * t;
+      p.blade25DShear = -0.22 * t;
       p.bladeGlow = 0.45 + 0.35 * t;
       p.frontLegRRot = 0.35 * t;
       p.frontLegRKnee = 0.45 * t;
       p.hindLegNearRot = -0.38 * t;
       p.hindLegNearKnee = 0.42 * t;
-      p.extraArmShoulderRot = -2.42 - 0.42 * t;
-      p.extraArmElbowRot = -0.58 + 0.35 * t;
-      p.extraArmClawGlow = 0.70;
+      p.extraArmShoulderRot = 2.06 + 0.46 * t;
+      p.extraArmElbowRot = 0.88 - 0.30 * t;
       p.tremble = 0.4 * t;
     } else if (phase < 0.58) {
       const t = (phase - 0.24) / 0.34;
@@ -1245,43 +1285,45 @@ export function buildMalikethPose(
       p.headPitch = 0.22 * rise;
       p.jawOpen = 0.55 * rise;
       p.tremble = 0.75 * rise;
-      // Blade held straight vertical skyward in aerial poise!
-      p.bladeRot = -2.50 - 0.80 * rise;
+      p.bladeRot = -2.40 - 0.90 * rise;
       p.bladeShiftX = 0.22 + 0.04 * rise;
-      p.bladeShiftY = 0.28 - 0.18 * rise;
+      p.bladeShiftY = 0.22 - 0.12 * rise;
+      p.blade25DWidth = 0.58 - 0.08 * rise;
+      p.blade25DLength = 0.92 - 0.04 * rise;
+      p.blade25DShear = -0.22 - 0.10 * rise;
       p.bladeGlow = 0.85 + 0.15 * rise;
       p.frontArmLRot = -0.90 * rise;
       p.frontLegRRot = -0.45 * rise;
       p.hindLegNearRot = 0.48 * rise;
       p.hindLegFarRot = 0.36 * rise;
-      // Extra claw arm reaches high skyward channeling Destined Death!
-      p.extraArmShoulderRot = -2.84 + 0.92 * rise;
-      p.extraArmElbowRot = -0.23 - 0.15 * rise;
-      p.extraArmClawGlow = 1.0;
+      p.extraArmShoulderRot = 2.52 + 0.26 * rise;
+      p.extraArmElbowRot = 0.58 - 0.16 * rise;
       p.hairWavePhase = tau * 3.0;
       p.hairWaveAmp = 1.9;
       p.hairWindPush = 1.25;
       p.capeWaveAmp = 1.9;
       p.tailWhipAmp = 1.7;
     } else if (phase < 0.78) {
-      // VIOLENT FULL-ARC PLUNGE CLEAVE INTO DESTINED DEATH SPHERE!
       const t = (phase - 0.58) / 0.20;
-      const slam = 1 - Math.pow(1 - t, 2.8);
+      const slam = 1 - Math.pow(1 - t, 2.7);
+      const bell = Math.sin(t * Math.PI);
       p.bodyLift = -0.11 + 0.15 * slam;
       p.bodyShiftX = -0.05 * slam;
       p.torsoPitch = -0.26 + 0.44 * slam;
-      p.bladeRot = -3.30 - 2.45 * slam; // whips straight down-forward across the entire arena!
-      p.bladeShiftX = 0.26 - 0.16 * slam;
-      p.bladeShiftY = 0.10 + 0.32 * slam;
+      p.bladeRot = -3.30 - 3.08 * slam; // -3.30 -> wide 2.5D cleave -> -6.38 downward stab!
+      p.bladeShiftX = 0.26 * (1 - slam) - 0.05 * bell;
+      p.bladeShiftY = 0.10 * (1 - slam) + 0.04 * bell;
+      p.blade25DWidth = 0.50 + 0.50 * slam + 0.34 * bell;
+      p.blade25DLength = 0.88 + 0.12 * slam + 0.08 * bell;
+      p.blade25DShear = -0.32 * (1 - slam) + 0.32 * bell;
       p.bladeGlow = 1.0;
-      p.bladeSmear = Math.sin(t * Math.PI) * 1.0;
+      p.bladeSmear = bell;
       p.bladeSmearDir = -1;
       p.frontArmLRot = -0.90 + 1.25 * slam;
       p.frontLegRRot = -0.45 + 0.72 * slam;
       p.hindLegNearRot = 0.48 - 0.72 * slam;
-      p.extraArmShoulderRot = -1.92 - 1.15 * slam;
-      p.extraArmElbowRot = -0.38 - 0.25 * slam;
-      p.extraArmClawGlow = 1.0;
+      p.extraArmShoulderRot = 2.78 - 1.28 * slam;
+      p.extraArmElbowRot = 0.42 + 0.32 * slam;
       p.hairWaveAmp = 1.95;
       p.hairWindPush = -0.65;
     } else {
@@ -1289,103 +1331,121 @@ export function buildMalikethPose(
       const inv = 1 - t;
       p.bodyLift = 0.04 * inv;
       p.torsoPitch = 0.18 * inv;
-      p.bladeRot = -5.75 + 3.47 * t;
-      p.bladeShiftX = 0.10 + 0.10 * t;
-      p.bladeShiftY = 0.42 - 0.08 * t;
+      p.bladeRot = -Math.PI * 2 - 0.097 * inv;
+      p.bladeShiftX = 0;
+      p.bladeShiftY = 0.02 * inv;
+      p.blade25DWidth = 1.0;
+      p.blade25DLength = 1.0;
+      p.blade25DShear = 0;
       p.bladeGlow = 0.45 + 0.55 * inv;
       p.tremble = 0.45 * inv;
-      p.extraArmShoulderRot = -3.07 + 0.65 * t;
-      p.extraArmElbowRot = -0.63 + 0.05 * t;
+      p.extraArmShoulderRot = 1.50 + 0.56 * t;
+      p.extraArmElbowRot = 0.74 + 0.14 * t;
       p.hairWaveAmp = 1.5;
       p.hairWindPush = 0.8 * inv;
     }
     return p;
   }
 
-  // bank === 'bladeWaves' (16f): TWIN SWINGING COMBO (Overhead Forehand Cleave -> Delayed Low Coil -> Explosive Rising Uppercut!)
+  // bank === 'bladeWaves' (16f): TWIN 2.5D WIDE CLEAVE COMBO (Downward Stab -> Forehand Wide Cleave -> Rising Wide Uppercut -> Downward Stab!)
+  p.blade25DActive = true;
   if (phase < 0.26) {
     const t = smoothstep(0, 1, phase / 0.26);
     p.bodyLift = -0.03 * t;
     p.torsoPitch = -0.18 * t;
-    p.bladeRot = -2.28 - 0.62 * t;
-    p.bladeShiftX = 0.20 + 0.05 * t;
-    p.bladeShiftY = 0.34 - 0.18 * t;
+    p.bladeRot = -2.90 * t;
+    p.bladeShiftX = 0.25 * t;
+    p.bladeShiftY = 0.16 * t;
+    p.blade25DWidth = 1.0 - 0.46 * t;
+    p.blade25DLength = 1.0 - 0.10 * t;
+    p.blade25DShear = -0.28 * t;
     p.bladeGlow = 0.55 + 0.45 * t;
     p.tremble = 0.55 * t;
     p.frontArmLRot = -0.72 * t;
-    p.extraArmShoulderRot = -2.42 - 0.35 * t;
-    p.extraArmElbowRot = -0.58 + 0.25 * t;
-    p.extraArmClawGlow = 0.85;
+    p.extraArmShoulderRot = 2.06 + 0.58 * t;
+    p.extraArmElbowRot = 0.88 - 0.36 * t;
     p.hairWaveAmp = 1.5;
     p.hairWindPush = 0.8;
   } else if (phase < 0.46) {
-    // SLASH 1: Explosive Overhead -> Horizontal Forward Cleave!
+    // SLASH 1: Explosive 2.5D Wide Forehand Cleave!
     const t = (phase - 0.26) / 0.20;
-    const snap = 1 - Math.pow(1 - t, 2.6);
+    const snap = 1 - Math.pow(1 - t, 2.5);
+    const bell = Math.sin(t * Math.PI);
     p.bodyLift = -0.03 + 0.06 * snap;
     p.bodyShiftX = -0.06 * snap;
     p.torsoPitch = -0.18 + 0.38 * snap;
-    p.bladeRot = -2.90 - 2.62 * snap; // -2.90 -> -5.52!
-    p.bladeShiftX = 0.25 - 0.16 * snap;
-    p.bladeShiftY = 0.16 + 0.26 * snap;
+    p.bladeRot = -2.90 - 2.95 * snap; // -2.90 -> -5.85!
+    p.bladeShiftX = 0.25 * (1 - snap) + 0.04 * snap - 0.05 * bell;
+    p.bladeShiftY = 0.16 * (1 - snap) + 0.06 * snap + 0.02 * bell;
+    p.blade25DWidth = 0.54 + 0.46 * snap + 0.34 * bell;
+    p.blade25DLength = 0.90 + 0.10 * snap + 0.08 * bell;
+    p.blade25DShear = -0.28 * (1 - snap) + 0.32 * bell;
     p.bladeGlow = 1.0;
-    p.bladeSmear = Math.sin(t * Math.PI);
+    p.bladeSmear = bell;
     p.bladeSmearDir = -1;
     p.frontArmLRot = -0.72 + 1.28 * snap;
-    p.extraArmShoulderRot = -2.77 + 0.82 * snap;
-    p.extraArmElbowRot = -0.33 - 0.48 * snap;
-    p.extraArmClawGlow = 1.0;
+    p.extraArmShoulderRot = 2.64 - 1.08 * snap;
+    p.extraArmElbowRot = 0.52 + 0.24 * snap;
     p.hairWaveAmp = 1.8;
     p.hairWindPush = -0.4;
   } else if (phase < 0.68) {
-    // DELAYED LOW REVERSE-GRIP HOLD before soaring rising uppercut!
+    // DELAYED LOW REVERSE-GRIP HOLD before soaring rising 2.5D uppercut!
     const t = (phase - 0.46) / 0.22;
     p.bodyLift = 0.03 + 0.025 * t;
     p.bodyShiftX = -0.06;
     p.torsoPitch = 0.20 + 0.06 * t;
-    p.bladeRot = -5.52 - 0.16 * t;
-    p.bladeShiftX = 0.09;
-    p.bladeShiftY = 0.42;
+    p.bladeRot = -5.85 - 0.18 * t;
+    p.bladeShiftX = 0.04;
+    p.bladeShiftY = 0.06;
+    p.blade25DWidth = 1.0 - 0.42 * t;
+    p.blade25DLength = 1.0 - 0.08 * t;
+    p.blade25DShear = 0.24 * t;
     p.bladeGlow = 0.80 + 0.20 * t;
     p.tremble = 0.72;
     p.frontArmLRot = 0.56;
-    p.extraArmShoulderRot = -1.95 - 0.95 * t;
-    p.extraArmElbowRot = -0.81 + 0.52 * t;
-    p.extraArmClawGlow = 0.95;
+    p.extraArmShoulderRot = 1.56 + 0.92 * t;
+    p.extraArmElbowRot = 0.76 - 0.28 * t;
     p.hairWaveAmp = 1.65;
     p.hairWindPush = 0.65;
   } else if (phase < 0.90) {
-    // SLASH 2: EXPLOSIVE RISING UPPERCUT SWEEPING ALL THE WAY OVERHEAD (-5.68 -> -2.55)!
+    // SLASH 2: EXPLOSIVE 2.5D RISING WIDE UPPERCUT!
     const t = (phase - 0.68) / 0.22;
-    const snap = 1 - Math.pow(1 - t, 2.6);
+    const snap = 1 - Math.pow(1 - t, 2.5);
+    const bell = Math.sin(t * Math.PI);
     p.bodyLift = 0.055 - 0.125 * snap;
     p.bodyShiftX = -0.06 + 0.09 * snap;
     p.torsoPitch = 0.26 - 0.52 * snap;
     p.headPitch = -0.22 * snap;
     p.jawOpen = 0.58 * snap;
-    p.bladeRot = -5.68 + 3.13 * snap; // massive rising uppercut all the way up & back!
-    p.bladeShiftX = 0.09 + 0.14 * snap;
-    p.bladeShiftY = 0.42 - 0.22 * snap;
+    p.bladeRot = -6.03 + 3.28 * snap; // massive rising 2.5D uppercut!
+    p.bladeShiftX = 0.04 + 0.18 * snap - 0.05 * bell;
+    p.bladeShiftY = 0.06 + 0.10 * snap;
+    p.blade25DWidth = 0.58 + 0.42 * snap + 0.34 * bell;
+    p.blade25DLength = 0.92 + 0.08 * snap + 0.08 * bell;
+    p.blade25DShear = 0.24 * (1 - snap) - 0.32 * bell;
     p.bladeGlow = 1.0;
-    p.bladeSmear = Math.sin(t * Math.PI);
-    p.bladeSmearDir = 1; // upward trailing smear!
+    p.bladeSmear = bell;
+    p.bladeSmearDir = 1;
     p.frontArmLRot = 0.56 - 1.32 * snap;
-    p.extraArmShoulderRot = -2.90 + 0.95 * snap;
-    p.extraArmElbowRot = -0.29 - 0.45 * snap;
-    p.extraArmClawGlow = 1.0;
+    p.extraArmShoulderRot = 2.48 - 0.86 * snap;
+    p.extraArmElbowRot = 0.48 + 0.32 * snap;
     p.hairWaveAmp = 1.95;
     p.hairWindPush = 1.1;
   } else {
+    // Settle cleanly back into downward stab (0)
     const t = smoothstep(0, 1, (phase - 0.90) / 0.10);
     const inv = 1 - t;
     p.bodyLift = -0.07 * inv;
     p.torsoPitch = -0.26 * inv;
-    p.bladeRot = -2.55 + 0.27 * t;
-    p.bladeShiftX = 0.23 - 0.03 * t;
-    p.bladeShiftY = 0.20 + 0.14 * t;
+    p.bladeRot = -2.75 * inv;
+    p.bladeShiftX = 0.22 * inv;
+    p.bladeShiftY = 0.16 * inv;
+    p.blade25DWidth = 1.0;
+    p.blade25DLength = 1.0;
+    p.blade25DShear = 0;
     p.bladeGlow = 0.4 + 0.5 * inv;
-    p.extraArmShoulderRot = -1.95 - 0.47 * t;
-    p.extraArmElbowRot = -0.74 + 0.16 * t;
+    p.extraArmShoulderRot = 1.62 + 0.44 * t;
+    p.extraArmElbowRot = 0.80 + 0.08 * t;
     p.hairWaveAmp = 1.3;
   }
 

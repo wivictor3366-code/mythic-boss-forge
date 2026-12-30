@@ -1532,6 +1532,15 @@ test('malikethGenerator decodes pixel art, rigs all 11 bones, and builds uncropp
     }
   }
 
+  // Verify idle keeps the iconic downward-stabbing sword pose (tip well below hilt, left of chest)
+  for (let fi = 0; fi < banks.idle.length; fi++) {
+    const f = banks.idle[fi];
+    assert.ok(
+      f.bladeTip[1] > f.bladeHilt[1] + 0.25 && f.bladeTip[0] < f.chest[0],
+      `idle[${fi}] must hold the Black Blade in downward-stabbing orientation`
+    );
+  }
+
   // Verify giant Black Blade swings dramatically both horizontally & vertically during delayed cleave,
   // extra armored claw arm articulates independently, and jaw articulates during roar
   const cleaveTipX = banks.bladeCleave.map((f) => f.bladeTip[0]);
