@@ -83,21 +83,21 @@ type BossCommand =
   | 'BEAST_ROAR'
   | 'DESTINED_DEATH'
   | 'CRIMSON_FLURRY'
-  | 'SEISMIC_STOMP'
-  | 'TUSK_CHARGE'
-  | 'TRUNK_TUSK_CLEAVE'
-  | 'TRUMPET_BARRAGE'
+  | 'SAND_BURROW'
+  | 'MAW_DEVOUR'
+  | 'SHALE_VOLLEY'
+  | 'DUNE_COLLAPSE'
   | 'RESET';
 
-const VOICHINGA_TRIGGERS: Array<{
+const SANDWORM_TRIGGERS: Array<{
   cmd: BossCommand;
   label: string;
   icon: typeof Swords;
 }> = [
-  { cmd: 'SEISMIC_STOMP', label: 'Jade Quake Stomp', icon: Zap },
-  { cmd: 'TUSK_CHARGE', label: 'Anticipated Charge', icon: Wind },
-  { cmd: 'TRUNK_TUSK_CLEAVE', label: 'Tusk & Lotus Cleave', icon: Swords },
-  { cmd: 'TRUMPET_BARRAGE', label: 'Fen Root Eruption', icon: Flame },
+  { cmd: 'SAND_BURROW', label: 'Sand Burrow', icon: Waves },
+  { cmd: 'MAW_DEVOUR', label: 'Maw Devour', icon: Flame },
+  { cmd: 'SHALE_VOLLEY', label: 'Shale Volley', icon: Sparkles },
+  { cmd: 'DUNE_COLLAPSE', label: 'Dune Collapse', icon: Zap },
 ];
 
 const MALIKETH_TRIGGERS: Array<{
@@ -220,18 +220,18 @@ export function BossArenaView({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [lastTriggered, setLastTriggered] = useState<BossCommand | null>(null);
   const [showVisualsPanel, setShowVisualsPanel] = useState(true);
-  const [specialBoss, setSpecialBoss] = useState<'none' | 'chimera' | 'web-bloom' | 'void-seraph' | 'black-blade' | 'voichinga'>('voichinga');
+  const [specialBoss, setSpecialBoss] = useState<'none' | 'chimera' | 'web-bloom' | 'void-seraph' | 'black-blade' | 'sandworm'>('none');
   const viewChimera = specialBoss === 'chimera';
   const viewWebBloom = specialBoss === 'web-bloom';
   const viewVoidSeraph = specialBoss === 'void-seraph';
   const viewBlackBlade = specialBoss === 'black-blade';
-  const viewVoichinga = specialBoss === 'voichinga';
+  const viewSandworm = specialBoss === 'sandworm';
 
   const isPhoenix = creature === 'phoenix';
   const isKraken = creature === 'kraken';
   const isHydra = creature === 'hydra';
-  const attackTriggers = viewVoichinga
-    ? VOICHINGA_TRIGGERS
+  const attackTriggers = viewSandworm
+    ? SANDWORM_TRIGGERS
     : viewBlackBlade
       ? MALIKETH_TRIGGERS
       : viewVoidSeraph
@@ -247,17 +247,19 @@ export function BossArenaView({
                 : isHydra
                   ? HYDRA_TRIGGERS
                   : GRIFFIN_TRIGGERS;
-  const bakedFrameCount = viewVoichinga || viewBlackBlade
-    ? 84
-    : viewVoidSeraph
-      ? 68
-      : viewWebBloom
-        ? 78
-        : viewChimera
-          ? 56
-          : isPhoenix || isKraken || isHydra
-            ? 64
-            : 62;
+  const bakedFrameCount = viewSandworm
+    ? 48
+    : viewBlackBlade
+      ? 84
+      : viewVoidSeraph
+        ? 68
+        : viewWebBloom
+          ? 78
+          : viewChimera
+            ? 56
+            : isPhoenix || isKraken || isHydra
+              ? 64
+              : 62;
   const fileSizeKb = Math.round(new Blob([bossHtml]).size / 1024);
 
   const sendCommand = (cmd: BossCommand) => {
@@ -283,12 +285,12 @@ export function BossArenaView({
       className="flex flex-col rounded-lg border border-white/8 bg-[#14171E] overflow-hidden"
     >
       {/* Top Bar: Boss Branding & Export */}
-      <div className="flex flex-col gap-2.5 border-b border-white/8 px-4 py-3">
+      <div className="flex flex-col gap-3 border-b border-white/8 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h1 className="font-display text-sm font-semibold text-[#F1F3F5]">
-              {viewVoichinga
-                ? 'Voi Chín Ngà — Petrified Bastion of the Fen'
+              {viewSandworm
+                ? 'Depthkeeper — Shai-Hulud (Dune Sandworm)'
                 : viewBlackBlade
                   ? 'Maliketh — The Black Blade'
                   : viewVoidSeraph
@@ -300,8 +302,8 @@ export function BossArenaView({
                         : 'Standalone Boss Encounter File'}
             </h1>
             <span className="font-mono text-xs tabular-nums text-[#8E99AB]">
-              {viewVoichinga
-                ? '84 rigged ASCII frames · 186×70 grid · Ivory Ward White/Emerald/Lotus palette · Top-Layer Trunk & Solid Legs · 48f .txt'
+              {viewSandworm
+                ? '45 articulated segments · 198 radial baleen teeth · 16-ink Arrakis Sandstone palette · 48f .txt'
                 : viewBlackBlade
                   ? '84 rigged ASCII frames · 192×68 grid · 11 skeletal bones · Giant Black Blade + Running Idle + Mane & Roar · 48f .txt'
                   : viewVoidSeraph
@@ -314,23 +316,23 @@ export function BossArenaView({
             </span>
           </div>
           <p className="mt-0.5 text-xs text-[#8E99AB]">
-            {viewVoichinga
-              ? 'Nine-Tusked Bastion of the Fen (Voi Chín Ngà) rigged in Ivory Ward’s luminous alabaster, emerald-jade, and lotus-pink palette: top-layer ringed trunk, solid inpainted legs behind all 9 tusks, anticipated coil-glint stampede charges, Jade Quake circle slams, homing Pink Lotus trunk blasts, and instant Fen Root Pillars.'
+            {viewSandworm
+              ? 'Colossal DUNE Sandworm merging the Depthkeeper multi-segment worm engine with Shai-Hulud sandstone ring armor, 3 staggered rings of 198 crystalline baleen teeth, cascading sand waterfalls, golden Arrakis dunes, Depthkeeper lore quotes, and locked-telegraph Sand Burrow, Maw Devour, Shale Volley, and Dune Collapse attacks.'
               : viewBlackBlade
                 ? 'Maliketh-inspired Black Blade encounter rigged across 11 skeletal layers from the pixel-art sprite: predatory 4-leg quadruped running idle, streaming silver mane & cape waves, hinged-jaw growling roar, and delayed-gratification giant Black Blade cleaves with golden dodge glints.'
-              : viewVoidSeraph
-                ? 'Full-screen stationary living-wallpaper manga Seraph with 9-layer rigged animations and 4 choreographed attacks: Sacred Geometry instant triangles/crescents, Itano Circus homing needle ribbons, Seraphic Rose bullet-dance formations + eye prism fan, and Organic Ink blooms + double-helix waltz.'
-                : viewWebBloom
-                  ? 'Upgraded 3D sculpted ASCII Cyber-Rose Mantis with 4-tier ruffled petals, faceted eyes, twin serrated plasma scythes, 6 articulated legs, gossamer web architecture, and full Purgatory HP sync.'
-                  : viewChimera
-                    ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), true ASCII character-blended 2-boss fusions with double attacks (P3–P4), and rotating 4-quadrant ASCII fusion (P5).'
-                    : isPhoenix
-                      ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a live-tracking Ember Sentinel flamethrower, curved Talon Cleave dash, Revive Supernova, and HP-bound phase timeline.'
-                      : isKraken
-                        ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
-                        : isHydra
-                          ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with staggered tri-head serpentine snaps, scissoring jade venom streams, multiplying Mire Split pods, and HP-bound phases.'
-                          : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and HP-bound phase timeline.'}
+                : viewVoidSeraph
+                  ? 'Full-screen stationary living-wallpaper manga Seraph with 9-layer rigged animations and 4 choreographed attacks: Sacred Geometry instant triangles/crescents, Itano Circus homing needle ribbons, Seraphic Rose bullet-dance formations + eye prism fan, and Organic Ink blooms + double-helix waltz.'
+                  : viewWebBloom
+                    ? 'Upgraded 3D sculpted ASCII Cyber-Rose Mantis with 4-tier ruffled petals, faceted eyes, twin serrated plasma scythes, 6 articulated legs, gossamer web architecture, and full Purgatory HP sync.'
+                    : viewChimera
+                      ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), true ASCII character-blended 2-boss fusions with double attacks (P3–P4), and rotating 4-quadrant ASCII fusion (P5).'
+                      : isPhoenix
+                        ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a live-tracking Ember Sentinel flamethrower, curved Talon Cleave dash, Revive Supernova, and HP-bound phase timeline.'
+                        : isKraken
+                          ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
+                          : isHydra
+                            ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with staggered tri-head serpentine snaps, scissoring jade venom streams, multiplying Mire Split pods, and HP-bound phases.'
+                            : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and HP-bound phase timeline.'}
           </p>
         </div>
 
@@ -432,19 +434,19 @@ export function BossArenaView({
             </button>
             <button
               type="button"
-              aria-pressed={viewVoichinga}
+              aria-pressed={viewSandworm}
               onClick={() => {
-                setSpecialBoss('voichinga');
+                setSpecialBoss('sandworm');
                 setLastTriggered(null);
               }}
               className={`inline-flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                viewVoichinga
-                  ? 'bg-[#00FF99]/20 text-[#96FFCE]'
-                  : 'text-[#C9D1DF] hover:text-[#96FFCE]'
+                viewSandworm
+                  ? 'bg-[#CFA06C]/25 text-[#FAF0D6]'
+                  : 'text-[#C9D1DF] hover:text-[#FAF0D6]'
               }`}
             >
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
-              <span>Voi Chín Ngà</span>
+              <Waves className="h-3 w-3" aria-hidden="true" />
+              <span>Dune Sandworm</span>
             </button>
           </div>
 
@@ -460,8 +462,8 @@ export function BossArenaView({
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              {viewVoichinga
-                ? 'Voichinga Guide'
+              {viewSandworm
+                ? 'Sandworm Guide'
                 : viewBlackBlade
                   ? 'Blade Guide'
                   : viewVoidSeraph
@@ -485,8 +487,8 @@ export function BossArenaView({
           <button
             type="button"
             onClick={
-              viewVoichinga
-                ? () => handleDownloadStaticFile('/Voi_Chin_Nga.html', 'Voi_Chin_Nga.html')
+              viewSandworm
+                ? () => handleDownloadStaticFile('/Depthkeeper_Sandworm.html', 'Depthkeeper_Sandworm.html')
                 : viewBlackBlade
                   ? () => handleDownloadStaticFile('/Black_Blade.html', 'Black_Blade.html')
                   : viewVoidSeraph
@@ -501,8 +503,8 @@ export function BossArenaView({
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              {viewVoichinga
-                ? 'Download Voi Chín Ngà .html'
+              {viewSandworm
+                ? 'Download Sandworm .html'
                 : viewBlackBlade
                   ? 'Download Black Blade .html'
                   : viewVoidSeraph
@@ -596,12 +598,12 @@ export function BossArenaView({
       {/* Main Split: Live Sandboxed Preview + Final HTML Visual Customizer */}
       <div className="flex flex-col lg:flex-row">
         <div className="relative h-[520px] min-w-0 flex-1 bg-[#04070A] lg:h-[640px]">
-          {viewVoichinga ? (
+          {viewSandworm ? (
             <iframe
-              key={`voichinga-${reloadNonce}`}
+              key={`sandworm-${reloadNonce}`}
               ref={iframeRef}
-              title="Live Standalone Voi Chín Ngà Voichinga Encounter Preview"
-              src="/Voi_Chin_Nga.html"
+              title="Live Standalone Depthkeeper Shai-Hulud Dune Sandworm Encounter Preview"
+              src="/Depthkeeper_Sandworm.html"
               className="h-full w-full border-0 block"
             />
           ) : viewBlackBlade ? (
@@ -647,36 +649,36 @@ export function BossArenaView({
           )}
         </div>
 
-        {showVisualsPanel && viewVoichinga && (
+        {showVisualsPanel && viewSandworm && (
           <aside
-            aria-label="Voi Chín Ngà Voichinga rigged artwork guide"
+            aria-label="Depthkeeper Shai-Hulud Dune Sandworm guide"
             className="w-full border-t border-white/8 bg-[#101319] p-3.5 space-y-3 lg:w-[320px] lg:shrink-0 lg:border-t-0 lg:border-l lg:h-[640px] lg:overflow-y-auto"
           >
             <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[#F1F3F5]">
-              14-Bone Ivory Ward Voichinga
+              45-Segment Shai-Hulud
             </h2>
             <p className="text-xs leading-relaxed text-[#9AA5B8]">
-              Surgically isolated from its backdrop into an uncropped 186×70 ASCII grid with 84 baked frames in Ivory Ward’s luminous alabaster-silver, emerald-jade (#00ff99), pearl-ivory, and lotus-pink (#ff64c8) fen palette.
+              Fuses the articulated Depthkeeper multi-segment worm engine with the colossal DUNE Sandworm aesthetic: 3-lobe weathered sandstone carapace, 198 radial crystalline baleen teeth in 3 staggered rings, cascading ASCII sand waterfalls, and sunlit Arrakis dunes.
             </p>
             <div className="space-y-2 text-xs">
               <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
-                <div className="font-semibold text-[#96FFCE]">Top-Layer Trunk &amp; Solid Inpainted Legs</div>
+                <div className="font-semibold text-[#FAF0D6]">Sand Burrow &amp; Maw Devour</div>
                 <p className="mt-1 text-[#9AA5B8]">
-                  The ringed muscular trunk always renders strictly above every tusk and limb, while hidden leg and chest pixels behind overlapping tusks are seamlessly inpainted so all 9 tusks and 4 legs articulate independently with zero hollow gaps.
+                  Dives underground leaving glowing swirling sinkholes, locks an exact-radius breach crater with shrinking countdown ring before erupting, and lunges with a gaping baleen vortex cone pulling golden sand streams inward.
                 </p>
               </div>
               <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
-                <div className="font-semibold text-[#FF8FD6]">4 Ivory Ward + Stampede Attacks</div>
+                <div className="font-semibold text-[#E7B368]">Shale Volley &amp; Dune Collapse</div>
                 <p className="mt-1 text-[#9AA5B8]">
-                  Jade Quake Stomp (staggered pink-dashed circles erupting into emerald leaf rings), Anticipated Stampede Charge (coil-back &amp; pawing → frozen white-pink glint → explosive rush), 9-Tusk Gore + Homing Pink Lotus Trunk Blast, and instant Fen Root Pillars + 9-Tusk Spirit Crown.
+                  Dual 360° sandstone shrapnel bursts launched strictly along locked telegraph rays, plus falling monolith slabs slamming into shrinking crater warnings with seismic dust plumes.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => handleDownloadStaticFile('/assets/aistudio/voichinga_48f.txt', 'voichinga_48f.txt')}
+                onClick={() => handleDownloadStaticFile('/assets/aistudio/dune_sandworm_48f.txt', 'dune_sandworm_48f.txt')}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-white/12 bg-[#181C24] px-3 py-2 text-xs font-medium text-[#D5DCE6] transition-colors hover:bg-[#222733]"
               >
-                <Download className="h-3.5 w-3.5 text-[#00FF99]" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5 text-[#E7B368]" aria-hidden="true" />
                 <span>Download 48-Frame ASCII .txt</span>
               </button>
             </div>
@@ -1017,23 +1019,23 @@ export function BossArenaView({
       {/* Bottom Bank Summary */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 bg-[#101319] px-4 py-2.5 text-[11px] text-[#8E99AB]">
         <span className="font-mono tabular-nums">
-          {viewVoichinga
-            ? 'Voi Chín Ngà Banks: Idle (16f) · Seismic Stomp (18f) · Stampede Charge (16f) · Tusk & Trunk Cleave (18f) · War-Trumpet (16f) · 14-Bone Rig'
+          {viewSandworm
+            ? 'Depthkeeper Sandworm: 45 Articulated Segments · 6 Baleen Maw States · 4 Armor-Ring Variants · Sand Burrow + Maw Devour + Shale Volley + Dune Collapse'
             : viewBlackBlade
-              ? 'Black Blade Banks: Running Idle (16f) · Growling Roar (16f) · Delayed Cleave (18f) · Destined Death (18f) · Blade Waves (16f) · 11-Bone Rig'
+              ? 'Black Blade Banks: Running Idle (16f) · Growling Roar (16f) · 2.5D Delayed Cleave (18f) · Destined Death (18f) · Blade Waves (16f)'
               : viewVoidSeraph
                 ? 'Void Seraph Banks: Idle (16f) · Severed Threads (14f) · Crown of Oblivion (14f) · Astral Conductor (12f) · Fallen Ink (12f) · 9-Layer Skeletal Rig'
-            : viewWebBloom
-              ? 'Web Bloom Banks: Idle (16f) · Rose Beam Windup/Fire (22f) · Full-Body Web Spin (16f) · Thread Dash (12f) · Cosmic Spiral (12f)'
-              : viewChimera
-                ? 'Chimera Banks: Griffin (14f) · Hydra (14f) · Kraken (14f + Frame Tentacles) · Phoenix (14f + Flamethrower/Supernova) · 192-Particle Morph'
-                : isPhoenix
-                  ? 'Baked Banks: Phoenix Idle (16f) · Flamethrower (12f) · Revive Supernova (12f) · Wing Blaze (12f) · Talon Cleave (12f)'
-                  : isKraken
-                    ? 'Baked Banks: Kraken Idle (16f) · Tentacle Lash (12f) · Barbed Sweep (12f) · Ink Spew (12f) · Maelstrom (12f) · Frame-Rigged Whiplash'
-                    : isHydra
-                      ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Mire Split (12f) · Venom Deluge (12f)'
-                      : 'Baked Banks: Idle Wing Cycle (16f) · Talon Lunge (12f) · Gale Blast (12f) · Sky Dive (12f) · Roar Burst (10f)'}
+                : viewWebBloom
+                  ? 'Web Bloom Banks: Idle (16f) · Rose Beam Windup/Fire (22f) · Full-Body Web Spin (16f) · Thread Dash (12f) · Cosmic Spiral (12f)'
+                  : viewChimera
+                    ? 'Chimera Banks: Griffin (14f) · Hydra (14f) · Kraken (14f + Frame Tentacles) · Phoenix (14f + Flamethrower/Supernova) · 192-Particle Morph'
+                    : isPhoenix
+                      ? 'Baked Banks: Phoenix Idle (16f) · Flamethrower (12f) · Revive Supernova (12f) · Wing Blaze (12f) · Talon Cleave (12f)'
+                      : isKraken
+                        ? 'Baked Banks: Kraken Idle (16f) · Tentacle Lash (12f) · Barbed Sweep (12f) · Ink Spew (12f) · Maelstrom (12f) · Frame-Rigged Whiplash'
+                        : isHydra
+                          ? 'Baked Banks: Hydra Idle (16f) · Tri-Head Bite (12f) · Tail Cleave (12f) · Mire Split (12f) · Venom Deluge (12f)'
+                          : 'Baked Banks: Idle Wing Cycle (16f) · Talon Lunge (12f) · Gale Blast (12f) · Sky Dive (12f) · Roar Burst (10f)'}
         </span>
         <span>
           2× adaptive portrait &amp; landscape scaling · False Phoenix typewriter HUD · Click arena for SFX

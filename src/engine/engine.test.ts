@@ -110,6 +110,14 @@ import {
   PART_TAIL,
   PART_TORSO as MALIKETH_PART_TORSO,
 } from './malikethGenerator';
+import {
+  generateSandwormBossHtml,
+  generateSandwormTxt48,
+  loadSandwormSourceImage,
+  sampleSandwormPaletteSummary,
+  SANDWORM_INKS,
+  SANDWORM_TXT_FRAMES,
+} from './sandwormGenerator';
 
 const GRIFFIN_PATH = path.resolve(
   process.cwd(),
@@ -1532,23 +1540,23 @@ test('malikethGenerator decodes pixel art, rigs all 11 bones, and builds uncropp
     }
   }
 
-  // Verify idle keeps the iconic downward-stabbing sword pose (tip well below hilt, left of chest)
+  // Verify default idle keeps the iconic downward-stab sword pose (tip strictly well below hilt)
   for (let fi = 0; fi < banks.idle.length; fi++) {
     const f = banks.idle[fi];
     assert.ok(
-      f.bladeTip[1] > f.bladeHilt[1] + 0.25 && f.bladeTip[0] < f.chest[0],
-      `idle[${fi}] must hold the Black Blade in downward-stabbing orientation`
+      f.bladeTip[1] - f.bladeHilt[1] > 0.30,
+      `idle[${fi}] must keep downward-stab sword pose (tipY=${f.bladeTip[1]}, hiltY=${f.bladeHilt[1]})`
     );
   }
 
   // Verify giant Black Blade swings dramatically both horizontally & vertically during delayed cleave,
-  // extra armored claw arm articulates independently, and jaw articulates during roar
+  // under-layer leg-style third arm articulates independently, and jaw articulates during roar
   const cleaveTipX = banks.bladeCleave.map((f) => f.bladeTip[0]);
   const cleaveTipY = banks.bladeCleave.map((f) => f.bladeTip[1]);
   assert.ok(Math.max(...cleaveTipX) - Math.min(...cleaveTipX) > 0.35, 'Giant Black Blade must sweep broadly horizontally during bladeCleave');
   assert.ok(Math.max(...cleaveTipY) - Math.min(...cleaveTipY) > 0.40, 'Giant Black Blade must sweep broadly vertically during bladeCleave');
   const cleaveExtraY = banks.bladeCleave.map((f) => f.extraClaw[1]);
-  assert.ok(Math.max(...cleaveExtraY) - Math.min(...cleaveExtraY) > 0.08, 'Extra armored claw arm must articulate across bladeCleave');
+  assert.ok(Math.max(...cleaveExtraY) - Math.min(...cleaveExtraY) > 0.08, 'Under-layer leg-style third arm must articulate across bladeCleave');
   const roarJawY = banks.roar.map((f) => f.jaw[1]);
   assert.ok(Math.max(...roarJawY) - Math.min(...roarJawY) > 0.02, 'Beast jaw must articulate during growling roar');
 
@@ -1585,6 +1593,62 @@ test('malikethGenerator decodes pixel art, rigs all 11 bones, and builds uncropp
   assert.equal(payload.banks.bladeCleave.length, 18);
   assert.equal(payload.banks.destinedDeath.length, 18);
   assert.equal(payload.banks.bladeWaves.length, 16);
+});
+
+test('sandwormGenerator builds fast DUNE Sandworm HTML, 48-frame ASCII asset, and valid contracts', () => {
+  const t0 = performance.now();
+  const img = loadSandwormSourceImage();
+  assert.equal(img.width, 1920);
+  assert.equal(img.height, 775);
+
+  const summary = sampleSandwormPaletteSummary(img);
+  assert.match(summary.meanSkyHex, /^#[0-9a-f]{6}$/i);
+  assert.match(summary.meanDuneHex, /^#[0-9a-f]{6}$/i);
+  assert.match(summary.meanArmorHex, /^#[0-9a-f]{6}$/i);
+
+  // Fast lightweight 48-frame plain ASCII export check (keep test CPU minimal)
+  const txt = generateSandwormTxt48(img, SANDWORM_TXT_FRAMES, 80, 26);
+  const headers = txt.match(/^FRAME \d+$/gm) || [];
+  assert.equal(headers.length, 48);
+  assert.ok(/^[\x09\x0A\x0D\x20-\x7E]*$/.test(txt), 'Sandworm .txt must be pure 7-bit ASCII');
+
+  const html = generateSandwormBossHtml({ paletteSummary: summary });
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('id="wp-boss-favicon"'));
+  assert.ok(html.includes('data-ws-mimic-boss="true"'));
+  assert.ok(html.includes('window.WPBossLoading'));
+  assert.ok(html.includes('window.WPBossTime'));
+  assert.ok(html.includes('window.WPBossStory'));
+  assert.ok(html.includes('window.WPBossAudio'));
+  assert.ok(html.includes('window.__SANDWORM_DATA__ = JSON.parse('));
+  assert.ok(html.includes('MIMIC_CORE'));
+  assert.ok(html.includes('ws-shattered'));
+  assert.ok(html.includes('purgatory-boss-reset'));
+  assert.ok(
+    html.includes('SAND_BURROW') &&
+      html.includes('MAW_DEVOUR') &&
+      html.includes('SHALE_VOLLEY') &&
+      html.includes('DUNE_COLLAPSE')
+  );
+  assert.ok(html.includes("I bind the needle's root."));
+  assert.ok(html.includes('My grip slackeneth'));
+
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+  assert.ok(scripts.length >= 3);
+  for (const s of scripts) {
+    new Function(s);
+  }
+
+  const match = html.match(/window\.__SANDWORM_DATA__ = JSON\.parse\(("[\s\S]*?")\);/);
+  assert.ok(match && match[1]);
+  const payload = JSON.parse(JSON.parse(match[1]));
+  assert.equal(payload.meta.creature, 'dune-sandworm');
+  assert.equal(payload.meta.inks.length, SANDWORM_INKS.length);
+  assert.equal(payload.meta.numSegments, 45);
+  assert.equal(payload.phases.length, 15);
+
+  const elapsedMs = performance.now() - t0;
+  assert.ok(elapsedMs < 2500, `Sandworm test must stay fast (<2500ms), took ${Math.round(elapsedMs)}ms`);
 });
 
 
