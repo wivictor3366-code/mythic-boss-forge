@@ -113,8 +113,7 @@ import {
 import {
   generateSandwormBossHtml,
   generateSandwormTxt48,
-  loadSandwormSourceImage,
-  sampleSandwormPaletteSummary,
+  renderLeviathanAsciiFrame,
   SANDWORM_INKS,
   SANDWORM_TXT_FRAMES,
 } from './sandwormGenerator';
@@ -1595,24 +1594,30 @@ test('malikethGenerator decodes pixel art, rigs all 11 bones, and builds uncropp
   assert.equal(payload.banks.bladeWaves.length, 16);
 });
 
-test('sandwormGenerator builds fast DUNE Sandworm HTML, 48-frame ASCII asset, and valid contracts', () => {
+test('sandwormGenerator builds fast pure-ASCII Depthkeeper Nidhogg HTML, multi-organ frames, and valid contracts', () => {
   const t0 = performance.now();
-  const img = loadSandwormSourceImage();
-  assert.equal(img.width, 1920);
-  assert.equal(img.height, 775);
 
-  const summary = sampleSandwormPaletteSummary(img);
-  assert.match(summary.meanSkyHex, /^#[0-9a-f]{6}$/i);
-  assert.match(summary.meanDuneHex, /^#[0-9a-f]{6}$/i);
-  assert.match(summary.meanArmorHex, /^#[0-9a-f]{6}$/i);
+  // Verify live multi-organ ASCII rasterizer produces crisp, genuinely animated 7-bit ASCII
+  const f0 = renderLeviathanAsciiFrame(0, 100, 44);
+  const fHalf = renderLeviathanAsciiFrame(0.5, 100, 44);
+  assert.equal(f0.cols, 100);
+  assert.equal(f0.rows, 44);
+  assert.equal(f0.lines.length, 44);
+  const s0 = f0.lines.join('\n');
+  const sHalf = fHalf.lines.join('\n');
+  assert.ok(/^[\x0A\x20-\x7E]*$/.test(s0), 'Leviathan ASCII frame must be pure 7-bit ASCII');
+  const nonSpace = s0.replace(/\s/g, '').length;
+  assert.ok(nonSpace > 600, `Expected rich ASCII silhouette (>600 glyphs), got ${nonSpace}`);
+  assert.notEqual(s0, sHalf, 'Independent multi-organ anatomy must animate across phases');
 
-  // Fast lightweight 48-frame plain ASCII export check (keep test CPU minimal)
-  const txt = generateSandwormTxt48(img, SANDWORM_TXT_FRAMES, 80, 26);
-  const headers = txt.match(/^FRAME \d+$/gm) || [];
-  assert.equal(headers.length, 48);
-  assert.ok(/^[\x09\x0A\x0D\x20-\x7E]*$/.test(txt), 'Sandworm .txt must be pure 7-bit ASCII');
+  // Lightweight .txt export check (fast & CPU-light, parses via parseGriffinTxt)
+  assert.equal(SANDWORM_TXT_FRAMES, 48);
+  const sampleTxt = generateSandwormTxt48(6, 92, 40);
+  const parsed = parseGriffinTxt(sampleTxt);
+  assert.equal(parsed.frames.length, 6);
+  assert.ok(/^[\x09\x0A\x0D\x20-\x7E]*$/.test(sampleTxt), 'Depthkeeper .txt must be pure 7-bit ASCII');
 
-  const html = generateSandwormBossHtml({ paletteSummary: summary });
+  const html = generateSandwormBossHtml();
   assert.ok(html.startsWith('<!DOCTYPE html>'));
   assert.ok(html.includes('id="wp-boss-favicon"'));
   assert.ok(html.includes('data-ws-mimic-boss="true"'));
@@ -1642,13 +1647,13 @@ test('sandwormGenerator builds fast DUNE Sandworm HTML, 48-frame ASCII asset, an
   const match = html.match(/window\.__SANDWORM_DATA__ = JSON\.parse\(("[\s\S]*?")\);/);
   assert.ok(match && match[1]);
   const payload = JSON.parse(JSON.parse(match[1]));
-  assert.equal(payload.meta.creature, 'dune-sandworm');
+  assert.equal(payload.meta.creature, 'depthkeeper-nidhogg');
   assert.equal(payload.meta.inks.length, SANDWORM_INKS.length);
-  assert.equal(payload.meta.numSegments, 45);
+  assert.equal(payload.meta.numSegments, 28);
   assert.equal(payload.phases.length, 15);
 
   const elapsedMs = performance.now() - t0;
-  assert.ok(elapsedMs < 2500, `Sandworm test must stay fast (<2500ms), took ${Math.round(elapsedMs)}ms`);
+  assert.ok(elapsedMs < 1500, `Sandworm test must stay fast (<1500ms), took ${Math.round(elapsedMs)}ms`);
 });
 
 

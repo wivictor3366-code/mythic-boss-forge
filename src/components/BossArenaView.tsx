@@ -290,7 +290,7 @@ export function BossArenaView({
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h1 className="font-display text-sm font-semibold text-[#F1F3F5]">
               {viewSandworm
-                ? 'Depthkeeper — Shai-Hulud (Dune Sandworm)'
+                ? 'Depthkeeper — Glass-Trench Nidhogg'
                 : viewBlackBlade
                   ? 'Maliketh — The Black Blade'
                   : viewVoidSeraph
@@ -303,7 +303,7 @@ export function BossArenaView({
             </h1>
             <span className="font-mono text-xs tabular-nums text-[#8E99AB]">
               {viewSandworm
-                ? '45 articulated segments · 198 radial baleen teeth · 16-ink Arrakis Sandstone palette · 48f .txt'
+                ? '156×66 live ASCII matrix · 4 splitting mandibles · 6 anchor cables · 28 spiny segments · 48f .txt'
                 : viewBlackBlade
                   ? '84 rigged ASCII frames · 192×68 grid · 11 skeletal bones · Giant Black Blade + Running Idle + Mane & Roar · 48f .txt'
                   : viewVoidSeraph
@@ -317,7 +317,7 @@ export function BossArenaView({
           </div>
           <p className="mt-0.5 text-xs text-[#8E99AB]">
             {viewSandworm
-              ? 'Colossal DUNE Sandworm merging the Depthkeeper multi-segment worm engine with Shai-Hulud sandstone ring armor, 3 staggered rings of 198 crystalline baleen teeth, cascading sand waterfalls, golden Arrakis dunes, Depthkeeper lore quotes, and locked-telegraph Sand Burrow, Maw Devour, Shale Volley, and Dune Collapse attacks.'
+              ? 'Original pure-ASCII Depthkeeper Leviathan rasterized live character-by-character: 4 hinged splitting armored jaws, 3 counter-rotating spiral bore-tooth rings, molten spice-fulgurite throat, 6 undulating glass-cyan anchor cables, 28 spiny claw-ribbed segments, forked scorpion-anchor tail, and locked-telegraph Sand Burrow, Maw Devour, Shale Volley, and Dune Collapse attacks.'
               : viewBlackBlade
                 ? 'Maliketh-inspired Black Blade encounter rigged across 11 skeletal layers from the pixel-art sprite: predatory 4-leg quadruped running idle, streaming silver mane & cape waves, hinged-jaw growling roar, and delayed-gratification giant Black Blade cleaves with golden dodge glints.'
                 : viewVoidSeraph
@@ -446,7 +446,7 @@ export function BossArenaView({
               }`}
             >
               <Waves className="h-3 w-3" aria-hidden="true" />
-              <span>Dune Sandworm</span>
+              <span>Depthkeeper</span>
             </button>
           </div>
 
@@ -651,26 +651,26 @@ export function BossArenaView({
 
         {showVisualsPanel && viewSandworm && (
           <aside
-            aria-label="Depthkeeper Shai-Hulud Dune Sandworm guide"
+            aria-label="Depthkeeper Glass-Trench Nidhogg guide"
             className="w-full border-t border-white/8 bg-[#101319] p-3.5 space-y-3 lg:w-[320px] lg:shrink-0 lg:border-t-0 lg:border-l lg:h-[640px] lg:overflow-y-auto"
           >
             <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[#F1F3F5]">
-              45-Segment Shai-Hulud
+              Glass-Trench Nidhogg (Pure ASCII)
             </h2>
             <p className="text-xs leading-relaxed text-[#9AA5B8]">
-              Fuses the articulated Depthkeeper multi-segment worm engine with the colossal DUNE Sandworm aesthetic: 3-lobe weathered sandstone carapace, 198 radial crystalline baleen teeth in 3 staggered rings, cascading ASCII sand waterfalls, and sunlit Arrakis dunes.
+              Every organ animates independently inside a live 156×66 upright ASCII Z-buffer: 4 splitting armored mandibles, 3 counter-rotating spiral bore-tooth rings, 6 glowing cyan anchor-cables, serrated dorsal fins, paddling ventral claws, and a forked barbed tail.
             </p>
             <div className="space-y-2 text-xs">
               <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
-                <div className="font-semibold text-[#FAF0D6]">Sand Burrow &amp; Maw Devour</div>
+                <div className="font-semibold text-[#5EE8F0]">Sand Burrow &amp; Maw Devour</div>
                 <p className="mt-1 text-[#9AA5B8]">
-                  Dives underground leaving glowing swirling sinkholes, locks an exact-radius breach crater with shrinking countdown ring before erupting, and lunges with a gaping baleen vortex cone pulling golden sand streams inward.
+                  Dives underground leaving swirling ASCII sinkholes, locks an exact-radius breach crater with shrinking countdown ring, and splits all 4 jaws wide while counter-rotating teeth drag glowing ASCII sand streams into its molten throat.
                 </p>
               </div>
               <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
-                <div className="font-semibold text-[#E7B368]">Shale Volley &amp; Dune Collapse</div>
+                <div className="font-semibold text-[#FFB24D]">Shale Volley &amp; Dune Collapse</div>
                 <p className="mt-1 text-[#9AA5B8]">
-                  Dual 360° sandstone shrapnel bursts launched strictly along locked telegraph rays, plus falling monolith slabs slamming into shrinking crater warnings with seismic dust plumes.
+                  Dual 360° ASCII shrapnel spear volleys launched strictly along locked telegraph rays, plus falling ASCII monolith slabs slamming into shrinking crater warnings.
                 </p>
               </div>
               <button
@@ -678,7 +678,7 @@ export function BossArenaView({
                 onClick={() => handleDownloadStaticFile('/assets/aistudio/dune_sandworm_48f.txt', 'dune_sandworm_48f.txt')}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-white/12 bg-[#181C24] px-3 py-2 text-xs font-medium text-[#D5DCE6] transition-colors hover:bg-[#222733]"
               >
-                <Download className="h-3.5 w-3.5 text-[#E7B368]" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5 text-[#5EE8F0]" aria-hidden="true" />
                 <span>Download 48-Frame ASCII .txt</span>
               </button>
             </div>
@@ -1020,7 +1020,7 @@ export function BossArenaView({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 bg-[#101319] px-4 py-2.5 text-[11px] text-[#8E99AB]">
         <span className="font-mono tabular-nums">
           {viewSandworm
-            ? 'Depthkeeper Sandworm: 45 Articulated Segments · 6 Baleen Maw States · 4 Armor-Ring Variants · Sand Burrow + Maw Devour + Shale Volley + Dune Collapse'
+            ? 'Depthkeeper Nidhogg: 156×66 Live Pure-ASCII Matrix · 4 Splitting Jaws · 6 Anchor Cables · 28 Spiny Segments · Sand Burrow + Maw Devour + Shale Volley + Dune Collapse'
             : viewBlackBlade
               ? 'Black Blade Banks: Running Idle (16f) · Growling Roar (16f) · 2.5D Delayed Cleave (18f) · Destined Death (18f) · Blade Waves (16f)'
               : viewVoidSeraph

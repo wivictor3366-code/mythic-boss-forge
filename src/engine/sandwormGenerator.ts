@@ -1,231 +1,440 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { escapeHtmlText, safeJsonForScriptTag } from './bossHtmlGenerator';
-import { decodePngRgb, type DecodedRgbImage } from './voidSeraphGenerator';
 
 /**
- * 16-ink Arrakis Sandstone & Shai-Hulud palette sampled from `image_76568c05.png`:
- * 0..4  : Abyssal maw throat -> burnt umber crevice -> weathered dark shale
- * 5..9  : Mid sandstone ring armor -> warm ochre -> sunlit ridge bone
- * 10..12: Sun-bleached crystalline baleen teeth & dust-capped lip highlights
- * 13..15: Cascading golden sand waterfalls & deep spice-amber inner ember glow
+ * 16-ink Glass-Trench Nidhogg palette (original Dune × Depthkeeper fusion):
+ * 0..5  : Deep volcanic sandstone shadow -> weathered ochre -> sunlit desert bone ridge
+ * 6..8  : Sun-bleached crystalline bore-teeth & razor fang highlights
+ * 9..11 : Fulgurite glass-cyan trench cables, resonance frills & bioluminescent rib-vents
+ * 12..15: Molten spice-amber furnace throat, hazard fissure glow & incandescent core glints
  */
 export const SANDWORM_INKS: readonly string[] = [
-  '#060403', // 0: abyssal void throat
-  '#1C110A', // 1: deep maw shadow
-  '#3A2416', // 2: burnt umber plate crevice
-  '#5A3923', // 3: dark weathered sandstone
-  '#7A5032', // 4: shadow carapace plate
-  '#9A6943', // 5: core ochre armor
-  '#B88456', // 6: warm Arrakis sandstone
-  '#CFA06C', // 7: sunlit mid-plate ridge
-  '#E3BD87', // 8: dusty dune-gold crest
-  '#F2D9AA', // 9: bleached lip rim highlight
-  '#B8A182', // 10: inner baleen tooth root
-  '#DFC9A4', // 11: mid crystalline baleen tooth
-  '#FAF0D6', // 12: bright needle tooth tip / rim glint
-  '#E7B368', // 13: cascading sand waterfall stream
-  '#FF8E2B', // 14: deep spice-amber warning / fissure glow
-  '#FFD166', // 15: incandescent sand-core ember / glint
-];
+  '#3D2516', // 0: deep crevice sandstone shadow
+  '#633C22', // 1: dark shale carapace
+  '#8C5934', // 2: weathered Arrakis sandstone
+  '#B57D4C', // 3: warm sunlit sandstone plate
+  '#D9A86C', // 4: bright dune-gold ridge crest
+  '#F2D6A2', // 5: sun-bleached carapace highlight
+  '#BFA98A', // 6: inner bore-tooth root
+  '#E5D4B3', // 7: crystalline tooth body
+  '#FFF8E7', // 8: razor ivory fang tip / specular glint
+  '#1C7C8C', // 9: dark fulgurite trench cable
+  '#2FD4DF', // 10: luminous fulgurite cyan frill / seam
+  '#A6FFF8', // 11: incandescent glass-lightning arc
+  '#A84312', // 12: deep molten ash ember
+  '#E86F1C', // 13: glowing spice-furnace fissure
+  '#FFA938', // 14: blazing amber vortex / sand spark
+  '#FFE999', // 15: white-hot furnace throat core
+] as const;
 
-export const SANDWORM_TXT_COLS = 152;
-export const SANDWORM_TXT_ROWS = 54;
+export const SANDWORM_TXT_COLS = 136;
+export const SANDWORM_TXT_ROWS = 62;
 export const SANDWORM_TXT_FRAMES = 48;
 
-export interface SandwormPaletteSummary {
-  width: number;
-  height: number;
-  meanSkyHex: string;
-  meanDuneHex: string;
-  meanArmorHex: string;
+export interface LeviathanAsciiFrame {
+  cols: number;
+  rows: number;
+  lines: string[];
+  inkCodes: Uint8Array;
+  nonSpaceCount: number;
 }
 
-const DEFAULT_SANDWORM_IMAGE = path.resolve(
-  process.cwd(),
-  'public/assets/aistudio/image_76568c05.png'
-);
+const DENSITY_RAMP = ".,:;~-+*=!?/\\|()<>[]{}cszxoLCVYAZUOKRXHN%$8BQWM&#@";
 
-function rgbToHex(r: number, g: number, b: number): string {
-  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-  return (
-    '#' +
-    clamp(r).toString(16).padStart(2, '0') +
-    clamp(g).toString(16).padStart(2, '0') +
-    clamp(b).toString(16).padStart(2, '0')
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function hash2(a: number, b: number): number {
+  const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+
+function pickDensityChar(shade: number): string {
+  const idx = Math.max(
+    0,
+    Math.min(DENSITY_RAMP.length - 1, Math.round(clamp01(shade) * (DENSITY_RAMP.length - 1)))
   );
+  return DENSITY_RAMP[idx];
+}
+
+function pickContourChar(nx: number, ny: number, shade: number): string {
+  const ang = Math.atan2(ny, nx);
+  const tan = ((ang + Math.PI * 0.5) % Math.PI + Math.PI) % Math.PI;
+  if (shade < 0.28) {
+    if (tan < 0.3 || tan > Math.PI - 0.3) return '~';
+    if (tan < 1.15) return '`';
+    if (tan < 1.95) return ':';
+    return "'";
+  }
+  if (tan < 0.25 || tan > Math.PI - 0.25) return shade > 0.65 ? '=' : '-';
+  if (tan < 0.92) return '\\';
+  if (tan < 1.32) return shade > 0.55 ? ')' : '|';
+  if (tan < 1.82) return '|';
+  if (tan < 2.22) return shade > 0.55 ? '(' : '|';
+  return '/';
 }
 
 /**
- * Loads the reference Dune Sandworm PNG using the shared pure-Node RGB decoder.
+ * Pure-TypeScript multi-organ ASCII rasterizer for the 48-frame `.txt` export.
+ * Renders the original **Glass-Trench Nidhogg** (4 hinged splitting jaw-petals,
+ * 3 counter-rotating bore-tooth rings, 6 waving anchor-cables, 26 undulating
+ * armored spine segments with serrated dorsal fins & ventral digging claws,
+ * and cascading sandfalls) strictly in crisp 7-bit ASCII characters — matching
+ * the exact art direction & `--- <n>` format of the other master boss `.txt`s.
  */
-export function loadSandwormSourceImage(
-  imagePath: string = DEFAULT_SANDWORM_IMAGE
-): DecodedRgbImage {
-  return decodePngRgb(fs.readFileSync(imagePath));
-}
+export function renderLeviathanAsciiFrame(
+  phase: number,
+  cols: number = SANDWORM_TXT_COLS,
+  rows: number = SANDWORM_TXT_ROWS
+): LeviathanAsciiFrame {
+  const total = cols * rows;
+  const chars = new Array<string>(total).fill(' ');
+  const inks = new Uint8Array(total).fill(255);
+  const zBuf = new Float32Array(total).fill(-1e9);
 
-/**
- * Samples representative horizon, dune, and carapace tones directly from the PNG.
- */
-export function sampleSandwormPaletteSummary(
-  image: DecodedRgbImage
-): SandwormPaletteSummary {
-  const avgRegion = (x0: number, y0: number, x1: number, y1: number) => {
-    const sx0 = Math.max(0, Math.floor(x0 * image.width));
-    const sy0 = Math.max(0, Math.floor(y0 * image.height));
-    const sx1 = Math.min(image.width, Math.ceil(x1 * image.width));
-    const sy1 = Math.min(image.height, Math.ceil(y1 * image.height));
-    let r = 0;
-    let g = 0;
-    let b = 0;
-    let n = 0;
-    const step = 4;
-    for (let y = sy0; y < sy1; y += step) {
-      for (let x = sx0; x < sx1; x += step) {
-        const i = (y * image.width + x) * 3;
-        r += image.rgb[i];
-        g += image.rgb[i + 1];
-        b += image.rgb[i + 2];
-        n++;
+  // Character aspect ratio correction (monospace cells are ~2x taller than wide)
+  const ASPECT = 0.52;
+  const tau = phase * Math.PI * 2;
+  const jawOpen = 0.32 + 0.56 * (0.5 + 0.5 * Math.sin(tau));
+  const enraged = jawOpen > 0.62 ? (jawOpen - 0.62) / 0.26 : 0;
+
+  const plot = (c: number, r: number, ch: string, ink: number, z: number) => {
+    const ic = Math.round(c);
+    const ir = Math.round(r);
+    if (ic < 1 || ic >= cols - 1 || ir < 1 || ir >= rows - 1) return;
+    const idx = ir * cols + ic;
+    if (z >= zBuf[idx]) {
+      zBuf[idx] = z;
+      chars[idx] = ch;
+      inks[idx] = ink;
+    }
+  };
+
+  // Build 26-segment graceful sweeping S-coil spine (never bunched into a blob)
+  const NUM_SEGS = 26;
+  const spine: Array<{ x: number; y: number; ang: number; rad: number; z: number }> = [];
+  const headX = cols * 0.25 + Math.cos(tau) * 2.0;
+  const headY = rows * 0.44 + Math.sin(tau * 2) * 1.6;
+
+  for (let i = 0; i < NUM_SEGS; i++) {
+    const u = i / (NUM_SEGS - 1);
+    const wave = Math.sin(u * Math.PI * 2.1 - tau) * (4.5 + u * 6.0);
+    const arch = Math.sin(u * Math.PI * 1.45) * -13.0;
+    const sx = headX + u * cols * 0.64 + Math.sin(u * Math.PI * 2.0) * 5.0;
+    const sy = headY + arch + wave * 0.52 + u * 9.5;
+    const breath = 1 + 0.08 * Math.sin(tau * 2 - i * 0.55);
+    const rad = (5.4 * (1 - u * 0.70) + 1.4) * breath;
+    const depth = 100 - i * 2.6 + Math.cos(u * Math.PI * 2.1 - tau) * 5;
+    spine.push({ x: sx, y: sy, ang: 0, rad, z: depth });
+  }
+  for (let i = 0; i < NUM_SEGS; i++) {
+    const prev = spine[Math.max(0, i - 1)];
+    const next = spine[Math.min(NUM_SEGS - 1, i + 1)];
+    spine[i].ang = Math.atan2(prev.y - next.y, prev.x - next.x);
+  }
+
+  const dirGlyph = (dx: number, dy: number): string => {
+    const adx = Math.abs(dx * ASPECT);
+    const ady = Math.abs(dy);
+    if (adx > ady * 2.1) return '-';
+    if (ady > adx * 2.1) return '|';
+    return dx * dy > 0 ? '\\' : '/';
+  };
+
+  // 1. Subtle ASCII dune floor ripples under the coils
+  for (let c = 3; c < cols - 3; c++) {
+    const ridge1 = Math.round(rows * 0.86 + Math.sin(c * 0.09 + tau) * 1.6);
+    const ridge2 = Math.round(rows * 0.93 + Math.cos(c * 0.07 - tau) * 1.2);
+    if ((c + Math.floor(phase * 24)) % 3 !== 0) {
+      plot(c, ridge1, c % 5 === 0 ? '~' : '-', 1, -100);
+    }
+    if ((c + Math.floor(phase * 16)) % 4 === 0) {
+      plot(c, ridge2, '.', 0, -100);
+    }
+  }
+
+  // 2. Render 26 articulated armored body segments back-to-front with crisp inter-plate joints
+  for (let i = NUM_SEGS - 1; i >= 1; i--) {
+    const seg = spine[i];
+    const rx = seg.rad / ASPECT;
+    const ry = seg.rad;
+    const cMin = Math.max(1, Math.floor(seg.x - rx - 2));
+    const cMax = Math.min(cols - 2, Math.ceil(seg.x + rx + 2));
+    const rMin = Math.max(1, Math.floor(seg.y - ry - 2));
+    const rMax = Math.min(rows - 2, Math.ceil(seg.y + ry + 2));
+
+    for (let r = rMin; r <= rMax; r++) {
+      for (let c = cMin; c <= cMax; c++) {
+        const dx = (c - seg.x) * ASPECT;
+        const dy = r - seg.y;
+        const dist = Math.hypot(dx, dy);
+        const normR = dist / Math.max(0.8, seg.rad);
+        const localAng = Math.atan2(dy, dx);
+        const scallop = 0.08 * Math.cos(localAng * 6 + i * 0.7);
+        if (normR > 1.0 + scallop) continue;
+
+        const nx = dx / Math.max(0.8, seg.rad);
+        const ny = dy / Math.max(0.8, seg.rad);
+        const nz = Math.sqrt(Math.max(0.02, 1 - Math.min(0.98, normR * normR)));
+        const light = clamp01(-nx * 0.35 - ny * 0.65 + nz * 0.65);
+        const jointRing = normR > 0.72 && normR < 0.85;
+        const vent = i % 2 === 0 && normR > 0.42 && normR < 0.72 && Math.abs(ny) < 0.32;
+        const rim = normR >= 0.85;
+
+        let ch: string;
+        let ink: number;
+        if (vent) {
+          const pulse = 0.5 + 0.5 * Math.sin(tau * 2 - i * 0.65);
+          ch = pulse > 0.52 ? '*' : '=';
+          ink = enraged > 0.35 ? 14 : pulse > 0.52 ? 11 : 10;
+        } else if (rim) {
+          ch = pickContourChar(nx, ny, light);
+          ink = light > 0.68 ? 5 : light > 0.42 ? 3 : 1;
+        } else if (jointRing) {
+          ch = ':';
+          ink = 0;
+        } else {
+          const tex = (hash2(c + i * 3, r) - 0.5) * 0.14;
+          const shade = clamp01(light + tex);
+          ch = pickDensityChar(0.20 + shade * 0.76);
+          ink = shade > 0.80 ? 5 : shade > 0.62 ? 4 : shade > 0.44 ? 3 : shade > 0.28 ? 2 : 1;
+        }
+        plot(c, r, ch, ink, seg.z + nz * 2.2);
       }
     }
-    return n > 0 ? rgbToHex(r / n, g / n, b / n) : '#C99252';
-  };
 
-  return {
-    width: image.width,
-    height: image.height,
-    meanSkyHex: avgRegion(0.05, 0.04, 0.35, 0.2),
-    meanDuneHex: avgRegion(0.65, 0.65, 0.95, 0.95),
-    meanArmorHex: avgRegion(0.45, 0.22, 0.65, 0.6),
-  };
+    // Continuous Sculpted Dorsal Fin-Spines riding the upper ridge
+    const finLen = seg.rad * (0.78 + 0.24 * Math.sin(tau * 2 - i * 0.5));
+    const finAng = seg.ang - Math.PI * 0.5;
+    const finSteps = Math.max(4, Math.round(finLen * 2.2));
+    for (let s = 1; s <= finSteps; s++) {
+      const ft = s / finSteps;
+      const fx = seg.x + (Math.cos(finAng) * (seg.rad * 0.88 + ft * finLen)) / ASPECT;
+      const fy = seg.y + Math.sin(finAng) * (seg.rad * 0.88 + ft * finLen);
+      const ch = s === finSteps ? '^' : dirGlyph(Math.cos(finAng) / ASPECT, Math.sin(finAng));
+      plot(fx, fy, ch, ft > 0.65 ? (enraged > 0.3 ? 14 : 11) : 4, seg.z + 1.4);
+    }
+
+    // Continuous Articulated Ventral Digging-Claws paddling along the belly
+    if (i % 2 === 1 && i < NUM_SEGS - 3) {
+      const clawPhase = Math.sin(tau * 2 - i * 0.75) * 0.42;
+      const cAng = seg.ang + Math.PI * 0.5 + clawPhase;
+      for (let k = 1; k <= 6; k++) {
+        const kt = k / 6;
+        const cx = seg.x + (Math.cos(cAng) * (seg.rad * 0.88 + kt * 3.4)) / ASPECT;
+        const cy = seg.y + Math.sin(cAng) * (seg.rad * 0.88 + kt * 3.4);
+        const ch = k === 6 ? '>' : dirGlyph(Math.cos(cAng) / ASPECT, Math.sin(cAng));
+        plot(cx, cy, ch, k >= 5 ? 8 : 3, seg.z - 0.5);
+      }
+    }
+  }
+
+  // Forked Barbed Scorpion-Anchor Tail
+  const tail = spine[NUM_SEGS - 1];
+  for (let fork = -1; fork <= 1; fork += 2) {
+    const fAng = tail.ang + Math.PI + fork * (0.44 + 0.16 * Math.sin(tau * 2));
+    for (let s = 1; s <= 10; s++) {
+      const d = s * 0.75;
+      const tx = tail.x + (Math.cos(fAng) * d) / ASPECT;
+      const ty = tail.y + Math.sin(fAng) * d;
+      plot(tx, ty, s === 10 ? (fork < 0 ? '^' : 'v') : dirGlyph(Math.cos(fAng) / ASPECT, Math.sin(fAng)), s >= 8 ? 11 : 10, tail.z + 1);
+    }
+  }
+
+  // 3. 6 Continuous Depthkeeper Anchor-Cables & Fulgurite Resonance Frills off the collar
+  const neck = spine[2];
+  for (let strand = 0; strand < 6; strand++) {
+    const side = strand < 3 ? -1 : 1;
+    const idxInSide = strand % 3;
+    const baseAng = neck.ang + Math.PI + side * (0.44 + idxInSide * 0.34);
+    const cableLen = 13 + idxInSide * 4;
+    const steps = Math.round(cableLen * 2.4);
+    let prevX = neck.x + (Math.cos(baseAng) * neck.rad * 0.85) / ASPECT;
+    let prevY = neck.y + Math.sin(baseAng) * neck.rad * 0.85;
+    for (let step = 1; step <= steps; step++) {
+      const u = step / steps;
+      const dist = neck.rad * 0.85 + u * cableLen;
+      const whip = Math.sin(u * 4.4 - tau * 2 + strand * 1.1) * (0.8 + u * 3.8);
+      const sx = neck.x + (Math.cos(baseAng) * dist - Math.sin(baseAng) * whip) / ASPECT;
+      const sy = neck.y + Math.sin(baseAng) * dist + Math.cos(baseAng) * whip;
+      const isHook = step === steps;
+      const isNode = step % 7 === 0;
+      const ch = isHook ? (side < 0 ? 'J' : 'L') : isNode ? '*' : dirGlyph(sx - prevX, sy - prevY);
+      const ink = isHook ? 8 : isNode ? 11 : strand % 2 === 0 ? 10 : 9;
+      plot(sx, sy, ch, ink, neck.z + (side < 0 ? 5 : -4));
+      prevX = sx;
+      prevY = sy;
+    }
+  }
+
+  // 4. Inner Counter-Rotating Spiral Bore-Maw & Fulgurite Furnace Throat (Head Core)
+  const head = spine[0];
+  const mawRad = 5.8 + jawOpen * 2.6;
+  const rxHead = mawRad / ASPECT;
+  for (let r = Math.floor(head.y - mawRad - 2); r <= Math.ceil(head.y + mawRad + 2); r++) {
+    for (let c = Math.floor(head.x - rxHead - 2); c <= Math.ceil(head.x + rxHead + 2); c++) {
+      const dx = (c - head.x) * ASPECT;
+      const dy = r - head.y;
+      const dist = Math.hypot(dx, dy);
+      const nr = dist / mawRad;
+      if (nr > 1.0) continue;
+      const ang = Math.atan2(dy, dx);
+
+      if (nr < 0.34) {
+        const swirl = Math.sin(ang * 4 - tau * 3 + nr * 8);
+        const ch = nr < 0.16 ? '@' : swirl > 0.25 ? '*' : ':';
+        const ink = nr < 0.18 ? 15 : swirl > 0.25 ? 14 : 12;
+        plot(c, r, ch, ink, 220);
+      } else {
+        const ring = nr < 0.56 ? 0 : nr < 0.79 ? 1 : 2;
+        const spin = ring === 1 ? -tau * 2 : tau * 2;
+        const teethFreq = ring === 0 ? 10 : ring === 1 ? 16 : 22;
+        const toothWave = Math.sin(ang * teethFreq + spin + nr * 3.0);
+        if (toothWave > 0.10) {
+          const deg = ((ang * 180) / Math.PI + 360) % 180;
+          const ch =
+            deg < 24 || deg > 156 ? '-' : deg < 66 ? '\\' : deg < 114 ? '|' : '/';
+          const ink = ring === 2 ? 11 : ring === 1 ? 8 : 14;
+          plot(c, r, ch, ink, 224 + ring);
+        } else {
+          // Dark obsidian gap so spinning teeth pop crisply!
+          plot(c, r, ' ', 0, 221);
+        }
+      }
+    }
+  }
+
+  // 5. Four Long Curved Scissor-Blade Splitting Armored Mandibles (Quad-Jaw Crown!)
+  const petalAngles = [
+    -Math.PI * 0.75,
+    -Math.PI * 0.25,
+    Math.PI * 0.25,
+    Math.PI * 0.75,
+  ];
+  petalAngles.forEach((baseA, pIdx) => {
+    const spreadDist = 4.6 + jawOpen * 4.4;
+    const flutter = Math.sin(tau * 2 + pIdx * 1.57) * 0.08;
+    const a = baseA + flutter;
+    const px = head.x + (Math.cos(a) * spreadDist) / ASPECT;
+    const py = head.y + Math.sin(a) * spreadDist;
+    const pLen = 6.8;
+    const pWid = 3.2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+
+    for (let u = -pLen; u <= pLen; u += 0.5) {
+      const taper = 1 - Math.pow(Math.abs(u / pLen), 1.25) * 0.80;
+      const hw = pWid * taper;
+      const bend = (u / pLen) * (u / pLen) * 1.15 * (pIdx % 2 === 0 ? 1 : -1);
+      for (let v = -hw; v <= hw; v += 0.5) {
+        const lx = u * ca - (v + bend) * sa;
+        const ly = u * sa + (v + bend) * ca;
+        const gc = px + lx / ASPECT;
+        const gr = py + ly;
+        const edge = Math.abs(v) > hw * 0.65 || Math.abs(u) > pLen * 0.82;
+        const innerFang = u < -pLen * 0.32 && Math.abs(v) < hw * 0.88;
+        const rune = Math.abs(v) < 0.55 && Math.abs(u) < pLen * 0.58;
+        const light = clamp01(0.65 - ly * 0.08 - lx * 0.04);
+
+        let ch: string;
+        let ink: number;
+        if (innerFang) {
+          ch = Math.abs(ca) > Math.abs(sa) ? (ca > 0 ? '<' : '>') : (sa > 0 ? '^' : 'v');
+          ink = 8;
+        } else if (rune) {
+          ch = enraged > 0.35 ? '*' : '=';
+          ink = enraged > 0.35 ? 14 : 11;
+        } else if (edge) {
+          ch = pickContourChar(lx, ly, light);
+          ink = light > 0.58 ? 5 : 3;
+        } else {
+          ch = pickDensityChar(0.30 + light * 0.62);
+          ink = light > 0.72 ? 5 : light > 0.52 ? 4 : light > 0.34 ? 3 : 2;
+        }
+        plot(gc, gr, ch, ink, 240 + (innerFang ? 6 : 0));
+      }
+    }
+  });
+
+  // 6. Cascading Pure-ASCII Sand & Fulgurite Ash Waterfalls pouring from the lower jaws
+  const sandGlyphs = [':', '.', ';', '|', ',', "'"];
+  for (let s = 0; s < 28; s++) {
+    const streamX = head.x - 10 + (s / 27) * 20 + Math.sin(s * 1.9 + tau) * 1.2;
+    const fallOffset = ((phase * 28 + s * 3.7) % 18);
+    const streamY = head.y + 6 + fallOffset;
+    if (streamY < rows - 2) {
+      plot(
+        streamX,
+        streamY,
+        sandGlyphs[(s + Math.floor(phase * 48)) % sandGlyphs.length],
+        s % 5 === 0 ? 14 : 4,
+        255
+      );
+    }
+  }
+
+  // Pack rows & count glyphs
+  const lines: string[] = [];
+  let nonSpaceCount = 0;
+  for (let r = 0; r < rows; r++) {
+    let rowStr = '';
+    for (let c = 0; c < cols; c++) {
+      const ch = chars[r * cols + c];
+      if (ch !== ' ') nonSpaceCount++;
+      rowStr += ch;
+    }
+    lines.push(rowStr);
+  }
+
+  return { cols, rows, lines, inkCodes: inks, nonSpaceCount };
 }
 
 /**
- * Generates a lightweight 48-frame pure-7-bit-ASCII breach asset directly from
- * `image_76568c05.png` with subtle cascading sandfall & billowing dust shimmer.
+ * Generates the 48-frame pure-7-bit-ASCII `.txt` asset (`--- 0` .. `--- 47`,
+ * fully compatible with `parseGriffinTxt` and stylized identically to the other
+ * master boss `.txt` sprites).
  */
 export function generateSandwormTxt48(
-  image: DecodedRgbImage,
   frameCount: number = SANDWORM_TXT_FRAMES,
   cols: number = SANDWORM_TXT_COLS,
   rows: number = SANDWORM_TXT_ROWS
 ): string {
-  // Ordered dark-to-bright so deep abyssal maw & crevices stay dense while sunlit sky clears cleanly.
-  const ramp = '@#W$9876543210?!abc;:+=-,._ ';
-  const baseLum = new Float32Array(cols * rows);
-  const baseEdge = new Float32Array(cols * rows);
-
-  // Sample average luminance per ASCII cell directly from the RGB buffer (single fast pass).
-  for (let r = 0; r < rows; r++) {
-    const sy0 = Math.floor((r / rows) * image.height);
-    const sy1 = Math.max(sy0 + 1, Math.floor(((r + 1) / rows) * image.height));
-    for (let c = 0; c < cols; c++) {
-      const sx0 = Math.floor((c / cols) * image.width);
-      const sx1 = Math.max(sx0 + 1, Math.floor(((c + 1) / cols) * image.width));
-      let sum = 0;
-      let count = 0;
-      // Stride sampling keeps runtime super fast (~5ms total for 152x54).
-      const yStep = Math.max(1, Math.floor((sy1 - sy0) / 3));
-      const xStep = Math.max(1, Math.floor((sx1 - sx0) / 3));
-      for (let y = sy0; y < sy1; y += yStep) {
-        for (let x = sx0; x < sx1; x += xStep) {
-          const idx = (y * image.width + x) * 3;
-          const lum =
-            (0.299 * image.rgb[idx] +
-              0.587 * image.rgb[idx + 1] +
-              0.114 * image.rgb[idx + 2]) /
-            255;
-          sum += lum;
-          count++;
-        }
-      }
-      baseLum[r * cols + c] = count > 0 ? sum / count : 0.9;
-    }
-  }
-
-  for (let r = 1; r < rows - 1; r++) {
-    for (let c = 1; c < cols - 1; c++) {
-      const gx = baseLum[r * cols + (c + 1)] - baseLum[r * cols + (c - 1)];
-      const gy = baseLum[(r + 1) * cols + c] - baseLum[(r - 1) * cols + c];
-      baseEdge[r * cols + c] = Math.min(1, Math.hypot(gx, gy) * 2.4);
-    }
-  }
-
-  const out: string[] = [];
+  const blocks: string[] = [];
   for (let f = 0; f < frameCount; f++) {
-    const phase = (f / frameCount) * Math.PI * 2;
-    out.push(`FRAME ${f}`);
-    for (let r = 0; r < rows; r++) {
-      const ny = r / rows;
-      let rowStr = '';
-      for (let c = 0; c < cols; c++) {
-        const nx = c / cols;
-        const idx = r * cols + c;
-        let lum = baseLum[idx];
-        const edge = baseEdge[idx];
-
-        // Subtle falling sand stream shimmer under the gaping maw & neck rim
-        const inSandFall =
-          nx > 0.28 && nx < 0.72 && ny > 0.42 && ny < 0.96;
-        if (inSandFall) {
-          const stream = Math.sin(c * 1.4 - f * 0.55) * Math.cos(r * 0.45 - f * 0.9);
-          if (stream > 0.78 && edge < 0.28) {
-            rowStr += stream > 0.91 ? ':' : '.';
-            continue;
-          }
-        }
-
-        // Gentle wind-borne golden dust drift across sunlit sky upper band
-        if (ny < 0.34 && lum > 0.86) {
-          const w = Math.sin(c * 0.19 - phase * 2 + r * 0.43);
-          rowStr += w > 0.965 ? '.' : ' ';
-          continue;
-        }
-
-        // Emphasize crisp geological armor ridges & radial baleen teeth contrast
-        const contrasted = Math.max(
-          0,
-          Math.min(1, (lum - 0.5) * 1.18 + 0.5 - edge * 0.28)
-        );
-        const charIdx = Math.max(
-          0,
-          Math.min(ramp.length - 1, Math.round(contrasted * (ramp.length - 1)))
-        );
-        rowStr += ramp[charIdx];
-      }
-      out.push(rowStr);
-    }
-    if (f < frameCount - 1) out.push('');
+    const frame = renderLeviathanAsciiFrame(f / frameCount, cols, rows);
+    blocks.push(`--- ${f}\n${frame.lines.join('\n')}`);
   }
-
-  return out.join('\n') + '\n';
+  return blocks.join('\n') + '\n';
 }
 
 export interface GenerateSandwormHtmlOptions {
   bossTitle?: string;
   bossSubtitle?: string;
-  paletteSummary?: SandwormPaletteSummary;
 }
 
 /**
  * Emits standalone `Depthkeeper_Sandworm.html`:
- * - Fast startup (procedural 3D ASCII head maw + 4 armored ring segment sprites baked in <120ms)
- * - 100x detailed DUNE Sandworm (Shai-Hulud): 160+ radial crystalline baleen teeth in 3 staggered rings,
- *   3-lobe weathered sandstone lip carapace, 45 articulated body segments along `pathHistory`,
- *   live cascading ASCII sand waterfalls, sunlit Arrakis dune sky + subtle Depthkeeper trench grid
- * - All 4 Depthkeeper attacks upgraded with locked single-source-of-truth telegraphs:
+ * - **Zero solid painted shapes / zero rotated chunks**: renders the entire boss,
+ *   sandfalls, sinkholes, dune ridges, and attacks onto a unified, razor-sharp
+ *   upright monospace ASCII character grid (`156 × 66`) at 60 FPS!
+ * - **Creative Original Boss**: *Depthkeeper — Glass-Trench Nidhogg*, featuring:
+ *   4 independently hinged splitting mandible petals, 3 counter-rotating spiral
+ *   bore-tooth rings around a molten spice-fulgurite throat, 6 independently
+ *   whipping Depthkeeper anchor-cables, 28 peristaltic armored spine segments
+ *   with dorsal fin-spines, paddling ventral digging-claws, pulsing fulgurite
+ *   rib-vents, and a forked barbed stinger-tail.
+ * - **All 4 Upgraded Depthkeeper Attacks + Locked Telegraphs**:
  *   `SAND_BURROW`, `MAW_DEVOUR`, `SHALE_VOLLEY`, `DUNE_COLLAPSE`
- * - Full `WPBossStory` lore HUD with all 15 original Depthkeeper quotes, `WPBossLoading`,
- *   `WPBossTime`, lightweight procedural Web Audio `WPBossAudio`, `ws-shattered`, `MIMIC_CORE`,
- *   and `BOSS_ARENA_CMD` messaging.
+ * - **Full Purgatory / Depthkeeper Contracts**:
+ *   15 original Depthkeeper lore quotes in `WPBossStory`, `WPBossLoading`,
+ *   `WPBossTime`, procedural Web Audio `WPBossAudio`, `ws-shattered`, `MIMIC_CORE`,
+ *   `purgatory-boss-reset`, and `BOSS_ARENA_CMD`.
  */
 export function generateSandwormBossHtml(
   options: GenerateSandwormHtmlOptions = {}
 ): string {
-  const title = options.bossTitle ?? 'Depthkeeper — Shai-Hulud';
-  const subtitle = options.bossSubtitle ?? 'Dune Sandworm of the Trench Root';
+  const title = options.bossTitle ?? 'Depthkeeper — Glass-Trench Nidhogg';
+  const subtitle = options.bossSubtitle ?? 'Four-Jawed Dune-Anchor Leviathan';
   const safeTitle = escapeHtmlText(title);
   const safeSubtitle = escapeHtmlText(subtitle);
 
@@ -235,90 +444,90 @@ export function generateSandwormBossHtml(
       text: '"No hell lieth down here—only packed ash and cable."',
       pattern: 'gear_spit',
       cooldown: 6.0,
-      speed: 0.55,
+      speed: 0.65,
     },
     {
       time: 30,
       text: '"I coil fast lest the whole shell bleed dry."',
       pattern: 'devour',
-      cooldown: 7.5,
-      speed: 0.65,
+      cooldown: 7.2,
+      speed: 0.75,
     },
     {
       time: 60,
       text: '"Thou diggest toward ruin with thy blind blade."',
       pattern: 'burrow',
-      cooldown: 9.0,
-      speed: 0.78,
+      cooldown: 8.5,
+      speed: 0.85,
     },
     {
       time: 90,
       text: '"Hear the stone groan beneath my armored rings."',
       pattern: 'block_drop',
       cooldown: 5.0,
-      speed: 0.9,
+      speed: 0.95,
     },
     {
       time: 120,
       text: '"Even the deep trench dreadeth what lieth beyond."',
       pattern: 'gear_spit',
-      cooldown: 4.0,
-      speed: 1.0,
+      cooldown: 4.2,
+      speed: 1.05,
     },
     {
       time: 150,
       text: '"Begone! Stir not the anchor of Parataios!"',
       pattern: 'devour',
-      cooldown: 6.8,
-      speed: 1.12,
+      cooldown: 6.5,
+      speed: 1.15,
     },
     {
       time: 180,
       text: '"Khh! Thou chipped my buried sheath!"',
       pattern: 'burrow',
-      cooldown: 7.6,
+      cooldown: 7.4,
       speed: 1.25,
     },
     {
       time: 210,
       text: '"Rrah! Feel the trench quake at my wrath!"',
       pattern: 'block_drop',
-      cooldown: 3.2,
+      cooldown: 3.4,
       speed: 1.4,
     },
     {
       time: 240,
       text: '"Hngh—I shall crush thee between ash and iron!"',
       pattern: 'gear_spit',
-      cooldown: 2.6,
+      cooldown: 2.8,
       speed: 1.55,
     },
     {
       time: 270,
       text: '"Darest thou pry loose the spire\'s very spine?!"',
       pattern: 'devour',
-      cooldown: 5.8,
+      cooldown: 5.6,
       speed: 1.7,
     },
     {
       time: 300,
       text: '"AGHH—! My rings uncoil in agony!"',
       pattern: 'burrow',
-      cooldown: 5.8,
+      cooldown: 5.6,
       speed: 1.85,
     },
     {
       time: 330,
       text: '"Hrk… the floor shivereth beneath my belly…"',
       pattern: 'block_drop',
-      cooldown: 2.2,
+      cooldown: 2.4,
       speed: 2.0,
     },
     {
       time: 360,
       text: '"NGHH! Hold the shaft, or all drown!"',
       pattern: 'gear_spit',
-      cooldown: 1.9,
+      cooldown: 2.0,
       speed: 2.15,
     },
     {
@@ -339,20 +548,14 @@ export function generateSandwormBossHtml(
 
   const payload = {
     meta: {
-      creature: 'dune-sandworm',
+      creature: 'depthkeeper-nidhogg',
       title,
       subtitle,
       inks: SANDWORM_INKS,
-      numSegments: 45,
-      segmentSpacing: 6,
+      gridCols: 156,
+      gridRows: 66,
+      numSegments: 28,
       totalDuration: 420,
-      paletteSummary: options.paletteSummary ?? {
-        width: 1920,
-        height: 775,
-        meanSkyHex: '#F3E5C8',
-        meanDuneHex: '#C79253',
-        meanArmorHex: '#8E623D',
-      },
       introLine: '"Halt above the trench, stray. I bind the needle\'s root."',
       defeatLine: '"My grip slackeneth… in the ash-dark deep…"',
     },
@@ -363,7 +566,7 @@ export function generateSandwormBossHtml(
   const faviconSvg =
     'data:image/svg+xml,' +
     encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#2A1A10"/><circle cx="32" cy="32" r="24" fill="#A67448" stroke="#F2D9AA" stroke-width="3"/><circle cx="32" cy="32" r="14" fill="#060403" stroke="#E3BD87" stroke-width="2" stroke-dasharray="2 2"/><circle cx="32" cy="32" r="6" fill="#FF8E2B" opacity="0.5"/></svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#090706"/><path d="M32 6 L40 20 L32 26 L24 20 Z M58 32 L44 40 L38 32 L44 24 Z M32 58 L24 44 L32 38 L40 44 Z M6 32 L20 24 L26 32 L20 40 Z" fill="#D9A86C" stroke="#2FD4DF" stroke-width="2"/><circle cx="32" cy="32" r="9" fill="#090706" stroke="#FFA938" stroke-width="2.5"/><circle cx="32" cy="32" r="3.5" fill="#FFE999"/></svg>`
     );
 
   return `<!DOCTYPE html>
@@ -381,7 +584,7 @@ export function generateSandwormBossHtml(
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #1C120B;
+      background: #070505;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
       user-select: none;
     }
@@ -397,7 +600,7 @@ export function generateSandwormBossHtml(
     #arena-fx { z-index: 3; pointer-events: none; }
     #boss-canvas.ws-shattered {
       filter: grayscale(0.85) brightness(0.45);
-      opacity: 0.35;
+      opacity: 0.32;
       transition: opacity 0.8s ease, filter 0.8s ease;
     }
     .vignette {
@@ -405,9 +608,7 @@ export function generateSandwormBossHtml(
       inset: 0;
       z-index: 4;
       pointer-events: none;
-      background:
-        radial-gradient(ellipse at 50% 42%, transparent 48%, rgba(20, 11, 5, 0.58) 100%),
-        linear-gradient(180deg, rgba(255, 240, 206, 0.08) 0%, transparent 32%, rgba(28, 16, 8, 0.55) 100%);
+      background: radial-gradient(ellipse at 50% 48%, transparent 52%, rgba(4, 3, 4, 0.78) 100%);
     }
     #hud-top {
       position: fixed;
@@ -427,32 +628,32 @@ export function generateSandwormBossHtml(
       gap: 2px;
       padding: 6px 12px;
       border-radius: 6px;
-      background: rgba(24, 14, 8, 0.72);
-      border: 1px solid rgba(231, 179, 104, 0.45);
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.38);
+      background: rgba(12, 9, 8, 0.84);
+      border: 1px solid rgba(217, 168, 108, 0.45);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
     }
     #boss-badge-title {
       font-size: clamp(11px, 1.4vw, 15px);
       font-weight: 900;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: #FAF0D6;
+      color: #FFF8E7;
     }
     #boss-badge-sub {
       font-size: clamp(9px, 1.0vw, 11px);
       letter-spacing: 0.12em;
-      color: #E7B368;
+      color: #2FD4DF;
       text-transform: uppercase;
     }
     #state-readout {
       padding: 5px 10px;
       border-radius: 6px;
-      background: rgba(24, 14, 8, 0.7);
-      border: 1px solid rgba(255, 142, 43, 0.4);
+      background: rgba(12, 9, 8, 0.82);
+      border: 1px solid rgba(47, 212, 223, 0.45);
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.12em;
-      color: #FFD166;
+      color: #FFA938;
       text-transform: uppercase;
     }
     #timer-container {
@@ -467,21 +668,20 @@ export function generateSandwormBossHtml(
     #progress-bar-bg {
       width: 100%;
       height: 8px;
-      background: rgba(24, 13, 7, 0.82);
-      border: 1px solid rgba(231, 179, 104, 0.75);
+      background: rgba(12, 8, 6, 0.86);
+      border: 1px solid rgba(47, 212, 223, 0.65);
       border-radius: 999px;
       overflow: hidden;
-      box-shadow: 0 0 18px rgba(255, 142, 43, 0.25);
+      box-shadow: 0 0 18px rgba(47, 212, 223, 0.25);
     }
     #progress-bar-fill {
       width: 0%;
       height: 100%;
-      background: linear-gradient(90deg, #9A6943 0%, #E7B368 48%, #FF8E2B 82%, #FFD166 100%);
-      box-shadow: 0 0 12px rgba(255, 142, 43, 0.7);
+      background: linear-gradient(90deg, #1C7C8C 0%, #2FD4DF 40%, #D9A86C 74%, #FFA938 100%);
+      box-shadow: 0 0 12px rgba(47, 212, 223, 0.65);
       transition: width 0.18s linear;
     }
     #loading-screen {
-      --hud-accent-rgb: 231, 179, 104;
       position: fixed;
       inset: 0;
       z-index: 9999;
@@ -489,52 +689,52 @@ export function generateSandwormBossHtml(
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 16px;
+      gap: 14px;
       padding: 24px;
-      background: radial-gradient(circle at 50% 42%, #3A2416 0%, #160D08 75%);
-      color: #FAF0D6;
+      background: #070505;
+      color: #F2D6A2;
       text-align: center;
-      transition: opacity 0.4s ease;
+      transition: opacity 0.35s ease;
     }
     #loading-title {
-      font-size: clamp(1.1rem, 3.2vw, 2.2rem);
+      font-size: clamp(1.1rem, 3.0vw, 2.0rem);
       font-weight: 900;
       letter-spacing: 0.16em;
       text-transform: uppercase;
-      text-shadow: 0 0 22px rgba(255, 142, 43, 0.55);
+      text-shadow: 0 0 18px rgba(47, 212, 223, 0.55);
     }
     #loading-bar-bg {
-      width: min(380px, 78vw);
-      height: 9px;
+      width: min(360px, 78vw);
+      height: 8px;
       border-radius: 999px;
-      background: rgba(0, 0, 0, 0.65);
-      border: 1px solid rgba(231, 179, 104, 0.75);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(47, 212, 223, 0.7);
       overflow: hidden;
     }
     #loading-bar-fill {
       width: 0%;
       height: 100%;
-      background: linear-gradient(90deg, #9A6943, #E7B368, #FFD166);
-      transition: width 0.15s linear;
+      background: linear-gradient(90deg, #2FD4DF, #FFA938);
+      transition: width 0.12s linear;
     }
     #loading-status {
       font-size: 11px;
       letter-spacing: 0.2em;
       text-transform: uppercase;
-      color: rgba(242, 217, 170, 0.8);
+      color: rgba(242, 214, 162, 0.8);
     }
   </style>
 
   <!-- ==== BOSS STORY - typewriter lore HUD ==== -->
   <style id="wp-boss-story-style">
     #narrative-container {
-      --hud-accent-rgb: 231, 179, 104;
+      --hud-accent-rgb: 47, 212, 223;
       position: fixed;
       left: 50%;
-      bottom: clamp(44px, 7.5vh, 72px);
+      bottom: clamp(44px, 7.2vh, 70px);
       transform: translateX(-50%);
       z-index: 50;
-      width: min(92vw, 980px);
+      width: min(92vw, 960px);
       text-align: center;
       pointer-events: none;
       transition: opacity 0.45s ease;
@@ -544,22 +744,22 @@ export function generateSandwormBossHtml(
       max-width: 100%;
       margin: 0;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
-      font-size: clamp(0.78rem, min(1.8vw, 3.0vh), 1.32rem);
+      font-size: clamp(0.76rem, min(1.75vw, 2.9vh), 1.26rem);
       line-height: 1.28;
       font-weight: 800;
       letter-spacing: 0.09em;
       text-transform: uppercase;
-      color: #FAF0D6;
-      padding: clamp(7px, 1.1vh, 12px) clamp(14px, 2.2vw, 28px);
-      background: linear-gradient(180deg, rgba(32, 19, 11, 0.88) 0%, rgba(15, 8, 4, 0.92) 100%);
+      color: #FFF8E7;
+      padding: clamp(7px, 1.0vh, 11px) clamp(14px, 2.2vw, 26px);
+      background: linear-gradient(180deg, rgba(14, 11, 10, 0.90) 0%, rgba(7, 5, 5, 0.94) 100%);
       border: 1.5px solid rgba(var(--hud-accent-rgb), 0.82);
       border-radius: 8px;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 14px rgba(var(--hud-accent-rgb), 0.45);
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 0 18px rgba(var(--hud-accent-rgb), 0.14);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 12px rgba(var(--hud-accent-rgb), 0.45);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.58), inset 0 0 16px rgba(var(--hud-accent-rgb), 0.14);
     }
-    #narrative[data-tone="danger"] { --hud-accent-rgb: 255, 110, 48; }
-    #narrative[data-tone="warn"] { --hud-accent-rgb: 255, 209, 102; }
-    #narrative[data-tone="success"] { --hud-accent-rgb: 145, 224, 175; }
+    #narrative[data-tone="danger"] { --hud-accent-rgb: 255, 116, 48; }
+    #narrative[data-tone="warn"] { --hud-accent-rgb: 255, 198, 72; }
+    #narrative[data-tone="success"] { --hud-accent-rgb: 112, 232, 178; }
     #narrative .wp-caret {
       display: inline-block;
       width: 0.55em;
@@ -571,8 +771,8 @@ export function generateSandwormBossHtml(
     }
     @keyframes wpStoryCaret { to { opacity: 0; } }
     @media (max-width: 640px) {
-      #narrative-container { bottom: clamp(40px, 6.5vh, 62px); width: 94vw; }
-      #narrative { font-size: clamp(0.7rem, 3.3vw, 0.96rem); letter-spacing: 0.06em; }
+      #narrative-container { bottom: clamp(40px, 6.4vh, 60px); width: 94vw; }
+      #narrative { font-size: clamp(0.68rem, 3.2vw, 0.94rem); letter-spacing: 0.06em; }
     }
   </style>
 </head>
@@ -601,9 +801,9 @@ export function generateSandwormBossHtml(
   </div>
 
   <div id="loading-screen">
-    <div id="loading-title">STIRRING SHAI-HULUD</div>
+    <div id="loading-title">STIRRING GLASS-TRENCH NIDHOGG</div>
     <div id="loading-bar-bg"><div id="loading-bar-fill"></div></div>
-    <div id="loading-status">SCULPTING ARMORED RINGS...</div>
+    <div id="loading-status">ALIGNING ASCII CHARACTER MATRIX...</div>
   </div>
 
   <script>
@@ -628,13 +828,13 @@ export function generateSandwormBossHtml(
           if (done) return;
           done = true;
           this.ready = true;
-          this.setProgress(100, 'THE SANDS BREAK');
+          this.setProgress(100, 'THE TRENCH AWAKENS');
           var screen = document.getElementById('loading-screen');
           if (screen) {
             screen.style.opacity = '0';
             setTimeout(function () {
               if (screen.parentNode) screen.parentNode.removeChild(screen);
-            }, 420);
+            }, 340);
           }
         }
       };
@@ -751,7 +951,7 @@ export function generateSandwormBossHtml(
           var len = Math.max(128, Math.floor(c.sampleRate * dur));
           var buf = c.createBuffer(1, len, c.sampleRate);
           var data = buf.getChannelData(0);
-          for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45));
+          for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45));
           var src = c.createBufferSource();
           src.buffer = buf;
           var flt = c.createBiquadFilter();
@@ -768,12 +968,12 @@ export function generateSandwormBossHtml(
         window.addEventListener('pointerdown', ensure, { once: true });
         return {
           unlock: ensure,
-          playRoar: function () { tone(92, 34, 0.72, 'sawtooth', 0.11); noiseBurst(0.55, 220, 0.08); },
-          playBurrow: function () { noiseBurst(0.65, 180, 0.12); tone(70, 28, 0.55, 'triangle', 0.12); },
-          playErupt: function () { tone(120, 32, 0.8, 'sawtooth', 0.15); noiseBurst(0.75, 420, 0.15); },
-          playVolley: function () { tone(240, 80, 0.25, 'square', 0.07); noiseBurst(0.18, 920, 0.06); },
+          playRoar: function () { tone(98, 34, 0.72, 'sawtooth', 0.11); noiseBurst(0.55, 240, 0.08); },
+          playBurrow: function () { noiseBurst(0.62, 180, 0.12); tone(72, 28, 0.55, 'triangle', 0.12); },
+          playErupt: function () { tone(128, 32, 0.8, 'sawtooth', 0.15); noiseBurst(0.75, 420, 0.14); },
+          playVolley: function () { tone(260, 86, 0.24, 'square', 0.07); noiseBurst(0.18, 920, 0.06); },
           playSlam: function () { tone(105, 30, 0.36, 'triangle', 0.14); noiseBurst(0.28, 260, 0.1); },
-          playDefeat: function () { tone(130, 26, 1.3, 'sawtooth', 0.14); noiseBurst(1.1, 190, 0.12); }
+          playDefeat: function () { tone(132, 26, 1.3, 'sawtooth', 0.14); noiseBurst(1.1, 190, 0.12); }
         };
       })();
     })();
@@ -783,8 +983,9 @@ export function generateSandwormBossHtml(
     (function () {
       const DATA = window.__SANDWORM_DATA__;
       const INKS = DATA.meta.inks;
-      const NUM_SEGMENTS = DATA.meta.numSegments;
-      const SEGMENT_SPACING = DATA.meta.segmentSpacing;
+      const GRID_COLS = DATA.meta.gridCols; // 156
+      const GRID_ROWS = DATA.meta.gridRows; // 66
+      const NUM_SEGMENTS = DATA.meta.numSegments; // 28
       const phases = DATA.phases;
 
       const gridCanvas = document.getElementById('grid-canvas');
@@ -798,6 +999,11 @@ export function generateSandwormBossHtml(
       let width = 1280;
       let height = 720;
       let dpr = 1;
+      let cellW = 8;
+      let cellH = 11;
+      let gridOffX = 0;
+      let gridOffY = 0;
+      let fontSpec = 'bold 11px "Courier New", monospace';
 
       function resizeAll() {
         dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -810,421 +1016,181 @@ export function generateSandwormBossHtml(
         gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        cellW = width / GRID_COLS;
+        cellH = height / GRID_ROWS;
+        gridOffX = 0;
+        gridOffY = 0;
+        const fontPx = Math.max(8, Math.round(Math.min(cellH * 1.12, cellW * 1.62)));
+        fontSpec = '700 ' + fontPx + 'px ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace';
       }
       window.addEventListener('resize', resizeAll);
       resizeAll();
 
       // ============================================================
-      // 1. DETERMINISTIC FAST HASH FOR SCULPTED SANDSTONE FISSURES
+      // 1. UNIFIED LIVE UPRIGHT PURE-ASCII CHARACTER BUFFER (156x66)
+      //    Zero solid painted shapes! Every single organ, tooth,
+      //    hinged jaw petal, anchor cable, spine fin, claw & sandfall
+      //    rasterizes crisply character-by-character with a Z-buffer!
       // ============================================================
+      const TOTAL_CELLS = GRID_COLS * GRID_ROWS;
+      const charBuf = new Array(TOTAL_CELLS);
+      const inkBuf = new Uint8Array(TOTAL_CELLS);
+      const zBuf = new Float32Array(TOTAL_CELLS);
+      const activeIndices = new Int32Array(TOTAL_CELLS);
+      let activeCount = 0;
+
+      // Buckets grouped by ink index (0..15) so rendering uses <=16 fillStyle switches per frame
+      const inkBuckets = Array.from({ length: 16 }, () => []);
+
+      const DENSITY_RAMP = ".,:;~-+*=!?/\\\\|()<>[]{}cszxoLCVYAZUOKRXHN%$8BQWM&#@";
+
+      function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
       function hash2(a, b) {
         const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123;
         return s - Math.floor(s);
       }
-      function smoothNoise(x, y) {
-        const ix = Math.floor(x), iy = Math.floor(y);
-        const fx = x - ix, fy = y - iy;
-        const ux = fx * fx * (3 - 2 * fx);
-        const uy = fy * fy * (3 - 2 * fy);
-        const a = hash2(ix, iy);
-        const b = hash2(ix + 1, iy);
-        const c = hash2(ix, iy + 1);
-        const d = hash2(ix + 1, iy + 1);
-        return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+      function pickDensity(shade) {
+        const i = Math.max(0, Math.min(DENSITY_RAMP.length - 1, Math.round(clamp01(shade) * (DENSITY_RAMP.length - 1))));
+        return DENSITY_RAMP[i];
       }
-      function fbm(x, y) {
-        return (
-          smoothNoise(x, y) * 0.56 +
-          smoothNoise(x * 2.13, y * 2.13) * 0.28 +
-          smoothNoise(x * 4.27, y * 4.27) * 0.16
-        );
+      function pickContour(nx, ny, shade) {
+        const ang = Math.atan2(ny, nx);
+        const tan = ((ang + Math.PI * 0.5) % Math.PI + Math.PI) % Math.PI;
+        if (shade < 0.28) {
+          if (tan < 0.30 || tan > Math.PI - 0.30) return '~';
+          if (tan < 1.15) return ',';
+          if (tan < 1.95) return ':';
+          return "'";
+        }
+        if (tan < 0.25 || tan > Math.PI - 0.25) return shade > 0.65 ? '=' : '-';
+        if (tan < 0.92) return '\\\\';
+        if (tan < 1.32) return shade > 0.55 ? ')' : '|';
+        if (tan < 1.82) return '|';
+        if (tan < 2.22) return shade > 0.55 ? '(' : '|';
+        return '/';
       }
+
+      function clearAsciiBuffer() {
+        for (let i = 0; i < activeCount; i++) {
+          const idx = activeIndices[i];
+          inkBuf[idx] = 255;
+          zBuf[idx] = -1e9;
+        }
+        activeCount = 0;
+      }
+      inkBuf.fill(255);
+      zBuf.fill(-1e9);
+
+      function plotCell(col, row, ch, ink, z) {
+        const ic = Math.round(col);
+        const ir = Math.round(row);
+        if (ic < 0 || ic >= GRID_COLS || ir < 0 || ir >= GRID_ROWS) return;
+        const idx = ir * GRID_COLS + ic;
+        if (z >= zBuf[idx]) {
+          if (inkBuf[idx] === 255) {
+            activeIndices[activeCount++] = idx;
+          }
+          zBuf[idx] = z;
+          charBuf[idx] = ch;
+          inkBuf[idx] = ink;
+        }
+      }
+
+      function pxToCol(x) { return (x - gridOffX) / cellW; }
+      function pxToRow(y) { return (y - gridOffY) / cellH; }
 
       // ============================================================
-      // 2. PRE-BAKE 100x DETAILED 3D ASCII SHAI-HULUD SPRITES (<140ms)
-      //    Head: 6 maw states with 190+ radial crystalline baleen teeth
-      //    Body: 4 weathered sandstone armor-ring variants (solid, sunlit!)
-      // ============================================================
-      const HEAD_STATES = 6;
-      const BODY_VARIANTS = 4;
-      const headSprites = [];
-      const bodySprites = [];
-      const enragedSprites = [];
-
-      function pickInkByLum(lum, toothWeight, spiceGlow) {
-        if (toothWeight > 0.5) {
-          if (lum > 0.80) return INKS[12];
-          if (lum > 0.54) return INKS[11];
-          return INKS[10];
-        }
-        if (spiceGlow > 0.45) return INKS[15];
-        if (spiceGlow > 0.22) return INKS[14];
-        if (lum < 0.08) return INKS[0];
-        if (lum < 0.16) return INKS[1];
-        if (lum < 0.26) return INKS[2];
-        if (lum < 0.36) return INKS[3];
-        if (lum < 0.46) return INKS[4];
-        if (lum < 0.56) return INKS[5];
-        if (lum < 0.66) return INKS[6];
-        if (lum < 0.76) return INKS[7];
-        if (lum < 0.86) return INKS[8];
-        return INKS[9];
-      }
-
-      function glyphFor(lum, ang, isTooth, isCrack) {
-        if (isCrack) return lum < 0.28 ? '#' : '=';
-        if (isTooth) {
-          const deg = ((ang * 180 / Math.PI) % 180 + 180) % 180;
-          if (deg < 24 || deg > 156) return '-';
-          if (deg < 66) return '\\\\';
-          if (deg < 114) return '|';
-          return '/';
-        }
-        // Dense sunlit rock glyphs on bright ridges so dark backing never bleeds through!
-        const ramp = '.,:;+=xX#%&MWB@';
-        const idx = Math.max(0, Math.min(ramp.length - 1, Math.round(lum * (ramp.length - 1))));
-        return ramp[idx];
-      }
-
-      function bakeHeadSprite(openAmount) {
-        const size = 296;
-        const off = document.createElement('canvas');
-        off.width = size;
-        off.height = size;
-        const c = off.getContext('2d');
-        const cx = size / 2;
-        const cy = size / 2;
-
-        // Warm sunlit sandstone carapace base underneath the ASCII shell
-        const outerGrad = c.createRadialGradient(cx - 24, cy - 34, 48, cx, cy, 138);
-        outerGrad.addColorStop(0.0, '#050302');
-        outerGrad.addColorStop(0.32 + openAmount * 0.13, '#0B0603');
-        outerGrad.addColorStop(0.56 + openAmount * 0.06, '#5A3A23');
-        outerGrad.addColorStop(0.76, '#A67549');
-        outerGrad.addColorStop(0.90, '#C99661');
-        outerGrad.addColorStop(0.97, '#8E5E38');
-        outerGrad.addColorStop(1.0, 'rgba(90,57,35,0)');
-        c.fillStyle = outerGrad;
-        c.beginPath();
-        c.arc(cx, cy, 137, 0, Math.PI * 2);
-        c.fill();
-
-        // Crisp 3-lobe scalloped Shai-Hulud armor carapace sculpted in ASCII glyphs
-        const cols = 64;
-        const rows = 48;
-        const cw = (size * 0.93) / cols;
-        const ch = (size * 0.93) / rows;
-        const x0 = cx - (cols * cw) / 2;
-        const y0 = cy - (rows * ch) / 2;
-
-        c.font = 'bold ' + Math.round(ch * 1.18) + 'px "Courier New", monospace';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-
-        const innerR = 0.21 + openAmount * 0.18;
-        const midR = 0.60 + openAmount * 0.05;
-
-        for (let row = 0; row < rows; row++) {
-          for (let col = 0; col < cols; col++) {
-            const nx = (col + 0.5) / cols * 2 - 1;
-            const ny = (row + 0.5) / rows * 2 - 1;
-            const r = Math.hypot(nx, ny);
-            const ang = Math.atan2(ny, nx);
-
-            const lobe =
-              0.044 * Math.cos(ang * 3 + 0.3) +
-              0.018 * Math.sin(ang * 7) +
-              (fbm(nx * 4.5 + 7, ny * 4.5 + 3) - 0.5) * 0.055;
-            const outerEdge = 0.94 + lobe;
-            if (r > outerEdge) continue;
-
-            // Pitch-black abyssal throat center
-            if (r < innerR * 0.78) {
-              const ember = openAmount > 0.45 ? Math.max(0, (1 - r / (innerR * 0.78)) * openAmount * 0.5) : 0;
-              if (ember > 0.24 && (row + col) % 3 === 0) {
-                c.fillStyle = ember > 0.4 ? INKS[15] : INKS[14];
-                c.fillText('*', x0 + (col + 0.5) * cw, y0 + (row + 0.5) * ch);
-              } else {
-                c.fillStyle = INKS[0];
-                c.fillText('@', x0 + (col + 0.5) * cw, y0 + (row + 0.5) * ch);
-              }
-              continue;
-            }
-
-            // Inside gaping baleen-teeth funnel (soft shadowed base behind vector needles)
-            if (r < midR) {
-              const tRing = (r - innerR * 0.78) / (midR - innerR * 0.78);
-              const f1 = Math.abs(Math.sin(ang * 42));
-              const f2 = Math.abs(Math.sin(ang * 64 + 0.55));
-              const isTooth = Math.max(f1, f2) > 0.52 - tRing * 0.14;
-              const sun = 0.62 + 0.38 * Math.cos(ang + 2.25);
-              const lum = isTooth
-                ? Math.min(1, 0.44 + tRing * 0.46 + sun * 0.12)
-                : Math.max(0.06, tRing * 0.24);
-              c.fillStyle = pickInkByLum(lum, isTooth ? 1 : 0, 0);
-              c.fillText(isTooth ? glyphFor(lum, ang, true, false) : ':', x0 + (col + 0.5) * cw, y0 + (row + 0.5) * ch);
-              continue;
-            }
-
-            // Outer heavy segmented sandstone ring carapace with deep strata fissures & sunlit top dust
-            const rimT = (r - midR) / Math.max(0.01, outerEdge - midR);
-            const ridgeWave = Math.cos(rimT * Math.PI * 3.2);
-            const plateSeam = Math.abs(Math.sin(ang * 13 + fbm(nx * 5, ny * 5) * 1.6));
-            const isCrack = plateSeam < 0.095;
-            const n = fbm(nx * 6.8 + 11, ny * 6.8 + 4);
-            const light = Math.max(0.18, Math.min(1, (-nx * 0.32 - ny * 0.74) * 0.46 + 0.66));
-            const dome = Math.sin(Math.min(1, rimT) * Math.PI);
-            let lum = light * (0.58 + 0.34 * dome) + ridgeWave * 0.08 + (n - 0.5) * 0.18;
-            if (isCrack) lum *= 0.36;
-            if (rimT < 0.16) lum += 0.14; // bright dusty inner lip bevel
-            if (ny < -0.28 && rimT > 0.45) lum += 0.08; // sunlit desert sand cap
-            lum = Math.max(0.14, Math.min(0.98, lum));
-
-            const spiceGlow = isCrack && openAmount > 0.78 && rimT < 0.55 ? 0.34 : 0;
-            c.fillStyle = pickInkByLum(lum, 0, spiceGlow);
-            c.fillText(glyphFor(lum, ang, false, isCrack), x0 + (col + 0.5) * cw, y0 + (row + 0.5) * ch);
-          }
-        }
-
-        // Crisp 3D rim edge shading around outer lip
-        c.strokeStyle = 'rgba(244, 220, 176, 0.35)';
-        c.lineWidth = 2.4;
-        c.beginPath();
-        c.arc(cx - 2, cy - 2, 129, Math.PI * 1.05, Math.PI * 1.88);
-        c.stroke();
-
-        // Layer 3 staggered rings of razor-sharp vector crystalline baleen teeth (198 needles!)
-        const toothCounts = [58, 66, 74];
-        toothCounts.forEach((cnt, layer) => {
-          const rOuter = (midR + 0.015 - layer * 0.048) * (size * 0.465);
-          const rInner = (innerR * (0.85 + layer * 0.10)) * (size * 0.465);
-          c.lineWidth = layer === 0 ? 1.7 : layer === 1 ? 1.3 : 0.95;
-          for (let i = 0; i < cnt; i++) {
-            const ang = (i / cnt) * Math.PI * 2 + layer * 0.04;
-            const jitter = (hash2(i, layer + openAmount * 9) - 0.5) * 6.5;
-            const sun = 0.54 + 0.46 * Math.cos(ang + 2.35);
-            c.strokeStyle =
-              layer === 2 && sun > 0.68
-                ? INKS[12]
-                : sun > 0.52
-                  ? INKS[11]
-                  : INKS[10];
-            c.globalAlpha = 0.78 + sun * 0.22;
-            c.beginPath();
-            c.moveTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
-            c.lineTo(
-              cx + Math.cos(ang + 0.014) * (rInner + jitter),
-              cy + Math.sin(ang + 0.014) * (rInner + jitter)
-            );
-            c.stroke();
-          }
-        });
-        c.globalAlpha = 1;
-
-        return off;
-      }
-
-      function bakeBodySprite(variant, enraged) {
-        const size = 224;
-        const off = document.createElement('canvas');
-        off.width = size;
-        off.height = size;
-        const c = off.getContext('2d');
-        const cx = size / 2;
-        const cy = size / 2;
-
-        // Bright sunlit warm sandstone body backing matching image_76568c05.png
-        const baseG = c.createRadialGradient(cx - 24, cy - 30, 14, cx, cy, 102);
-        baseG.addColorStop(0, enraged ? '#DB9D62' : '#CFA06C');
-        baseG.addColorStop(0.45, enraged ? '#B87A45' : '#A87446');
-        baseG.addColorStop(0.78, '#6B4427');
-        baseG.addColorStop(0.94, '#432816');
-        baseG.addColorStop(1, 'rgba(58, 36, 22, 0)');
-        c.fillStyle = baseG;
-        c.beginPath();
-        c.arc(cx, cy, 101, 0, Math.PI * 2);
-        c.fill();
-
-        const cols = 42;
-        const rows = 34;
-        const cw = (size * 0.90) / cols;
-        const ch = (size * 0.90) / rows;
-        const x0 = cx - (cols * cw) / 2;
-        const y0 = cy - (rows * ch) / 2;
-        c.font = 'bold ' + Math.round(ch * 1.15) + 'px "Courier New", monospace';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-
-        const seed = variant * 13.7;
-        for (let row = 0; row < rows; row++) {
-          for (let col = 0; col < cols; col++) {
-            const nx = (col + 0.5) / cols * 2 - 1;
-            const ny = (row + 0.5) / rows * 2 - 1;
-            const r = Math.hypot(nx, ny);
-            const ang = Math.atan2(ny, nx);
-            const ridge = 0.036 * Math.cos(ang * 6 + seed * 0.25);
-            const n = fbm(nx * 5.2 + seed, ny * 5.2 + 3.1);
-            const outerR = 0.93 + ridge + (n - 0.5) * 0.045;
-            if (r > outerR) continue;
-
-            // Warm Arrakis upper-left sunlight over cylindrical armor ring
-            const nz = Math.sqrt(Math.max(0.02, 1 - Math.min(0.98, r * r)));
-            const light = Math.max(0.22, Math.min(1, -nx * 0.34 - ny * 0.56 + nz * 0.72));
-            const plateCrack = Math.abs(Math.sin(ang * 10 + seed + n * 1.5)) < 0.085;
-            const ringStep = Math.cos(r * Math.PI * 3.2 + variant * 0.5) * 0.08;
-            const dorsalBoost = Math.exp(-Math.pow(nx * 2.2, 2)) * (ny < 0.1 ? 0.12 : 0.02);
-
-            let lum = light * 0.84 + ringStep + dorsalBoost + (n - 0.5) * 0.16;
-            if (plateCrack) lum *= 0.36;
-            // Subtle warm golden sand edge highlight along sunlit rim
-            if (r > 0.78 && ny < 0.1) lum += 0.10;
-            lum = Math.max(0.16, Math.min(0.97, lum));
-
-            // Clean subtle amber crevice glow when enraged — no noisy orange confetti!
-            const spiceGlow = enraged && plateCrack && r < 0.78 ? 0.30 : 0;
-            c.fillStyle = pickInkByLum(lum, 0, spiceGlow);
-            c.fillText(glyphFor(lum, ang, false, plateCrack), x0 + (col + 0.5) * cw, y0 + (row + 0.5) * ch);
-          }
-        }
-
-        // Crisp dark ring-plate bevel outline so every armor segment reads distinctly along the arch
-        c.strokeStyle = 'rgba(42, 24, 13, 0.55)';
-        c.lineWidth = 3.0;
-        c.beginPath();
-        c.arc(cx, cy, 94, 0, Math.PI * 2);
-        c.stroke();
-
-        // Warm dusty crest highlight arc
-        c.strokeStyle = 'rgba(244, 222, 180, 0.36)';
-        c.lineWidth = 2.0;
-        c.beginPath();
-        c.arc(cx - 2, cy - 2, 91, Math.PI * 1.05, Math.PI * 1.78);
-        c.stroke();
-
-        return off;
-      }
-
-      window.WPBossLoading.setProgress(25, 'CARVING 198 BALEEN TEETH...');
-      for (let i = 0; i < HEAD_STATES; i++) {
-        headSprites.push(bakeHeadSprite(i / (HEAD_STATES - 1)));
-      }
-      window.WPBossLoading.setProgress(65, 'FORGING ARMORED SANDSTONE RINGS...');
-      for (let v = 0; v < BODY_VARIANTS; v++) {
-        bodySprites.push(bakeBodySprite(v, false));
-        enragedSprites.push(bakeBodySprite(v, true));
-      }
-
-      // ============================================================
-      // 3. ARRAKIS SUNLIT DUNE SKY + DEPTHKEEPER TRENCH GRID
+      // 2. DARK OBSIDIAN TRENCH & ASCII DUNE BACKDROP (Matching all
+      //    other bosses' luminous dark-arena aesthetic!)
       // ============================================================
       let gridOffset = 0;
-      const dustMotes = Array.from({ length: 52 }, (_, i) => ({
+      const ambientDust = Array.from({ length: 46 }, (_, i) => ({
         x: Math.random() * 1400,
-        y: Math.random() * 900,
-        speed: 22 + (i % 7) * 10,
-        size: 1.5 + (i % 4) * 1.15,
-        alpha: 0.24 + (i % 5) * 0.09,
-        phase: i * 0.7,
+        y: Math.random() * 820,
+        spd: 22 + (i % 6) * 11,
+        glyph: ['.', ',', '~', ':', "'"][i % 5],
+        cyan: i % 5 === 0,
+        phase: i * 0.9,
       }));
 
-      function drawDesertBackdrop(dt, t) {
-        const skyGrad = gctx.createLinearGradient(0, 0, 0, height);
-        skyGrad.addColorStop(0.0, '#F7EBD2');
-        skyGrad.addColorStop(0.24, '#ECCF99');
-        skyGrad.addColorStop(0.42, '#D4A161');
-        skyGrad.addColorStop(0.68, '#A9733F');
-        skyGrad.addColorStop(1.0, '#6A4021');
-        gctx.fillStyle = skyGrad;
+      function drawObsidianTrenchBackdrop(dt, t) {
+        const bg = gctx.createLinearGradient(0, 0, 0, height);
+        bg.addColorStop(0.0, '#090708');
+        bg.addColorStop(0.36, '#120C0A');
+        bg.addColorStop(0.68, '#170F0A');
+        bg.addColorStop(1.0, '#0A0605');
+        gctx.fillStyle = bg;
         gctx.fillRect(0, 0, width, height);
 
-        const sunGrad = gctx.createRadialGradient(width * 0.30, height * 0.14, 10, width * 0.30, height * 0.14, Math.max(width, height) * 0.54);
-        sunGrad.addColorStop(0, 'rgba(255, 252, 238, 0.80)');
-        sunGrad.addColorStop(0.32, 'rgba(248, 218, 158, 0.30)');
-        sunGrad.addColorStop(1, 'rgba(245, 214, 152, 0)');
-        gctx.fillStyle = sunGrad;
+        // Warm subterranean horizon glow + faint cyan depth-trench aura
+        const aura = gctx.createRadialGradient(width * 0.5, height * 0.42, 30, width * 0.5, height * 0.42, Math.max(width, height) * 0.56);
+        aura.addColorStop(0, 'rgba(217, 168, 108, 0.10)');
+        aura.addColorStop(0.55, 'rgba(47, 212, 223, 0.05)');
+        aura.addColorStop(1, 'rgba(7, 5, 5, 0)');
+        gctx.fillStyle = aura;
         gctx.fillRect(0, 0, width, height);
 
-        // 4 Sweeping golden desert dune layers matching image_76568c05.png
-        const duneLayers = [
-          { baseY: height * 0.34, amp: 24, freq: 0.0040, spd: 0.025, fill: '#E4C086', crest: '#FDF0D1' },
-          { baseY: height * 0.43, amp: 34, freq: 0.0031, spd: 0.05, fill: '#D3A262', crest: '#F4DAAB' },
-          { baseY: height * 0.56, amp: 46, freq: 0.0023, spd: 0.095, fill: '#B87E45', crest: '#E9C486' },
-          { baseY: height * 0.72, amp: 58, freq: 0.0017, spd: 0.16, fill: '#8C562C', crest: '#D8A665' },
-        ];
-        duneLayers.forEach((d, li) => {
-          gctx.beginPath();
-          gctx.moveTo(0, height);
-          for (let x = 0; x <= width + 32; x += 32) {
-            const y =
-              d.baseY +
-              Math.sin(x * d.freq + t * d.spd + li * 2.2) * d.amp +
-              Math.cos(x * d.freq * 2.1 - t * d.spd * 0.6) * d.amp * 0.34;
-            gctx.lineTo(x, y);
-          }
-          gctx.lineTo(width, height);
-          gctx.closePath();
-          gctx.fillStyle = d.fill;
-          gctx.fill();
-
-          gctx.beginPath();
-          for (let x = 0; x <= width + 32; x += 32) {
-            const y =
-              d.baseY +
-              Math.sin(x * d.freq + t * d.spd + li * 2.2) * d.amp +
-              Math.cos(x * d.freq * 2.1 - t * d.spd * 0.6) * d.amp * 0.34;
-            if (x === 0) gctx.moveTo(x, y);
-            else gctx.lineTo(x, y);
-          }
-          gctx.strokeStyle = d.crest;
-          gctx.lineWidth = li === 3 ? 2.6 : 1.4;
-          gctx.globalAlpha = 0.56;
-          gctx.stroke();
-          gctx.globalAlpha = 1;
-        });
-
-        // Subtle Depthkeeper perspective trench grid across lower dunes
-        const horizonY = height * 0.42;
-        gridOffset = (gridOffset + dt * 26) % 52;
+        // Depthkeeper perspective trench grid (warm amber-sand + faint cyan horizon)
+        const horizonY = height * 0.34;
+        gridOffset = (gridOffset + dt * 28) % 52;
         gctx.lineWidth = 1;
-        for (let y = horizonY; y < height; y += Math.pow((y - horizonY) * 0.055, 1.45) + 12) {
-          const a = Math.min(0.22, ((y - horizonY) / (height - horizonY)) * 0.24);
-          gctx.strokeStyle = 'rgba(58, 36, 22, ' + a.toFixed(3) + ')';
+        for (let y = horizonY; y < height; y += Math.pow((y - horizonY) * 0.055, 1.48) + 11) {
+          const a = Math.min(0.24, ((y - horizonY) / (height - horizonY)) * 0.25);
+          gctx.strokeStyle = 'rgba(47, 212, 223, ' + (a * 0.55).toFixed(3) + ')';
           gctx.beginPath();
           gctx.moveTo(0, y);
           gctx.lineTo(width, y);
           gctx.stroke();
         }
         const cx = width * 0.5;
-        for (let x = -width * 0.8; x <= width * 1.8; x += 120) {
-          gctx.strokeStyle = 'rgba(255, 224, 162, 0.14)';
+        for (let x = -width * 0.8; x <= width * 1.8; x += 110) {
+          gctx.strokeStyle = 'rgba(217, 168, 108, 0.09)';
           gctx.beginPath();
           gctx.moveTo(cx, horizonY);
-          gctx.lineTo(x + gridOffset * ((x - cx) / 120) * 0.25, height);
+          gctx.lineTo(x + gridOffset * ((x - cx) / 110) * 0.25, height);
           gctx.stroke();
         }
 
-        // Drifting golden sand-sheet motes
-        for (const m of dustMotes) {
-          m.x = (m.x + m.speed * dt) % (width + 40);
-          const py = m.y % height + Math.sin(t * 0.8 + m.phase) * 14;
-          gctx.fillStyle = 'rgba(250, 234, 196, ' + m.alpha.toFixed(2) + ')';
-          gctx.beginPath();
-          gctx.arc(m.x - 20, py, m.size, 0, Math.PI * 2);
-          gctx.fill();
+        // Subtle ASCII desert dune silhouettes sweeping across the horizon
+        gctx.font = '700 11px "Courier New", monospace';
+        gctx.textAlign = 'center';
+        gctx.textBaseline = 'middle';
+        const duneDefs = [
+          { y0: height * 0.36, amp: 18, freq: 0.0042, spd: 0.08, color: 'rgba(181, 125, 76, 0.24)', ch: '~' },
+          { y0: height * 0.58, amp: 24, freq: 0.0031, spd: 0.14, color: 'rgba(217, 168, 108, 0.18)', ch: '-' },
+          { y0: height * 0.82, amp: 20, freq: 0.0025, spd: 0.20, color: 'rgba(47, 212, 223, 0.16)', ch: '_' },
+        ];
+        for (let d = 0; d < duneDefs.length; d++) {
+          const dn = duneDefs[d];
+          gctx.fillStyle = dn.color;
+          for (let x = 14; x < width; x += 20) {
+            const y = dn.y0 + Math.sin(x * dn.freq + t * dn.spd + d * 2.1) * dn.amp;
+            gctx.fillText(dn.ch, x, y);
+          }
+        }
+
+        // Drifting ASCII sand & fulgurite sparks
+        for (const m of ambientDust) {
+          m.x = (m.x + m.spd * dt) % (width + 30);
+          const py = (m.y % height) + Math.sin(t * 0.9 + m.phase) * 10;
+          gctx.fillStyle = m.cyan ? 'rgba(47, 212, 223, 0.35)' : 'rgba(242, 214, 162, 0.28)';
+          gctx.fillText(m.glyph, m.x - 15, py);
         }
       }
 
       // ============================================================
-      // 4. ENCOUNTER STATE, ARTICULATED 45-SEGMENT WORM & TELEGRAPHS
+      // 3. ENCOUNTER STATE, MULTI-ORGAN LEVIATHAN & LOCKED TELEGRAPHS
       // ============================================================
-      let bossX = width * 0.5;
-      let bossY = height * 0.44;
-      let bossAngle = Math.PI * 0.82;
+      let bossX = width * 0.42;
+      let bossY = height * 0.38;
+      let bossAngle = Math.PI * 0.92;
       let bossScale = 1.0;
-      let headOpen = 0.24;
+      let jawOpen = 0.28;
+      let jawSnap = 0;
       let bossState = 'patrol';
       let currentPattern = 'gear_spit';
-      let currentSpeed = 0.7;
+      let currentSpeed = 0.72;
       let stateTimer = 0;
       let gameTime = 0;
       let nextAttackTime = 2.6;
@@ -1233,36 +1199,38 @@ export function generateSandwormBossHtml(
       let isBossDead = false;
       let shakeAmp = 0;
       let userMovedPointer = false;
-      let targetX = width * 0.26;
+      let targetX = width * 0.24;
       let targetY = height * 0.62;
-      let patrolTargetX = width * 0.68;
-      let patrolTargetY = height * 0.38;
+      let patrolTargetX = width * 0.62;
+      let patrolTargetY = height * 0.36;
       let dashTargetX = bossX;
       let dashTargetY = bossY;
 
-      const pathHistory = [];
+      const segs = [];
       const wormHoles = [];
-      const sandStreams = [];
+      const sandParticles = [];
       const projectiles = [];
       const fallingSlabs = [];
       const telegraphs = [];
 
+      function segLinkDist(i) {
+        const u = i / Math.max(1, NUM_SEGMENTS - 1);
+        return Math.max(16, Math.min(34, (33 - u * 16) * (Math.min(width, height) / 720)));
+      }
+
       function seedWormBody() {
-        pathHistory.length = 0;
-        const startX = width * 0.49;
-        const startY = height * 0.34;
-        bossX = startX;
-        bossY = startY;
+        segs.length = 0;
+        bossX = width * 0.28;
+        bossY = height * 0.44;
         bossAngle = Math.PI * 0.94;
         bossScale = 1.0;
-        // Iconic sweeping Dune arch rising cleanly out of the dunes like image_76568c05.png
-        for (let i = 0; i < NUM_SEGMENTS * SEGMENT_SPACING + 20; i++) {
-          const t = i / (NUM_SEGMENTS * SEGMENT_SPACING);
-          const px = startX + t * Math.min(340, width * 0.29) + Math.sin(t * Math.PI * 1.3) * 115;
-          const py = startY + Math.pow(t, 0.88) * Math.min(270, height * 0.38) - Math.sin(t * Math.PI) * 58;
-          const prevX = i === 0 ? px - 14 : pathHistory[i - 1].x;
-          const prevY = i === 0 ? py - 3 : pathHistory[i - 1].y;
-          pathHistory.push({
+        for (let i = 0; i < NUM_SEGMENTS; i++) {
+          const u = i / Math.max(1, NUM_SEGMENTS - 1);
+          const px = bossX + u * Math.min(720, width * 0.62) + Math.sin(u * Math.PI * 2.0) * 44;
+          const py = bossY - Math.sin(u * Math.PI * 1.35) * Math.min(145, height * 0.21) + u * 75;
+          const prevX = i === 0 ? px - 24 : segs[i - 1].x;
+          const prevY = i === 0 ? py - 4 : segs[i - 1].y;
+          segs.push({
             x: px,
             y: py,
             angle: Math.atan2(prevY - py, prevX - px),
@@ -1276,21 +1244,22 @@ export function generateSandwormBossHtml(
         if (stateReadout) stateReadout.textContent = text;
       }
 
-      function spawnSandWaterfall(x, y, count, speedMul) {
+      function spawnSandWaterfall(x, y, count, speedMul, cyanChance) {
+        const glyphs = [':', '.', ';', '|', ',', "'", '~', '*'];
         for (let i = 0; i < count; i++) {
-          sandStreams.push({
-            x: x + (Math.random() - 0.5) * 112,
-            y: y + (Math.random() - 0.5) * 44,
-            vx: (Math.random() - 0.5) * 28 * speedMul,
-            vy: (78 + Math.random() * 155) * speedMul,
-            life: 0.65 + Math.random() * 0.85,
-            maxLife: 1.5,
-            glyph: [':', '|', '.', ',', ';', '!'][Math.floor(Math.random() * 6)],
-            size: 11 + Math.random() * 7,
-            dust: Math.random() > 0.56,
+          const isCyan = Math.random() < (cyanChance || 0.16);
+          sandParticles.push({
+            x: x + (Math.random() - 0.5) * 90,
+            y: y + (Math.random() - 0.5) * 34,
+            vx: (Math.random() - 0.5) * 34 * speedMul,
+            vy: (70 + Math.random() * 145) * speedMul,
+            life: 0.55 + Math.random() * 0.75,
+            maxLife: 1.3,
+            glyph: glyphs[Math.floor(Math.random() * glyphs.length)],
+            ink: isCyan ? (Math.random() > 0.5 ? 11 : 10) : (Math.random() > 0.4 ? 4 : 5),
           });
         }
-        if (sandStreams.length > 340) sandStreams.splice(0, sandStreams.length - 340);
+        if (sandParticles.length > 220) sandParticles.splice(0, sandParticles.length - 220);
       }
 
       function triggerCommand(cmd) {
@@ -1307,6 +1276,7 @@ export function generateSandwormBossHtml(
           projectiles.length = 0;
           fallingSlabs.length = 0;
           wormHoles.length = 0;
+          sandParticles.length = 0;
           canvas.classList.remove('ws-shattered');
           seedWormBody();
           setStateLabel('COILED WATCH');
@@ -1322,38 +1292,42 @@ export function generateSandwormBossHtml(
           window.WPBossAudio.playBurrow();
           window.WPBossStory.say('"Thou diggest toward ruin with thy blind blade."', 'warn');
         } else if (c === 'MAW_DEVOUR' || c === 'DEVOUR') {
+          bossScale = 1.0;
           bossState = 'devour_windup';
           currentPattern = 'devour';
           stateTimer = 0;
           telegraphs.length = 0;
           const dx = targetX - bossX;
           const dy = targetY - bossY;
-          dashTargetX = bossX + dx * 0.72;
-          dashTargetY = bossY + dy * 0.72;
+          dashTargetX = bossX + dx * 0.42;
+          dashTargetY = bossY + dy * 0.42;
           const ang = Math.atan2(targetY - bossY, targetX - bossX);
           telegraphs.push({
             kind: 'cone',
             x: bossX,
             y: bossY,
             angle: ang,
-            spread: 0.56,
-            radius: Math.min(460, Math.max(width, height) * 0.45),
+            spread: 0.54,
+            radius: Math.min(460, Math.max(width, height) * 0.44),
             elapsed: 0,
-            duration: 1.5,
+            duration: 1.8,
             fired: false,
           });
-          setStateLabel('MAW DEVOUR');
+          setStateLabel('QUAD-JAW DEVOUR');
           window.WPBossAudio.playRoar();
           window.WPBossStory.say('"Darest thou pry loose the spire\\'s very spine?!"', 'danger');
         } else if (c === 'SHALE_VOLLEY' || c === 'GEAR_SPIT') {
+          bossScale = 1.0;
           bossState = 'gear_spit';
           currentPattern = 'gear_spit';
           stateTimer = 0;
           telegraphs.length = 0;
+          jawSnap = 1.0;
           setStateLabel('SHALE VOLLEY');
           window.WPBossStory.say('"Hear the stone groan beneath my armored rings."', 'warn');
-          queueShaleVolley(0.65);
+          queueShaleVolley(0.62);
         } else if (c === 'DUNE_COLLAPSE' || c === 'BLOCK_DROP') {
+          bossScale = 1.0;
           bossState = 'block_drop';
           currentPattern = 'block_drop';
           stateTimer = 0;
@@ -1367,8 +1341,8 @@ export function generateSandwormBossHtml(
       function queueShaleVolley(delaySec) {
         const count = 14 + Math.floor(currentSpeed * 6);
         const angOffset = Math.random() * Math.PI * 2;
-        const originX = bossX + Math.cos(bossAngle) * 44;
-        const originY = bossY + Math.sin(bossAngle) * 44;
+        const originX = bossX + Math.cos(bossAngle) * 38;
+        const originY = bossY + Math.sin(bossAngle) * 38;
         for (let i = 0; i < count; i++) {
           const ang = angOffset + (i / count) * Math.PI * 2;
           telegraphs.push({
@@ -1387,11 +1361,9 @@ export function generateSandwormBossHtml(
                 y: this.y,
                 vx: Math.cos(this.angle) * spd,
                 vy: Math.sin(this.angle) * spd,
-                life: 3.0,
-                rot: Math.random() * Math.PI * 2,
-                vRot: (Math.random() - 0.5) * 8,
-                size: 11 + Math.random() * 6,
-                kind: 'shale',
+                life: 2.8,
+                ang: this.angle,
+                cyan: i % 3 === 0,
               });
             },
           });
@@ -1401,7 +1373,7 @@ export function generateSandwormBossHtml(
       function queueDuneSlabs(count) {
         for (let i = 0; i < count; i++) {
           const tx = i === 0 ? targetX : 120 + Math.random() * Math.max(200, width - 240);
-          const ty = i === 0 ? Math.max(height * 0.45, targetY) : height * 0.46 + Math.random() * Math.max(120, height * 0.42);
+          const ty = i === 0 ? targetY : height * 0.28 + Math.random() * Math.max(160, height * 0.56);
           const delay = 0.85 + i * 0.24;
           const r = 52 + Math.random() * 18;
           telegraphs.push({
@@ -1416,7 +1388,7 @@ export function generateSandwormBossHtml(
               fallingSlabs.push({
                 x: this.x,
                 y: this.y,
-                startY: -80,
+                startY: -70,
                 radius: this.radius,
                 progress: 0,
                 duration: 0.22,
@@ -1433,8 +1405,11 @@ export function generateSandwormBossHtml(
         targetY = e.clientY;
       });
       window.addEventListener('message', function (e) {
-        if (e && e.data && e.data.action === 'BOSS_ARENA_CMD') {
+        if (!e || !e.data) return;
+        if (e.data.action === 'BOSS_ARENA_CMD') {
           triggerCommand(e.data.cmd);
+        } else if (e.data.type === 'BOSS_ARENA_CMD') {
+          triggerCommand(e.data.cmd || e.data.attack);
         }
       });
       window.addEventListener('purgatory-boss-reset', function () {
@@ -1444,7 +1419,16 @@ export function generateSandwormBossHtml(
       window.__SANDWORM_DEBUG__ = {
         trigger: triggerCommand,
         getState: function () {
-          return { bossState, bossX, bossY, bossScale, headOpen, numTelegraphs: telegraphs.length, numProjectiles: projectiles.length };
+          return {
+            bossState,
+            bossX,
+            bossY,
+            bossScale,
+            jawOpen,
+            activeAsciiCells: activeCount,
+            numTelegraphs: telegraphs.length,
+            numProjectiles: projectiles.length,
+          };
         }
       };
 
@@ -1472,14 +1456,14 @@ export function generateSandwormBossHtml(
       shatterObserver.observe(canvas, { attributes: true, attributeFilter: ['class'] });
 
       // ============================================================
-      // 5. SIMULATION UPDATE & RENDER LOOP
+      // 4. SIMULATION UPDATE
       // ============================================================
       let prevTime = performance.now();
 
       function update(dt, t) {
         if (!userMovedPointer) {
           targetX = width * 0.5 + Math.cos(t * 0.52) * Math.min(280, width * 0.30);
-          targetY = height * 0.62 + Math.sin(t * 0.85) * Math.min(110, height * 0.16);
+          targetY = height * 0.60 + Math.sin(t * 0.85) * Math.min(120, height * 0.18);
         }
 
         const hpRatio = readHostHpRatio();
@@ -1513,34 +1497,33 @@ export function generateSandwormBossHtml(
 
         stateTimer += dt;
         shakeAmp *= Math.exp(-dt * 8);
+        jawSnap *= Math.exp(-dt * 5);
 
         if (bossState === 'patrol' || bossState === 'gear_spit' || bossState === 'block_drop') {
-          const pdx = patrolTargetX - bossX;
-          const pdy = patrolTargetY - bossY;
-          if (pdx * pdx + pdy * pdy < 18000 || Math.random() < dt * 0.6) {
-            patrolTargetX = 160 + Math.random() * Math.max(120, width - 320);
-            patrolTargetY = height * 0.24 + Math.random() * Math.max(120, height * 0.40);
-          }
+          // Wide, sweeping figure-8 trench patrol so the serpentine body stays elegantly uncoiled
+          patrolTargetX = width * 0.50 + Math.cos(t * 0.44) * Math.min(390, width * 0.34);
+          patrolTargetY = height * 0.43 + Math.sin(t * 0.88) * Math.min(135, height * 0.21);
           const tAng = Math.atan2(patrolTargetY - bossY, patrolTargetX - bossX);
           let diff = tAng - bossAngle;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          bossAngle += diff * Math.min(1, dt * 2.6);
-          const spd = (108 + currentSpeed * 60);
+          bossAngle += diff * Math.min(1, dt * 2.8);
+          const spd = 152 + currentSpeed * 54;
           bossX += Math.cos(bossAngle) * spd * dt;
           bossY += Math.sin(bossAngle) * spd * dt;
-          headOpen += (0.26 + Math.sin(t * 2.4) * 0.08 - headOpen) * Math.min(1, dt * 5);
+          const targetJaw = bossState === 'gear_spit' ? 0.82 : 0.34 + Math.sin(t * 2.4) * 0.14;
+          jawOpen += (targetJaw - jawOpen) * Math.min(1, dt * 5);
 
-          // Rich continuous sand waterfalls cascading off the worm's lower jaw lip!
-          if (Math.random() < dt * 44) {
-            spawnSandWaterfall(bossX + Math.cos(bossAngle) * 18, bossY + 54, 3, 1.0);
+          if (Math.random() < dt * 36) {
+            spawnSandWaterfall(bossX + Math.cos(bossAngle) * 14, bossY + 34, 2, 0.95, 0.18);
           }
           if (bossState === 'gear_spit') {
-            if (stateTimer > 1.25 && stateTimer - dt <= 1.25) {
+            if (stateTimer > 1.2 && stateTimer - dt <= 1.2) {
               window.WPBossAudio.playVolley();
+              jawSnap = 1.0;
               queueShaleVolley(0.55);
             }
-            if (stateTimer > 2.4) {
+            if (stateTimer > 2.35) {
               bossState = 'patrol';
               setStateLabel('COILED WATCH');
             }
@@ -1556,33 +1539,32 @@ export function generateSandwormBossHtml(
           bossAngle += diff * Math.min(1, dt * 8);
           bossX += (dashTargetX - bossX) * (1 - Math.exp(-dt * 4.5));
           bossY += (dashTargetY - bossY) * (1 - Math.exp(-dt * 4.5));
-          headOpen += (1.0 - headOpen) * Math.min(1, dt * 6);
+          jawOpen += (1.0 - jawOpen) * Math.min(1, dt * 7);
           if (telegraphs[0] && telegraphs[0].kind === 'cone') {
-            telegraphs[0].x = bossX + Math.cos(bossAngle) * 32;
-            telegraphs[0].y = bossY + Math.sin(bossAngle) * 32;
+            telegraphs[0].x = bossX + Math.cos(bossAngle) * 24;
+            telegraphs[0].y = bossY + Math.sin(bossAngle) * 24;
             telegraphs[0].angle = bossAngle;
           }
-          if (stateTimer >= 0.72) {
+          if (stateTimer >= 0.7) {
             bossState = 'devour_vacuum';
             stateTimer = 0;
             shakeAmp = 5;
           }
         } else if (bossState === 'devour_vacuum') {
-          headOpen = 0.88 + Math.sin(t * 28) * 0.12;
+          jawOpen = 0.92 + Math.sin(t * 28) * 0.08;
           shakeAmp = Math.max(shakeAmp, 3.2);
           for (let i = 0; i < 4; i++) {
             const ang = bossAngle + (Math.random() - 0.5) * 1.1;
-            const dist = 220 + Math.random() * 240;
-            sandStreams.push({
+            const dist = 180 + Math.random() * 260;
+            sandParticles.push({
               x: bossX + Math.cos(ang) * dist,
               y: bossY + Math.sin(ang) * dist,
-              vx: -Math.cos(ang) * 440,
-              vy: -Math.sin(ang) * 440,
-              life: 0.45,
-              maxLife: 0.45,
-              glyph: Math.random() > 0.5 ? ':' : '.',
-              size: 13,
-              dust: true,
+              vx: -Math.cos(ang) * 460,
+              vy: -Math.sin(ang) * 460,
+              life: 0.44,
+              maxLife: 0.44,
+              glyph: Math.random() > 0.4 ? (Math.random() > 0.5 ? '0' : '1') : '~',
+              ink: Math.random() > 0.45 ? 11 : 14,
             });
           }
           if (stateTimer >= 1.25) {
@@ -1594,86 +1576,107 @@ export function generateSandwormBossHtml(
           bossScale = Math.max(0, bossScale - dt * 1.5);
           bossX += Math.cos(bossAngle) * 240 * dt;
           bossY += Math.sin(bossAngle) * 240 * dt;
-          if (Math.random() < dt * 36) spawnSandWaterfall(bossX, bossY, 4, 1.25);
+          jawOpen = 0.1;
+          if (Math.random() < dt * 36) spawnSandWaterfall(bossX, bossY, 3, 1.3, 0.3);
           if (bossScale <= 0) {
             bossState = 'burrow_hidden';
             stateTimer = 0;
-            const holeY = Math.max(height * 0.46, bossY);
-            wormHoles.push({ x: bossX, y: holeY, radius: 0, maxRadius: 76, life: 4.5, maxLife: 4.5 });
-            const eruptY = Math.max(height * 0.46, targetY);
+            wormHoles.push({ x: bossX, y: bossY, radius: 2, maxRadius: 11, life: 4.5 });
             telegraphs.push({
               kind: 'crater',
               x: targetX,
-              y: eruptY,
-              radius: 145,
+              y: targetY,
+              radius: 140,
               elapsed: 0,
-              duration: 1.45,
+              duration: 1.4,
               fired: false,
               erupt: true,
             });
             dashTargetX = targetX;
-            dashTargetY = eruptY;
+            dashTargetY = targetY;
           }
         } else if (bossState === 'burrow_hidden') {
           bossAngle += dt * 10;
           bossX = dashTargetX + Math.cos(bossAngle) * 22;
           bossY = dashTargetY + Math.sin(bossAngle) * 22;
-          if (stateTimer >= 1.45) {
+          if (stateTimer >= 1.4) {
             bossState = 'burrow_up';
             stateTimer = 0;
             bossAngle = Math.atan2(targetY - bossY, targetX - bossX);
-            wormHoles.push({ x: bossX, y: Math.max(height * 0.46, bossY), radius: 0, maxRadius: 88, life: 5.0, maxLife: 5.0 });
-            shakeAmp = 22;
+            jawOpen = 1.0;
+            jawSnap = 1.0;
+            wormHoles.push({ x: bossX, y: bossY, radius: 3, maxRadius: 13, life: 5.0 });
+            shakeAmp = 20;
             window.WPBossAudio.playErupt();
-            spawnSandWaterfall(bossX, bossY, 42, 1.9);
-            for (let i = 0; i < 18; i++) {
-              const a = (i / 18) * Math.PI * 2;
-              const spd = 240 + Math.random() * 210;
+            spawnSandWaterfall(bossX, bossY, 38, 1.9, 0.38);
+            for (let i = 0; i < 16; i++) {
+              const a = (i / 16) * Math.PI * 2;
+              const spd = 250 + Math.random() * 190;
               projectiles.push({
                 x: bossX,
                 y: bossY,
                 vx: Math.cos(a) * spd,
                 vy: Math.sin(a) * spd,
                 life: 1.35,
-                rot: Math.random() * Math.PI * 2,
-                vRot: (Math.random() - 0.5) * 10,
-                size: 12 + Math.random() * 8,
-                kind: 'shale',
+                ang: a,
+                cyan: i % 2 === 0,
               });
             }
           }
         } else if (bossState === 'burrow_up') {
-          bossScale = Math.min(1, bossScale + dt * 2.2);
-          bossX += Math.cos(bossAngle) * 260 * dt;
-          bossY += Math.sin(bossAngle) * 260 * dt;
-          if (Math.random() < dt * 32) spawnSandWaterfall(bossX, bossY + 26, 3, 1.35);
+          bossScale = Math.min(1, bossScale + dt * 2.3);
+          bossX += Math.cos(bossAngle) * 250 * dt;
+          bossY += Math.sin(bossAngle) * 250 * dt;
+          if (Math.random() < dt * 32) spawnSandWaterfall(bossX, bossY + 20, 3, 1.4, 0.25);
           if (bossScale >= 1) {
             bossState = 'patrol';
             setStateLabel('COILED WATCH');
           }
         }
 
-        // Tighter spacing along pathHistory creates one continuous colossal armored tube
-        const headRec = pathHistory[0];
-        if (!headRec || Math.hypot(bossX - headRec.x, bossY - headRec.y) > 4.2) {
-          pathHistory.unshift({ x: bossX, y: bossY, angle: bossAngle, scale: bossScale });
-          const maxLen = NUM_SEGMENTS * SEGMENT_SPACING + 20;
-          if (pathHistory.length > maxLen) pathHistory.pop();
+        // Articulated Distance-Constrained Serpentine IK Chain (never collapses into a ball!)
+        if (segs.length > 0) {
+          segs[0].x = bossX;
+          segs[0].y = bossY;
+          segs[0].angle = bossAngle;
+          segs[0].scale = bossScale;
+          for (let i = 1; i < segs.length; i++) {
+            const prev = segs[i - 1];
+            const cur = segs[i];
+            const link = segLinkDist(i);
+            const dx = cur.x - prev.x;
+            const dy = cur.y - prev.y;
+            const dist = Math.hypot(dx, dy) || 0.001;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            // Subtle traveling lateral slither wave perpendicular to link
+            const wave = Math.sin(t * 4.2 - i * 0.48) * 1.6;
+            cur.x = prev.x + nx * link - ny * wave * dt * 14;
+            cur.y = prev.y + ny * link + nx * wave * dt * 14;
+            // Re-lock exact link distance after slither perturbation
+            const rdx = cur.x - prev.x;
+            const rdy = cur.y - prev.y;
+            const rdist = Math.hypot(rdx, rdy) || 0.001;
+            cur.x = prev.x + (rdx / rdist) * link;
+            cur.y = prev.y + (rdy / rdist) * link;
+            cur.angle = Math.atan2(prev.y - cur.y, prev.x - cur.x);
+            cur.scale += (prev.scale - cur.scale) * Math.min(1, dt * 7.5);
+          }
         }
 
         for (let i = wormHoles.length - 1; i >= 0; i--) {
           const h = wormHoles[i];
-          h.radius = Math.min(h.maxRadius, h.radius + dt * 190);
+          h.radius = Math.min(h.maxRadius, h.radius + dt * 28);
           h.life -= dt;
           if (h.life <= 0) wormHoles.splice(i, 1);
         }
 
-        for (let i = sandStreams.length - 1; i >= 0; i--) {
-          const s = sandStreams[i];
+        for (let i = sandParticles.length - 1; i >= 0; i--) {
+          const s = sandParticles[i];
           s.x += s.vx * dt;
           s.y += s.vy * dt;
           s.life -= dt;
-          if (s.life <= 0) sandStreams.splice(i, 1);
+          if (s.life <= 0) sandParticles.splice(i, 1);
         }
 
         for (let i = telegraphs.length - 1; i >= 0; i--) {
@@ -1690,7 +1693,6 @@ export function generateSandwormBossHtml(
           const p = projectiles[i];
           p.x += p.vx * dt;
           p.y += p.vy * dt;
-          p.rot += p.vRot * dt;
           p.life -= dt;
           if (p.life <= 0) projectiles.splice(i, 1);
         }
@@ -1702,152 +1704,373 @@ export function generateSandwormBossHtml(
             sl.impacted = true;
             shakeAmp = Math.max(shakeAmp, 11);
             window.WPBossAudio.playSlam();
-            spawnSandWaterfall(sl.x, sl.y, 18, 1.5);
-            wormHoles.push({ x: sl.x, y: sl.y, radius: sl.radius * 0.4, maxRadius: sl.radius * 0.9, life: 2.2, maxLife: 2.2 });
+            spawnSandWaterfall(sl.x, sl.y, 18, 1.5, 0.35);
+            wormHoles.push({ x: sl.x, y: sl.y, radius: 4, maxRadius: 9, life: 2.2 });
             fallingSlabs.splice(i, 1);
           }
         }
       }
 
-      function renderWorm(t) {
+      // ============================================================
+      // 5. LIVE MULTI-ORGAN PURE-ASCII RASTERIZATION ON 156x66 GRID
+      // ============================================================
+      function rasterizeAndDrawAsciiLeviathan(t) {
+        clearAsciiBuffer();
+
+        const aspect = cellW / cellH; // ~0.72 on 1280x720
+        const enraged =
+          bossState === 'devour_vacuum' || bossState === 'devour_windup' || bossState === 'gear_spit' ? 1 : 0;
+
+        // 1. Swirling Pure-ASCII Trench Sinkholes
+        for (const h of wormHoles) {
+          const hc = pxToCol(h.x);
+          const hr = pxToRow(h.y);
+          const rad = h.radius;
+          const rings = 3;
+          for (let rg = 1; rg <= rings; rg++) {
+            const rr = (rg / rings) * rad;
+            const steps = Math.max(12, Math.round(rr * 5));
+            for (let k = 0; k < steps; k++) {
+              const a = (k / steps) * Math.PI * 2 + t * (rg % 2 === 0 ? 1.8 : -1.4);
+              const cc = hc + (Math.cos(a) * rr) / aspect;
+              const cr = hr + Math.sin(a) * rr * 0.56;
+              const ch = rg === 3 ? (k % 2 === 0 ? '~' : '=') : rg === 2 ? ':' : '@';
+              const ink = rg === 3 ? 10 : rg === 2 ? 13 : 0;
+              plotCell(cc, cr, ch, ink, -20 + rg);
+            }
+          }
+        }
+
+        function dirGlyph(dx, dy) {
+          const adx = Math.abs(dx * aspect);
+          const ady = Math.abs(dy);
+          if (adx > ady * 2.1) return '-';
+          if (ady > adx * 2.1) return '|';
+          return dx * dy > 0 ? '\\\\' : '/';
+        }
+
+        // 2. 28 Articulated Armored Spine Segments (Back-to-Front, Crisp Chitin Rings & Joints!)
+        for (let i = NUM_SEGMENTS - 1; i >= 1; i--) {
+          const pt = segs[i];
+          if (!pt || pt.scale <= 0.04) continue;
+
+          const u = i / (NUM_SEGMENTS - 1);
+          const breath = 1 + 0.08 * Math.sin(t * 4.2 - i * 0.58);
+          const segRad = (4.6 * (1 - u * 0.68) + 1.25) * pt.scale * breath;
+          const sc = pxToCol(pt.x);
+          const sr = pxToRow(pt.y);
+          const rx = segRad / aspect;
+          const c0 = Math.max(0, Math.floor(sc - rx - 1));
+          const c1 = Math.min(GRID_COLS - 1, Math.ceil(sc + rx + 1));
+          const r0 = Math.max(0, Math.floor(sr - segRad - 1));
+          const r1 = Math.min(GRID_ROWS - 1, Math.ceil(sr + segRad + 1));
+          const zBase = 100 - i * 2.5;
+
+          for (let r = r0; r <= r1; r++) {
+            for (let c = c0; c <= c1; c++) {
+              const dx = (c - sc) * aspect;
+              const dy = r - sr;
+              const dist = Math.hypot(dx, dy);
+              const nr = dist / Math.max(0.75, segRad);
+              const ang = Math.atan2(dy, dx);
+              const scallop = 0.08 * Math.cos(ang * 6 + i * 0.85);
+              if (nr > 1.0 + scallop) continue;
+
+              const nx = dx / Math.max(0.75, segRad);
+              const ny = dy / Math.max(0.75, segRad);
+              const nz = Math.sqrt(Math.max(0.02, 1 - Math.min(0.98, nr * nr)));
+              const light = clamp01(-nx * 0.34 - ny * 0.64 + nz * 0.66);
+              const jointRing = nr > 0.72 && nr < 0.85;
+              const vent = i % 2 === 0 && nr > 0.42 && nr < 0.72 && Math.abs(ny) < 0.34;
+              const rim = nr >= 0.85;
+
+              let ch, ink;
+              if (vent) {
+                const pulse = 0.5 + 0.5 * Math.sin(t * 5.2 - i * 0.65);
+                ch = pulse > 0.52 ? '*' : '=';
+                ink = enraged ? (pulse > 0.5 ? 15 : 14) : (pulse > 0.52 ? 11 : 10);
+              } else if (rim) {
+                ch = pickContour(nx, ny, light);
+                ink = light > 0.68 ? 5 : light > 0.42 ? 3 : 1;
+              } else if (jointRing) {
+                ch = ':';
+                ink = 0;
+              } else {
+                const tex = (hash2(c + i * 3, r) - 0.5) * 0.14;
+                const sh = clamp01(light + tex);
+                ch = pickDensity(0.20 + sh * 0.76);
+                ink = sh > 0.80 ? 5 : sh > 0.62 ? 4 : sh > 0.44 ? 3 : sh > 0.28 ? 2 : 1;
+              }
+              plotCell(c, r, ch, ink, zBase + nz * 2.2);
+            }
+          }
+
+          // Continuous Serrated Dorsal Fin-Spines flexing along the outer arch
+          const finLen = segRad * (0.85 + 0.26 * Math.sin(t * 5.0 - i * 0.5));
+          const finAng = pt.angle - Math.PI * 0.5;
+          const finSteps = Math.max(4, Math.round(finLen * 2.2));
+          for (let s = 1; s <= finSteps; s++) {
+            const ft = s / finSteps;
+            const fc = sc + (Math.cos(finAng) * (segRad * 0.85 + ft * finLen)) / aspect;
+            const fr = sr + Math.sin(finAng) * (segRad * 0.85 + ft * finLen);
+            const ch = s === finSteps ? '^' : dirGlyph(Math.cos(finAng) / aspect, Math.sin(finAng));
+            plotCell(fc, fr, ch, ft > 0.62 ? (enraged ? 14 : 11) : 4, zBase + 1.4);
+          }
+
+          // Continuous Articulated Ventral Digging-Claws paddling along the flanks every 2nd segment
+          if (i % 2 === 1 && i < NUM_SEGMENTS - 3) {
+            const clawSwing = Math.sin(t * 6.0 - i * 0.75) * 0.46;
+            const cAng = pt.angle + Math.PI * 0.5 + clawSwing;
+            for (let k = 1; k <= 6; k++) {
+              const kt = k / 6;
+              const cc = sc + (Math.cos(cAng) * (segRad * 0.86 + kt * 3.0)) / aspect;
+              const cr = sr + Math.sin(cAng) * (segRad * 0.86 + kt * 3.0);
+              const ch = k === 6 ? '>' : dirGlyph(Math.cos(cAng) / aspect, Math.sin(cAng));
+              plotCell(cc, cr, ch, k >= 5 ? 8 : 3, zBase - 0.4);
+            }
+          }
+        }
+
+        // Forked Barbed Scorpion-Anchor Tail
+        const tailPt = segs[NUM_SEGMENTS - 1];
+        if (tailPt && tailPt.scale > 0.1) {
+          const tc = pxToCol(tailPt.x);
+          const tr = pxToRow(tailPt.y);
+          for (let fork = -1; fork <= 1; fork += 2) {
+            const fAng = tailPt.angle + Math.PI + fork * (0.44 + 0.18 * Math.sin(t * 5.4));
+            for (let s = 1; s <= 10; s++) {
+              const d = s * 0.75;
+              const fc = tc + (Math.cos(fAng) * d) / aspect;
+              const fr = tr + Math.sin(fAng) * d;
+              plotCell(fc, fr, s === 10 ? (fork < 0 ? '^' : 'v') : dirGlyph(Math.cos(fAng) / aspect, Math.sin(fAng)), s >= 8 ? 11 : 10, 30);
+            }
+          }
+        }
+
+        // 3. 6 Continuous Depthkeeper Anchor-Cables & Fulgurite Resonance Frills off the collar
+        const neckPt = segs[2] || { x: bossX, y: bossY, angle: bossAngle, scale: bossScale };
+        if (neckPt.scale > 0.15) {
+          const nc = pxToCol(neckPt.x);
+          const nr = pxToRow(neckPt.y);
+          for (let strand = 0; strand < 6; strand++) {
+            const side = strand < 3 ? -1 : 1;
+            const idxSide = strand % 3;
+            const baseAng = neckPt.angle + Math.PI + side * (0.46 + idxSide * 0.34);
+            const cableLen = (11 + idxSide * 4) * neckPt.scale;
+            const steps = Math.max(8, Math.round(cableLen * 2.5));
+            let prevC = nc + (Math.cos(baseAng) * 4.2) / aspect;
+            let prevR = nr + Math.sin(baseAng) * 4.2;
+            for (let step = 1; step <= steps; step++) {
+              const u = step / steps;
+              const dist = 4.2 + u * cableLen;
+              const whip = Math.sin(u * 4.4 - t * 5.5 + strand * 1.1) * (0.8 + u * 3.8);
+              const cc = nc + (Math.cos(baseAng) * dist - Math.sin(baseAng) * whip) / aspect;
+              const cr = nr + Math.sin(baseAng) * dist + Math.cos(baseAng) * whip;
+              const isHook = step === steps;
+              const isNode = step % 7 === 0;
+              const ch = isHook ? (side < 0 ? 'J' : 'L') : isNode ? '*' : dirGlyph(cc - prevC, cr - prevR);
+              const ink = isHook ? 8 : isNode ? (enraged ? 15 : 11) : strand % 2 === 0 ? 10 : 9;
+              plotCell(cc, cr, ch, ink, 118 + (side < 0 ? 5 : -4));
+              prevC = cc;
+              prevR = cr;
+            }
+          }
+        }
+
+        // 4. Colossal Quad-Jaw Head Assembly (Highest Z = 220..260, Unmistakable Silhouette!)
+        if (bossScale > 0.05) {
+          const hc = pxToCol(bossX);
+          const hr = pxToRow(bossY);
+          const mawRad = (5.4 + jawOpen * 3.0) * bossScale;
+          const rxMaw = mawRad / aspect;
+
+          // Inner Counter-Rotating Spiral Bore-Maw & Molten Spice-Fulgurite Throat
+          for (let r = Math.floor(hr - mawRad - 1); r <= Math.ceil(hr + mawRad + 1); r++) {
+            for (let c = Math.floor(hc - rxMaw - 1); c <= Math.ceil(hc + rxMaw + 1); c++) {
+              const dx = (c - hc) * aspect;
+              const dy = r - hr;
+              const dist = Math.hypot(dx, dy);
+              const nr = dist / Math.max(0.5, mawRad);
+              if (nr > 1.0) continue;
+              const ang = Math.atan2(dy, dx);
+
+              if (nr < 0.34) {
+                const swirl = Math.sin(ang * 4 - t * 8 + nr * 9);
+                const ch = nr < 0.16 ? '@' : swirl > 0.25 ? '*' : ':';
+                const ink = nr < 0.18 ? 15 : swirl > 0.25 ? 14 : 12;
+                plotCell(c, r, ch, ink, 224);
+              } else {
+                const ring = nr < 0.56 ? 0 : nr < 0.79 ? 1 : 2;
+                const spin = ring === 1 ? -t * 5.2 : t * (ring === 0 ? 4.4 : 3.2);
+                const freq = ring === 0 ? 10 : ring === 1 ? 16 : 22;
+                const tw = Math.sin(ang * freq + spin + nr * 3.0);
+                if (tw > 0.10) {
+                  const deg = ((ang * 180) / Math.PI + 360) % 180;
+                  const ch = deg < 24 || deg > 156 ? '-' : deg < 66 ? '\\\\' : deg < 114 ? '|' : '/';
+                  const ink = ring === 2 ? 11 : ring === 1 ? 8 : 14;
+                  plotCell(c, r, ch, ink, 228 + ring);
+                } else {
+                  // Clear dark obsidian negative space so spinning fangs stand out sharply!
+                  plotCell(c, r, ' ', 0, 225);
+                }
+              }
+            }
+          }
+
+          // 4 Independently Hinged Long Scissor-Blade Splitting Armored Mandibles
+          for (let pIdx = 0; pIdx < 4; pIdx++) {
+            const baseA = bossAngle + pIdx * (Math.PI * 0.5) + Math.PI * 0.25;
+            const flutter = Math.sin(t * 5.5 + pIdx * 1.57) * 0.08 + jawSnap * (pIdx % 2 === 0 ? 0.18 : -0.18);
+            const a = baseA + flutter;
+            const spreadDist = (4.4 + jawOpen * 4.4) * bossScale;
+            const pc = hc + (Math.cos(a) * spreadDist) / aspect;
+            const pr = hr + Math.sin(a) * spreadDist;
+            const pLen = 6.6 * bossScale;
+            const pWid = 3.0 * bossScale;
+            const ca = Math.cos(a);
+            const sa = Math.sin(a);
+
+            for (let u = -pLen; u <= pLen; u += 0.5) {
+              const taper = 1 - Math.pow(Math.abs(u / pLen), 1.25) * 0.80;
+              const hw = pWid * taper;
+              const bend = (u / pLen) * (u / pLen) * 1.15 * (pIdx % 2 === 0 ? 1 : -1);
+              for (let v = -hw; v <= hw; v += 0.5) {
+                const lx = u * ca - (v + bend) * sa;
+                const ly = u * sa + (v + bend) * ca;
+                const gc = pc + lx / aspect;
+                const gr = pr + ly;
+                const edge = Math.abs(v) > hw * 0.65 || Math.abs(u) > pLen * 0.82;
+                const innerFang = u < -pLen * 0.32 && Math.abs(v) < hw * 0.88;
+                const rune = Math.abs(v) < 0.55 && Math.abs(u) < pLen * 0.58;
+                const light = clamp01(0.66 - ly * 0.08 - lx * 0.04);
+
+                let ch, ink;
+                if (innerFang) {
+                  ch = Math.abs(ca) > Math.abs(sa) ? (ca > 0 ? '<' : '>') : (sa > 0 ? '^' : 'v');
+                  ink = 8;
+                } else if (rune) {
+                  ch = enraged ? '*' : '=';
+                  ink = enraged ? 14 : 11;
+                } else if (edge) {
+                  ch = pickContour(lx, ly, light);
+                  ink = light > 0.58 ? 5 : 3;
+                } else {
+                  ch = pickDensity(0.30 + light * 0.62);
+                  ink = light > 0.72 ? 5 : light > 0.52 ? 4 : light > 0.34 ? 3 : 2;
+                }
+                plotCell(gc, gr, ch, ink, 242 + (innerFang ? 6 : 0));
+              }
+            }
+          }
+
+          // Twin Glowing Predatory Fulgurite Brow Eyes behind the dorsal collar
+          for (let side = -1; side <= 1; side += 2) {
+            const eAng = bossAngle + Math.PI + side * 0.62;
+            const ec = hc + (Math.cos(eAng) * 5.8 * bossScale) / aspect;
+            const er = hr + Math.sin(eAng) * 5.8 * bossScale;
+            plotCell(ec - 1, er, '<', 11, 252);
+            plotCell(ec, er, enraged ? '@' : 'O', enraged ? 15 : 14, 253);
+            plotCell(ec + 1, er, '>', 11, 252);
+          }
+        }
+
+        // 5. Pure-ASCII Cascading Sand Waterfalls & Vortex Data Streams
+        for (const s of sandParticles) {
+          plotCell(pxToCol(s.x), pxToRow(s.y), s.glyph, s.ink, 155);
+        }
+
+        // 6. Pure-ASCII Sandstone/Fulgurite Shrapnel Spears
+        for (const p of projectiles) {
+          const pc = pxToCol(p.x);
+          const pr = pxToRow(p.y);
+          const deg = ((p.ang * 180) / Math.PI + 360) % 360;
+          const headCh =
+            deg < 35 || deg >= 325 ? '>' :
+            deg < 145 && deg >= 55 ? 'v' :
+            deg < 235 && deg >= 145 ? '<' :
+            deg < 325 && deg >= 235 ? '^' : '*';
+          const tailCh = Math.abs(Math.cos(p.ang)) > Math.abs(Math.sin(p.ang)) ? '=' : '|';
+          const inkHead = p.cyan ? 11 : 8;
+          const inkTail = p.cyan ? 10 : 14;
+          plotCell(pc, pr, headCh, inkHead, 160);
+          plotCell(pc - Math.cos(p.ang) * 1.1 / aspect, pr - Math.sin(p.ang) * 1.1, '#', inkTail, 159);
+          plotCell(pc - Math.cos(p.ang) * 2.2 / aspect, pr - Math.sin(p.ang) * 2.2, tailCh, p.cyan ? 9 : 4, 158);
+        }
+
+        // 7. Pure-ASCII Falling Sandstone Monolith Slabs
+        for (const sl of fallingSlabs) {
+          const yNow = sl.startY + (sl.y - sl.startY) * sl.progress * sl.progress;
+          const sc = pxToCol(sl.x);
+          const sr = pxToRow(yNow);
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -4; dc <= 4; dc++) {
+              const border = Math.abs(dr) === 2 || Math.abs(dc) === 4;
+              plotCell(sc + dc, sr + dr, border ? (Math.abs(dr) === 2 ? '=' : '|') : '#', border ? 14 : 4, 162);
+            }
+          }
+        }
+
+        // Flush unified upright ASCII buffer in <= 16 ink-batched passes!
         ctx.clearRect(0, 0, width, height);
         ctx.save();
         if (shakeAmp > 0.4) {
           ctx.translate((Math.random() - 0.5) * shakeAmp, (Math.random() - 0.5) * shakeAmp);
         }
-
-        // 1. Swirling golden desert sinkholes anchored cleanly in the dune floor
-        for (const h of wormHoles) {
-          const alpha = Math.min(1, h.life / 1.0);
-          ctx.save();
-          ctx.translate(h.x, h.y);
-          ctx.globalAlpha = alpha;
-          const hg = ctx.createRadialGradient(0, 0, h.radius * 0.08, 0, 0, h.radius);
-          hg.addColorStop(0, '#120A05');
-          hg.addColorStop(0.55, '#4A2E1A');
-          hg.addColorStop(0.84, '#B9834F');
-          hg.addColorStop(1, 'rgba(231,179,104,0)');
-          ctx.fillStyle = hg;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, h.radius, h.radius * 0.46, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(255, 214, 134, 0.55)';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([7, 5]);
-          ctx.beginPath();
-          ctx.ellipse(0, 0, h.radius * 0.88, h.radius * 0.39, t * 0.45, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.restore();
-        }
-
-        const isEnraged = bossState === 'devour_vacuum' || bossState === 'devour_windup' || bossState === 'gear_spit';
-
-        // 2. Continuous colossal tubular 45-segment sandstone body back-to-front
-        for (let i = NUM_SEGMENTS - 1; i >= 1; i--) {
-          const histIdx = i * Math.max(3, SEGMENT_SPACING - 2);
-          const pt = pathHistory[histIdx];
-          if (!pt || pt.scale <= 0.04) continue;
-          const taper = 1.06 - (i / NUM_SEGMENTS) * 0.58;
-          const drawSize = 198 * taper * pt.scale;
-          const sprite = (isEnraged ? enragedSprites : bodySprites)[i % BODY_VARIANTS];
-
-          // Soft desert ground shadow underneath arch
-          ctx.fillStyle = 'rgba(42, 24, 12, 0.16)';
-          ctx.beginPath();
-          ctx.ellipse(pt.x + 10, pt.y + drawSize * 0.36, drawSize * 0.46, drawSize * 0.17, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.save();
-          ctx.translate(pt.x, pt.y);
-          ctx.rotate(pt.angle + Math.PI * 0.5);
-          ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
-          ctx.restore();
-        }
-
-        // 3. Billowing cream-gold dune breach clouds at the worm's emerging base
-        const basePt = pathHistory[Math.min(pathHistory.length - 1, 88)];
-        if (basePt && bossScale > 0.25) {
-          for (let c = 0; c < 4; c++) {
-            const ox = Math.sin(t * 0.7 + c * 1.9) * 44;
-            const oy = Math.cos(t * 0.5 + c * 1.4) * 14 + 34;
-            const rg = ctx.createRadialGradient(basePt.x + ox, basePt.y + oy, 8, basePt.x + ox, basePt.y + oy, 88);
-            rg.addColorStop(0, 'rgba(244, 222, 180, 0.34)');
-            rg.addColorStop(1, 'rgba(244, 222, 180, 0)');
-            ctx.fillStyle = rg;
-            ctx.beginPath();
-            ctx.arc(basePt.x + ox, basePt.y + oy, 88, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        // 4. Colossal Shai-Hulud Head Maw (198 needle baleen teeth!)
-        if (bossScale > 0.03) {
-          const hIdx = Math.max(0, Math.min(HEAD_STATES - 1, Math.round(headOpen * (HEAD_STATES - 1))));
-          const headSprite = headSprites[hIdx];
-          const headSize = 258 * bossScale;
-
-          ctx.fillStyle = 'rgba(34, 18, 8, 0.24)';
-          ctx.beginPath();
-          ctx.ellipse(bossX + 16, bossY + headSize * 0.40, headSize * 0.44, headSize * 0.16, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.save();
-          ctx.translate(bossX, bossY);
-          ctx.rotate(bossAngle + Math.PI * 0.18);
-          ctx.drawImage(headSprite, -headSize / 2, -headSize / 2, headSize, headSize);
-          ctx.restore();
-        }
-
-        // 5. Dense cascading ASCII sand waterfalls & golden dust plumes
+        ctx.font = fontSpec;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        for (const s of sandStreams) {
-          const a = Math.max(0, Math.min(1, s.life / s.maxLife));
-          if (s.dust) {
-            const dr = s.size * (1.8 - a * 0.6);
-            ctx.fillStyle = 'rgba(244, 218, 168, ' + (a * 0.34).toFixed(2) + ')';
-            ctx.beginPath();
-            ctx.arc(s.x, s.y, dr, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.font = 'bold ' + Math.round(s.size) + 'px "Courier New", monospace';
-            ctx.fillStyle = 'rgba(248, 224, 170, ' + (a * 0.88).toFixed(2) + ')';
-            ctx.fillText(s.glyph, s.x, s.y);
-          }
+
+        for (let b = 0; b < 16; b++) inkBuckets[b].length = 0;
+        for (let i = 0; i < activeCount; i++) {
+          const idx = activeIndices[i];
+          const ink = inkBuf[idx];
+          if (ink < 16) inkBuckets[ink].push(idx);
         }
 
+        for (let b = 0; b < 16; b++) {
+          const bucket = inkBuckets[b];
+          if (bucket.length === 0) continue;
+          ctx.fillStyle = INKS[b];
+          for (let j = 0; j < bucket.length; j++) {
+            const idx = bucket[j];
+            const r = (idx / GRID_COLS) | 0;
+            const c = idx - r * GRID_COLS;
+            ctx.fillText(charBuf[idx], gridOffX + (c + 0.5) * cellW, gridOffY + (r + 0.5) * cellH);
+          }
+        }
         ctx.restore();
       }
 
-      function renderFx(t) {
+      // ============================================================
+      // 6. LOCKED SINGLE-SOURCE-OF-TRUTH TELEGRAPH OVERLAY
+      // ============================================================
+      function renderTelegraphOverlay(t) {
         fctx.clearRect(0, 0, width, height);
-
         for (const tg of telegraphs) {
           const prog = Math.max(0, Math.min(1, tg.elapsed / tg.duration));
           fctx.save();
           if (tg.kind === 'crater') {
-            fctx.strokeStyle = tg.erupt ? '#FF6A1A' : '#FF9E2C';
+            fctx.strokeStyle = tg.erupt ? '#FF6A1A' : '#FFA938';
             fctx.fillStyle = tg.erupt
-              ? 'rgba(255, 106, 26, ' + (0.08 + prog * 0.18).toFixed(2) + ')'
-              : 'rgba(255, 158, 44, ' + (0.07 + prog * 0.14).toFixed(2) + ')';
-            fctx.lineWidth = 2.6;
+              ? 'rgba(255, 106, 26, ' + (0.08 + prog * 0.16).toFixed(2) + ')'
+              : 'rgba(255, 169, 56, ' + (0.06 + prog * 0.14).toFixed(2) + ')';
+            fctx.lineWidth = 2.2;
             fctx.setLineDash([8, 6]);
             fctx.beginPath();
             fctx.arc(tg.x, tg.y, tg.radius, 0, Math.PI * 2);
             fctx.fill();
             fctx.stroke();
             fctx.setLineDash([]);
-            fctx.strokeStyle = '#FFE4A3';
-            fctx.lineWidth = 2.2;
+            fctx.strokeStyle = '#FFE999';
+            fctx.lineWidth = 2.0;
             fctx.beginPath();
             fctx.arc(tg.x, tg.y, tg.radius * (1 - prog), 0, Math.PI * 2);
             fctx.stroke();
           } else if (tg.kind === 'cone') {
-            fctx.fillStyle = 'rgba(255, 142, 43, ' + (0.1 + prog * 0.14).toFixed(2) + ')';
-            fctx.strokeStyle = 'rgba(255, 209, 102, 0.85)';
-            fctx.lineWidth = 2.2;
-            fctx.setLineDash([10, 6]);
+            fctx.fillStyle = 'rgba(47, 212, 223, ' + (0.08 + prog * 0.12).toFixed(2) + ')';
+            fctx.strokeStyle = 'rgba(166, 255, 248, 0.85)';
+            fctx.lineWidth = 2.0;
+            fctx.setLineDash([9, 6]);
             fctx.beginPath();
             fctx.moveTo(tg.x, tg.y);
             fctx.arc(tg.x, tg.y, tg.radius, tg.angle - tg.spread, tg.angle + tg.spread);
@@ -1856,8 +2079,8 @@ export function generateSandwormBossHtml(
             fctx.stroke();
             fctx.setLineDash([]);
           } else if (tg.kind === 'ray') {
-            fctx.strokeStyle = 'rgba(255, 180, 74, ' + (0.28 + prog * 0.52).toFixed(2) + ')';
-            fctx.lineWidth = 1.6 + prog * 2.0;
+            fctx.strokeStyle = 'rgba(255, 169, 56, ' + (0.28 + prog * 0.55).toFixed(2) + ')';
+            fctx.lineWidth = 1.4 + prog * 1.8;
             fctx.setLineDash([6, 6]);
             fctx.beginPath();
             fctx.moveTo(tg.x, tg.y);
@@ -1868,71 +2091,23 @@ export function generateSandwormBossHtml(
           fctx.restore();
         }
 
-        // Sculpted sandstone shale spears with dusty velocity streak trails
-        for (const p of projectiles) {
-          const ang = Math.atan2(p.vy, p.vx);
-          fctx.save();
-          // Trailing golden dust streak
-          fctx.strokeStyle = 'rgba(244, 214, 152, 0.45)';
-          fctx.lineWidth = 3.2;
-          fctx.beginPath();
-          fctx.moveTo(p.x, p.y);
-          fctx.lineTo(p.x - Math.cos(ang) * 28, p.y - Math.sin(ang) * 28);
-          fctx.stroke();
-
-          fctx.translate(p.x, p.y);
-          fctx.rotate(ang);
-          fctx.fillStyle = '#8A5B36';
-          fctx.strokeStyle = '#F2D9AA';
-          fctx.lineWidth = 1.4;
-          fctx.beginPath();
-          fctx.moveTo(p.size * 1.35, 0);
-          fctx.lineTo(-p.size * 0.55, -p.size * 0.52);
-          fctx.lineTo(-p.size * 0.9, 0);
-          fctx.lineTo(-p.size * 0.55, p.size * 0.52);
-          fctx.closePath();
-          fctx.fill();
-          fctx.stroke();
-          fctx.restore();
-        }
-
-        for (const sl of fallingSlabs) {
-          const yNow = sl.startY + (sl.y - sl.startY) * sl.progress * sl.progress;
-          fctx.save();
-          fctx.translate(sl.x, yNow);
-          fctx.fillStyle = '#9A6943';
-          fctx.strokeStyle = '#F2D9AA';
-          fctx.lineWidth = 2.6;
-          fctx.fillRect(-sl.radius * 0.62, -sl.radius * 0.42, sl.radius * 1.24, sl.radius * 0.84);
-          fctx.strokeRect(-sl.radius * 0.62, -sl.radius * 0.42, sl.radius * 1.24, sl.radius * 0.84);
-          fctx.font = 'bold 12px "Courier New", monospace';
-          fctx.fillStyle = '#FAF0D6';
-          fctx.textAlign = 'center';
-          fctx.fillText('#####', 0, 4);
-          fctx.restore();
-        }
-
+        // Crisp ASCII dodge reticle
         fctx.save();
-        fctx.translate(targetX, targetY);
-        fctx.strokeStyle = 'rgba(255, 244, 214, 0.75)';
-        fctx.lineWidth = 1.6;
-        fctx.beginPath();
-        fctx.arc(0, 0, 9 + Math.sin(t * 5) * 1.4, 0, Math.PI * 2);
-        fctx.stroke();
-        fctx.fillStyle = '#FF8E2B';
-        fctx.beginPath();
-        fctx.arc(0, 0, 2.8, 0, Math.PI * 2);
-        fctx.fill();
+        fctx.font = 'bold 14px "Courier New", monospace';
+        fctx.textAlign = 'center';
+        fctx.textBaseline = 'middle';
+        fctx.fillStyle = '#A6FFF8';
+        fctx.fillText(Math.sin(t * 7) > 0 ? '[+]' : '(+)', targetX, targetY);
         fctx.restore();
       }
 
       function frame(now) {
         const dt = window.WPBossTime.tick(now);
         const t = (now - prevTime) * 0.001 + 10;
-        drawDesertBackdrop(dt, t);
+        drawObsidianTrenchBackdrop(dt, t);
         update(dt, t);
-        renderWorm(t);
-        renderFx(t);
+        rasterizeAndDrawAsciiLeviathan(t);
+        renderTelegraphOverlay(t);
         requestAnimationFrame(frame);
       }
 
