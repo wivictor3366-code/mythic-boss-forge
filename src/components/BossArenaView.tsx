@@ -87,7 +87,23 @@ type BossCommand =
   | 'MAW_DEVOUR'
   | 'SHALE_VOLLEY'
   | 'DUNE_COLLAPSE'
+  | 'ABYSSAL_PULSE'
+  | 'TIDAL_WAVE'
+  | 'DEPTH_CHARGE'
+  | 'TAIL_WHIP'
+  | 'HARPOON_BARRAGE'
   | 'RESET';
+
+const DEEP_CURRENT_TRIGGERS: Array<{
+  cmd: BossCommand;
+  label: string;
+  icon: typeof Swords;
+}> = [
+  { cmd: 'ABYSSAL_PULSE', label: 'Abyssal Pulse', icon: Sparkles },
+  { cmd: 'TIDAL_WAVE', label: 'Tidal Wave', icon: Waves },
+  { cmd: 'DEPTH_CHARGE', label: 'Depth Charge', icon: Droplets },
+  { cmd: 'TAIL_WHIP', label: 'Tail Whip', icon: Wind },
+];
 
 const SANDWORM_TRIGGERS: Array<{
   cmd: BossCommand;
@@ -220,17 +236,20 @@ export function BossArenaView({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [lastTriggered, setLastTriggered] = useState<BossCommand | null>(null);
   const [showVisualsPanel, setShowVisualsPanel] = useState(true);
-  const [specialBoss, setSpecialBoss] = useState<'none' | 'chimera' | 'web-bloom' | 'void-seraph' | 'black-blade' | 'sandworm'>('none');
+  const [specialBoss, setSpecialBoss] = useState<'none' | 'chimera' | 'web-bloom' | 'void-seraph' | 'black-blade' | 'sandworm' | 'deep-current'>('deep-current');
   const viewChimera = specialBoss === 'chimera';
   const viewWebBloom = specialBoss === 'web-bloom';
   const viewVoidSeraph = specialBoss === 'void-seraph';
   const viewBlackBlade = specialBoss === 'black-blade';
   const viewSandworm = specialBoss === 'sandworm';
+  const viewDeepCurrent = specialBoss === 'deep-current';
 
   const isPhoenix = creature === 'phoenix';
   const isKraken = creature === 'kraken';
   const isHydra = creature === 'hydra';
-  const attackTriggers = viewSandworm
+  const attackTriggers = viewDeepCurrent
+    ? DEEP_CURRENT_TRIGGERS
+    : viewSandworm
     ? SANDWORM_TRIGGERS
     : viewBlackBlade
       ? MALIKETH_TRIGGERS
@@ -247,7 +266,9 @@ export function BossArenaView({
                 : isHydra
                   ? HYDRA_TRIGGERS
                   : GRIFFIN_TRIGGERS;
-  const bakedFrameCount = viewSandworm
+  const bakedFrameCount = viewDeepCurrent
+    ? 86
+    : viewSandworm
     ? 48
     : viewBlackBlade
       ? 84
@@ -289,8 +310,10 @@ export function BossArenaView({
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h1 className="font-display text-sm font-semibold text-[#F1F3F5]">
-              {viewSandworm
-                ? 'Depthkeeper — Glass-Trench Nidhogg'
+              {viewDeepCurrent
+                ? 'Deep Current — Limnic Leviathan'
+                : viewSandworm
+                  ? 'Depthkeeper — Glass-Trench Nidhogg'
                 : viewBlackBlade
                   ? 'Maliketh — The Black Blade'
                   : viewVoidSeraph
@@ -302,8 +325,10 @@ export function BossArenaView({
                         : 'Standalone Boss Encounter File'}
             </h1>
             <span className="font-mono text-xs tabular-nums text-[#8E99AB]">
-              {viewSandworm
-                ? '156×66 live ASCII matrix · 4 splitting mandibles · 6 anchor cables · 28 spiny segments · 48f .txt'
+              {viewDeepCurrent
+                ? '86 rigged ASCII frames · 192×74 grid · -20% sleek scale · 2× Curvisive Whiplash · Delayed-lag Ribbon Fins · 5-Phase Escalation · 48f .txt'
+                : viewSandworm
+                  ? '156×66 live ASCII matrix · 4 splitting mandibles · 6 anchor cables · 28 spiny segments · 48f .txt'
                 : viewBlackBlade
                   ? '84 rigged ASCII frames · 192×68 grid · 11 skeletal bones · Giant Black Blade + Running Idle + Mane & Roar · 48f .txt'
                   : viewVoidSeraph
@@ -316,8 +341,10 @@ export function BossArenaView({
             </span>
           </div>
           <p className="mt-0.5 text-xs text-[#8E99AB]">
-            {viewSandworm
-              ? 'Original pure-ASCII Depthkeeper Leviathan rasterized live character-by-character: 4 hinged splitting armored jaws, 3 counter-rotating spiral bore-tooth rings, molten spice-fulgurite throat, 6 undulating glass-cyan anchor cables, 28 spiny claw-ribbed segments, forked scorpion-anchor tail, and locked-telegraph Sand Burrow, Maw Devour, Shale Volley, and Dune Collapse attacks.'
+            {viewDeepCurrent
+              ? 'Reworked Limnic Leviathan sculpted in ultra-detailed 16-ink bioluminescent ASCII at 20% smaller scale: 9-ray delayed-lag dorsal ribbon sail, 5-ray manta pectoral wing, twin-scythe tail fluke, 2× curvisive full-body rotating Tail Whip Splash with hydro-ribbon trail & heavy screenshakes, 100% mouth/body spawns, and slow-to-frenzied 5-phase escalation.'
+              : viewSandworm
+                ? 'Original pure-ASCII Depthkeeper Leviathan rasterized live character-by-character: 4 hinged splitting armored jaws, 3 counter-rotating spiral bore-tooth rings, molten spice-fulgurite throat, 6 undulating glass-cyan anchor cables, 28 spiny claw-ribbed segments, forked scorpion-anchor tail, and locked-telegraph Sand Burrow, Maw Devour, Shale Volley, and Dune Collapse attacks.'
               : viewBlackBlade
                 ? 'Maliketh-inspired Black Blade encounter rigged across 11 skeletal layers from the pixel-art sprite: predatory 4-leg quadruped running idle, streaming silver mane & cape waves, hinged-jaw growling roar, and delayed-gratification giant Black Blade cleaves with golden dodge glints.'
                 : viewVoidSeraph
@@ -448,6 +475,22 @@ export function BossArenaView({
               <Waves className="h-3 w-3" aria-hidden="true" />
               <span>Depthkeeper</span>
             </button>
+            <button
+              type="button"
+              aria-pressed={viewDeepCurrent}
+              onClick={() => {
+                setSpecialBoss('deep-current');
+                setLastTriggered(null);
+              }}
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                viewDeepCurrent
+                  ? 'bg-[#00FFEE]/20 text-[#96FFFF] border border-[#00FFEE]/40'
+                  : 'text-[#C9D1DF] hover:text-[#96FFFF]'
+              }`}
+            >
+              <Waves className="h-3 w-3" aria-hidden="true" />
+              <span>Deep Current</span>
+            </button>
           </div>
 
           <button
@@ -462,8 +505,10 @@ export function BossArenaView({
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              {viewSandworm
-                ? 'Sandworm Guide'
+              {viewDeepCurrent
+                ? 'Leviathan Guide'
+                : viewSandworm
+                  ? 'Sandworm Guide'
                 : viewBlackBlade
                   ? 'Blade Guide'
                   : viewVoidSeraph
@@ -487,8 +532,10 @@ export function BossArenaView({
           <button
             type="button"
             onClick={
-              viewSandworm
-                ? () => handleDownloadStaticFile('/Depthkeeper_Sandworm.html', 'Depthkeeper_Sandworm.html')
+              viewDeepCurrent
+                ? () => handleDownloadStaticFile('/Deep_Current.html', 'Deep_Current.html')
+                : viewSandworm
+                  ? () => handleDownloadStaticFile('/Depthkeeper_Sandworm.html', 'Depthkeeper_Sandworm.html')
                 : viewBlackBlade
                   ? () => handleDownloadStaticFile('/Black_Blade.html', 'Black_Blade.html')
                   : viewVoidSeraph
@@ -503,8 +550,10 @@ export function BossArenaView({
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              {viewSandworm
-                ? 'Download Sandworm .html'
+              {viewDeepCurrent
+                ? 'Download Deep Current .html'
+                : viewSandworm
+                  ? 'Download Sandworm .html'
                 : viewBlackBlade
                   ? 'Download Black Blade .html'
                   : viewVoidSeraph
@@ -598,7 +647,15 @@ export function BossArenaView({
       {/* Main Split: Live Sandboxed Preview + Final HTML Visual Customizer */}
       <div className="flex flex-col lg:flex-row">
         <div className="relative h-[520px] min-w-0 flex-1 bg-[#04070A] lg:h-[640px]">
-          {viewSandworm ? (
+          {viewDeepCurrent ? (
+            <iframe
+              key={`deep-current-${reloadNonce}`}
+              ref={iframeRef}
+              title="Live Standalone Deep Current Limnic Leviathan Encounter Preview"
+              src="/Deep_Current.html"
+              className="h-full w-full border-0 block"
+            />
+          ) : viewSandworm ? (
             <iframe
               key={`sandworm-${reloadNonce}`}
               ref={iframeRef}
@@ -648,6 +705,42 @@ export function BossArenaView({
             />
           )}
         </div>
+
+        {showVisualsPanel && viewDeepCurrent && (
+          <aside
+            aria-label="Deep Current Limnic Leviathan rigged artwork guide"
+            className="w-full border-t border-white/8 bg-[#101319] p-3.5 space-y-3 lg:w-[320px] lg:shrink-0 lg:border-t-0 lg:border-l lg:h-[640px] lg:overflow-y-auto"
+          >
+            <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[#F1F3F5]">
+              12-Part Sculpted Limnic Leviathan
+            </h2>
+            <p className="text-xs leading-relaxed text-[#9AA5B8]">
+              Reworked from Deep Current into an uncropped 192×74 pure-ASCII grid at 20% smaller arena scale with 86 baked frames across 5 animation banks and a 16-ink Abyssal Bioluminescent palette.
+            </p>
+            <div className="space-y-2 text-xs">
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#96FFFF]">2× Curvisive Whiplash &amp; Ribbon Fins</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  9-ray arched dorsal ribbon sail with pearl tips, 5-ray manta pectoral wing, 4-ray undulating anal sail, and twin-scythe tail fluke—bending into deep C-hook coils with full-body ~120° rotation and a glowing hydro-ribbon trail.
+                </p>
+              </div>
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#00FFEE]">Turn-Around Tail Whip &amp; 5-Phase Pacing</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  100% mouth &amp; body projectile spawns. Swims turning around to whip-splash its tail toward the player with heavy screenshakes and hydro-plumes, starting calm and readable in Phase 1 before accelerating into relentless multi-whip cataclysm in Phase 5.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDownloadStaticFile('/assets/aistudio/deep_current_48f.txt', 'deep_current_48f.txt')}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-white/12 bg-[#181C24] px-3 py-2 text-xs font-medium text-[#D5DCE6] transition-colors hover:bg-[#222733]"
+              >
+                <Download className="h-3.5 w-3.5 text-[#00FFEE]" aria-hidden="true" />
+                <span>Download 48-Frame ASCII .txt</span>
+              </button>
+            </div>
+          </aside>
+        )}
 
         {showVisualsPanel && viewSandworm && (
           <aside
@@ -1019,8 +1112,10 @@ export function BossArenaView({
       {/* Bottom Bank Summary */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 bg-[#101319] px-4 py-2.5 text-[11px] text-[#8E99AB]">
         <span className="font-mono tabular-nums">
-          {viewSandworm
-            ? 'Depthkeeper Nidhogg: 156×66 Live Pure-ASCII Matrix · 4 Splitting Jaws · 6 Anchor Cables · 28 Spiny Segments · Sand Burrow + Maw Devour + Shale Volley + Dune Collapse'
+          {viewDeepCurrent
+            ? 'Deep Current Banks: Idle (16f) · Tail Whip (20f) · Roar (16f) · Sweep (18f) · Barrage (16f) · 12-Part 2× Curvisive Rig'
+            : viewSandworm
+              ? 'Depthkeeper Nidhogg: 156×66 Live Pure-ASCII Matrix · 4 Splitting Jaws · 6 Anchor Cables · 28 Spiny Segments · Sand Burrow + Maw Devour + Shale Volley + Dune Collapse'
             : viewBlackBlade
               ? 'Black Blade Banks: Running Idle (16f) · Growling Roar (16f) · 2.5D Delayed Cleave (18f) · Destined Death (18f) · Blade Waves (16f)'
               : viewVoidSeraph
