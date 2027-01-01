@@ -610,51 +610,51 @@ export function generateSandwormBossHtml(
       pointer-events: none;
       background: radial-gradient(ellipse at 50% 48%, transparent 52%, rgba(4, 3, 4, 0.78) 100%);
     }
-    #hud-top {
+    .matrix-image {
       position: fixed;
-      top: 14px;
-      left: 16px;
-      right: 16px;
-      z-index: 40;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      top: 0;
+      left: 0;
+      pointer-events: auto;
+      will-change: transform;
+      transform-origin: center center;
+      transition: opacity 0.5s;
+    }
+    .telegraph-ripple {
+      position: fixed;
+      border-radius: 50%;
       pointer-events: none;
+      z-index: 10;
     }
-    #boss-badge {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      padding: 6px 12px;
-      border-radius: 6px;
-      background: rgba(12, 9, 8, 0.84);
-      border: 1px solid rgba(217, 168, 108, 0.45);
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    @keyframes erupt-telegraph {
+      0% {
+        transform: translate(-50%, -50%) scale(0.1);
+        opacity: 0.85;
+        border: 2px dashed #ff6600;
+        background: transparent;
+      }
+      80% {
+        background: rgba(255, 100, 0, 0.22);
+        border: 4px dashed #ff3300;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(2.4);
+        opacity: 0;
+        border: 8px solid rgba(255, 50, 0, 0);
+        background: rgba(255, 50, 0, 0.45);
+      }
     }
-    #boss-badge-title {
-      font-size: clamp(11px, 1.4vw, 15px);
-      font-weight: 900;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: #FFF8E7;
-    }
-    #boss-badge-sub {
-      font-size: clamp(9px, 1.0vw, 11px);
-      letter-spacing: 0.12em;
-      color: #2FD4DF;
-      text-transform: uppercase;
-    }
-    #state-readout {
-      padding: 5px 10px;
-      border-radius: 6px;
-      background: rgba(12, 9, 8, 0.82);
-      border: 1px solid rgba(47, 212, 223, 0.45);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      color: #FFA938;
-      text-transform: uppercase;
+    @keyframes devour-telegraph {
+      0% {
+        transform: translate(-50%, -50%) scale(1.8);
+        opacity: 0;
+        border: 2px solid #00ffff;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(0.12);
+        opacity: 0.85;
+        border: 8px solid #00ffff;
+        background: rgba(0, 255, 255, 0.26);
+      }
     }
     #timer-container {
       position: fixed;
@@ -725,54 +725,72 @@ export function generateSandwormBossHtml(
     }
   </style>
 
-  <!-- ==== BOSS STORY - typewriter lore HUD ==== -->
+  <!-- ==== BOSS STORY - single-line transparent typewriter dialogue ==== -->
   <style id="wp-boss-story-style">
     #narrative-container {
       --hud-accent-rgb: 47, 212, 223;
-      position: fixed;
-      left: 50%;
-      bottom: clamp(44px, 7.2vh, 70px);
-      transform: translateX(-50%);
-      z-index: 50;
-      width: min(92vw, 960px);
-      text-align: center;
-      pointer-events: none;
-      transition: opacity 0.45s ease;
+      position: fixed !important;
+      left: 50% !important;
+      bottom: clamp(46px, 8vh, 88px) !important;
+      transform: translateX(-50%) !important;
+      width: min(92vw, 960px) !important;
+      max-width: min(92vw, 960px) !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: transparent !important;
+      background-image: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      text-align: center !important;
+      pointer-events: none !important;
+      z-index: 52 !important;
+      transition: opacity 0.65s ease !important;
     }
     #narrative {
-      display: inline-block;
-      max-width: 100%;
-      margin: 0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
-      font-size: clamp(0.76rem, min(1.75vw, 2.9vh), 1.26rem);
-      line-height: 1.28;
-      font-weight: 800;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: #FFF8E7;
-      padding: clamp(7px, 1.0vh, 11px) clamp(14px, 2.2vw, 26px);
-      background: linear-gradient(180deg, rgba(14, 11, 10, 0.90) 0%, rgba(7, 5, 5, 0.94) 100%);
-      border: 1.5px solid rgba(var(--hud-accent-rgb), 0.82);
-      border-radius: 8px;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 12px rgba(var(--hud-accent-rgb), 0.45);
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.58), inset 0 0 16px rgba(var(--hud-accent-rgb), 0.14);
+      display: inline-block !important;
+      max-width: 100% !important;
+      margin: 0 auto !important;
+      padding: 0 6px !important;
+      background: transparent !important;
+      background-image: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      outline: none !important;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace !important;
+      font-size: clamp(0.84rem, min(1.75vw, 2.9vh), 1.26rem) !important;
+      line-height: 1.42 !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.03em !important;
+      text-transform: none !important;
+      text-align: center !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      color: #f5f1e8 !important;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.96), 0 0 14px rgba(0, 0, 0, 0.92), 0 0 24px rgba(var(--hud-accent-rgb), 0.38) !important;
+      transition: opacity 0.7s ease, color 0.35s ease !important;
     }
-    #narrative[data-tone="danger"] { --hud-accent-rgb: 255, 116, 48; }
-    #narrative[data-tone="warn"] { --hud-accent-rgb: 255, 198, 72; }
-    #narrative[data-tone="success"] { --hud-accent-rgb: 112, 232, 178; }
+    #narrative[data-tone="success"] { color: #d1fae5 !important; text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 16px rgba(52,211,153,0.5) !important; }
+    #narrative[data-tone="danger"] { color: #fee2e2 !important; text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 18px rgba(248,113,113,0.55) !important; }
+    #narrative[data-tone="warn"] { color: #fef3c7 !important; text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 16px rgba(251,191,36,0.48) !important; }
+    #narrative[data-tone="muted"] { color: #cbd5e1 !important; }
     #narrative .wp-caret {
       display: inline-block;
-      width: 0.55em;
-      height: 1em;
+      width: 0.48em;
+      height: 0.96em;
       margin-left: 3px;
-      vertical-align: -0.14em;
-      background: rgb(var(--hud-accent-rgb));
+      vertical-align: -0.12em;
+      background: rgba(var(--hud-accent-rgb), 0.92);
       animation: wpStoryCaret 0.72s steps(2, start) infinite;
     }
     @keyframes wpStoryCaret { to { opacity: 0; } }
     @media (max-width: 640px) {
-      #narrative-container { bottom: clamp(40px, 6.4vh, 60px); width: 94vw; }
-      #narrative { font-size: clamp(0.68rem, 3.2vw, 0.94rem); letter-spacing: 0.06em; }
+      #narrative-container { bottom: clamp(42px, 7vh, 72px) !important; width: 94vw !important; max-width: 94vw !important; }
+      #narrative { font-size: clamp(0.66rem, 3.1vw, 0.92rem) !important; letter-spacing: 0.015em !important; }
     }
   </style>
 </head>
@@ -781,14 +799,6 @@ export function generateSandwormBossHtml(
   <canvas id="boss-canvas" data-ws-mimic-boss="true"></canvas>
   <canvas id="arena-fx"></canvas>
   <div class="vignette"></div>
-
-  <div id="hud-top">
-    <div id="boss-badge">
-      <div id="boss-badge-title">${safeTitle}</div>
-      <div id="boss-badge-sub">${safeSubtitle}</div>
-    </div>
-    <div id="state-readout">COILED WATCH</div>
-  </div>
 
   <div id="narrative-container">
     <div id="narrative">"Halt above the trench, stray. I bind the needle's root."</div>
@@ -994,7 +1004,6 @@ export function generateSandwormBossHtml(
       const ctx = canvas.getContext('2d');
       const fxCanvas = document.getElementById('arena-fx');
       const fctx = fxCanvas.getContext('2d');
-      const stateReadout = document.getElementById('state-readout');
 
       let width = 1280;
       let height = 720;
@@ -1180,37 +1189,221 @@ export function generateSandwormBossHtml(
       }
 
       // ============================================================
-      // 3. ENCOUNTER STATE, MULTI-ORGAN LEVIATHAN & LOCKED TELEGRAPHS
+      // 3. ORIGINAL NIDHOGG 2X CYBER-EMOJI MIMIC PROJECTILE CACHE
       // ============================================================
-      let bossX = width * 0.42;
-      let bossY = height * 0.38;
-      let bossAngle = Math.PI * 0.92;
+      const monsterEmojis = ['⚙️', '🔗', '💾', '🌐', '⚡', '🟩', '🔶', '💀', '🖥️', '🐛'];
+      const emojiCache = [];
+      const mimics = [];
+
+      function preRenderEmojis() {
+        const size = 192;
+        for (let index = 0; index < monsterEmojis.length; index++) {
+          const emoji = monsterEmojis[index];
+          const offCanvas = document.createElement('canvas');
+          offCanvas.width = size;
+          offCanvas.height = size;
+          const octx = offCanvas.getContext('2d');
+          const isOrange = emoji === '🔶' || emoji === '⚙️' || emoji === '⚡' || emoji === '💀';
+          const mainColor = isOrange ? '#ff6600' : '#00ffff';
+
+          octx.fillStyle = isOrange ? 'rgba(255, 100, 0, 0.08)' : 'rgba(0, 255, 255, 0.08)';
+          octx.beginPath();
+          octx.arc(size / 2, size / 2, size / 2.4, 0, Math.PI * 2);
+          octx.fill();
+
+          octx.font = Math.round(size * 0.65) + 'px sans-serif';
+          octx.textAlign = 'center';
+          octx.textBaseline = 'middle';
+          octx.shadowColor = mainColor;
+          octx.shadowBlur = 20;
+          octx.fillStyle = '#ffffff';
+          octx.fillText(emoji, size / 2, size / 2);
+          octx.shadowBlur = 0;
+
+          octx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+          for (let y = 0; y < size; y += 5) {
+            octx.fillRect(0, y, size, 2);
+          }
+          emojiCache.push(offCanvas.toDataURL());
+        }
+      }
+      preRenderEmojis();
+
+      function spawnTelegraphRipple(x, y, type, durationMs) {
+        const el = document.createElement('div');
+        el.className = 'telegraph-ripple';
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        if (type === 'erupt') {
+          el.style.width = '540px';
+          el.style.height = '540px';
+          el.style.animation = 'erupt-telegraph ' + (durationMs / 1000).toFixed(2) + 's ease-in forwards';
+        } else if (type === 'devour') {
+          el.style.width = '720px';
+          el.style.height = '720px';
+          el.style.animation = 'devour-telegraph ' + (durationMs / 1000).toFixed(2) + 's ease-out forwards';
+        }
+        document.body.appendChild(el);
+        setTimeout(function () { if (el.isConnected) el.remove(); }, durationMs + 60);
+      }
+
+      function clearAllMimics() {
+        for (let i = 0; i < mimics.length; i++) {
+          if (mimics[i].el && mimics[i].el.isConnected) mimics[i].el.remove();
+        }
+        mimics.length = 0;
+      }
+
+      // Original Nidhogg .matrix-image DOM projectiles (30% smaller than 2x: 252 * scale)
+      function spawnMimic(type, ox, oy, angle, extra) {
+        if (!emojiCache.length) return;
+        const img = document.createElement('img');
+        img.className = 'matrix-image';
+        img.setAttribute('data-ws-mimic', 'true');
+
+        let eIdx = 0;
+        let scale = 0.3 + Math.random() * 0.3;
+        let vx = 0, vy = 0, friction = 1.0, life = 320;
+        let fadeFilter = '';
+        let fadeTransition = '';
+        let fadeDelayMs = 0;
+
+        if (type === 'gear_spit') {
+          eIdx = 0; // ⚙️
+          const spawnDist = Math.random() * 130;
+          ox += Math.cos(angle) * spawnDist;
+          oy += Math.sin(angle) * spawnDist;
+          vx = Math.cos(angle) * (2.5 + Math.random() * 6.5) * Math.max(0.85, currentSpeed);
+          vy = Math.sin(angle) * (2.5 + Math.random() * 6.5) * Math.max(0.85, currentSpeed);
+          friction = 0.88;
+          life = 78;
+          fadeFilter = 'brightness(1.5) drop-shadow(0 0 20px #ff6600)';
+          fadeTransition = 'opacity 1.2s ease-out';
+          fadeDelayMs = 180;
+        } else if (type === 'burrow_erupt') {
+          eIdx = Math.random() > 0.5 ? 0 : 6; // ⚙️ / 🔶
+          scale = 0.4 + Math.random() * 0.4;
+          const spawnDist = Math.random() * 210;
+          ox += Math.cos(angle) * spawnDist;
+          oy += Math.sin(angle) * spawnDist;
+          vx = Math.cos(angle) * (5.5 + Math.random() * 10);
+          vy = Math.sin(angle) * (5.5 + Math.random() * 10);
+          friction = 0.87;
+          life = 100;
+          fadeFilter = 'brightness(1.8) drop-shadow(0 0 30px #ff3300)';
+          fadeTransition = 'opacity 1.5s ease-out';
+          fadeDelayMs = 220;
+        } else if (type === 'devour_burst') {
+          eIdx = Math.random() > 0.5 ? 7 : 9; // 💀 / 🐛
+          scale = (0.4 + Math.random() * 0.4) * 1.05 + currentSpeed * 0.05;
+          const spawnDist = 400 + Math.random() * 280;
+          ox += Math.cos(angle) * spawnDist;
+          oy += Math.sin(angle) * spawnDist;
+          const inwardSpeed = (24 + Math.random() * 10) * Math.max(0.9, currentSpeed);
+          vx = -Math.cos(angle) * inwardSpeed;
+          vy = -Math.sin(angle) * inwardSpeed;
+          friction = 1.0;
+          const totalTravelFrames = Math.max(14, Math.floor((spawnDist * 1.18) / (inwardSpeed * 0.65)));
+          life = totalTravelFrames;
+          fadeFilter = 'brightness(2.0) drop-shadow(0 0 18px #00ffff)';
+          fadeTransition = 'opacity 0.25s ease-out';
+          // Stay visible through 85% of travel so icons sweep directly across the player before vanishing!
+          fadeDelayMs = Math.round(totalTravelFrames * 0.85 * 16);
+        } else if (type === 'drill_sparks') {
+          eIdx = Math.random() > 0.5 ? 0 : 6; // ⚙️ / 🔶
+          scale = 0.16 + Math.random() * 0.16;
+          vx = Math.cos(angle) * (3 + Math.random() * 5.5);
+          vy = Math.sin(angle) * (3 + Math.random() * 5.5);
+          friction = 0.92;
+          life = 32;
+          fadeFilter = 'brightness(2.0) drop-shadow(0 0 12px #ff6600)';
+          fadeTransition = 'opacity 0.5s ease-out';
+          fadeDelayMs = 100;
+        } else if (type === 'block_drop') {
+          eIdx = Math.random() > 0.5 ? 1 : 2; // 🔗 / 💾
+          scale = 0.44 + Math.random() * 0.22;
+          vx = 0;
+          vy = (15 + Math.random() * 5) * Math.max(0.9, currentSpeed);
+          life = 240;
+          fadeFilter = 'brightness(1.45) drop-shadow(0 0 18px #00ffff)';
+        }
+
+        // Reduced by 30% from 360 * scale -> 252 * scale
+        const size = Math.round(252 * scale);
+        img.src = emojiCache[eIdx];
+        img.style.cssText =
+          'position:fixed; top:0; left:0; pointer-events:auto; width:' + size + 'px; height:' + size +
+          'px; z-index:1000; opacity:1; will-change:transform;' +
+          (fadeFilter ? ' filter:' + fadeFilter + ';' : '') +
+          (fadeTransition ? ' transition:' + fadeTransition + ';' : '');
+        img.style.transform =
+          'translate3d(' + (ox - size / 2).toFixed(1) + 'px, ' + (oy - size / 2).toFixed(1) + 'px, 0) scale(' + scale.toFixed(3) + ')';
+        document.body.appendChild(img);
+        if (fadeDelayMs > 0) {
+          setTimeout(function () { if (img.isConnected) img.style.opacity = '0'; }, fadeDelayMs);
+        }
+
+        mimics.push({
+          el: img,
+          x: ox,
+          y: oy,
+          vx: vx,
+          vy: vy,
+          w: size,
+          h: size,
+          scale: scale,
+          life: life,
+          type: type,
+          friction: friction,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 0.2,
+          targetY: extra && typeof extra.targetY === 'number' ? extra.targetY : null,
+          impacted: false,
+        });
+        if (mimics.length > 90) {
+          const old = mimics.shift();
+          if (old && old.el && old.el.isConnected) old.el.remove();
+        }
+      }
+
+      // ============================================================
+      // 4. ENCOUNTER STATE, BOTTOM-EDGE ENTRY & ARC-LENGTH TRAIL
+      // ============================================================
+      let bossX = width * 0.5;
+      let bossY = height + 420; // Start offscreen bottom like original Nidhogg!
+      let bossAngle = -Math.PI * 0.5; // Pointing straight up
       let bossScale = 1.0;
-      let jawOpen = 0.28;
+      let jawOpen = 0.30;
       let jawSnap = 0;
-      let bossState = 'patrol';
+      let jawSlap = 0;
+      let bossState = 'emerging'; // emerging, patrol, gear_spit, block_drop, devour_windup, devour_vacuum, burrow_down, burrow_hidden, burrow_up
       let currentPattern = 'gear_spit';
       let currentSpeed = 0.72;
       let stateTimer = 0;
+      let devourThrottle = 0;
+      let vacuumTimer = 0;
+      let burrowTimer = 0;
       let gameTime = 0;
-      let nextAttackTime = 2.6;
+      let nextAttackTime = 4.2;
       let currentPhase = null;
       let timelineStarted = true;
       let isBossDead = false;
       let shakeAmp = 0;
       let userMovedPointer = false;
-      let targetX = width * 0.24;
-      let targetY = height * 0.62;
-      let patrolTargetX = width * 0.62;
-      let patrolTargetY = height * 0.36;
-      let dashTargetX = bossX;
-      let dashTargetY = bossY;
+      let targetX = width * 0.5;
+      let targetY = height * 0.52;
+      let patrolTargetX = width * 0.5;
+      let patrolTargetY = height * 0.44;
+      let dashTargetX = width * 0.5;
+      let dashTargetY = height * 0.44;
+      let eruptTargetX = width * 0.5;
+      let eruptTargetY = height * 0.52;
 
       const segs = [];
+      const trail = []; // Dense head path {x, y, angle, scale} for exact tunnel-dive & sequential emergence!
       const wormHoles = [];
       const sandParticles = [];
       const projectiles = [];
-      const fallingSlabs = [];
       const telegraphs = [];
 
       function segLinkDist(i) {
@@ -1218,30 +1411,105 @@ export function generateSandwormBossHtml(
         return Math.max(16, Math.min(34, (33 - u * 16) * (Math.min(width, height) / 720)));
       }
 
+      function getPlayerPos() {
+        try {
+          if (window.game && window.game.player && typeof window.game.player.x === 'number' && typeof window.game.player.y === 'number') {
+            return { x: window.game.player.x, y: window.game.player.y };
+          }
+        } catch (_) {}
+        return { x: targetX, y: targetY };
+      }
+
       function seedWormBody() {
         segs.length = 0;
-        bossX = width * 0.28;
-        bossY = height * 0.44;
-        bossAngle = Math.PI * 0.94;
+        trail.length = 0;
+        bossX = width * 0.5;
+        bossY = height + 340; // Enter from offscreen bottom edge like original Nidhogg!
+        bossAngle = -Math.PI * 0.5;
         bossScale = 1.0;
+        bossState = 'emerging';
+        stateTimer = 0;
+        let cumDist = 0;
         for (let i = 0; i < NUM_SEGMENTS; i++) {
-          const u = i / Math.max(1, NUM_SEGMENTS - 1);
-          const px = bossX + u * Math.min(720, width * 0.62) + Math.sin(u * Math.PI * 2.0) * 44;
-          const py = bossY - Math.sin(u * Math.PI * 1.35) * Math.min(145, height * 0.21) + u * 75;
-          const prevX = i === 0 ? px - 24 : segs[i - 1].x;
-          const prevY = i === 0 ? py - 4 : segs[i - 1].y;
+          if (i > 0) cumDist += segLinkDist(i);
           segs.push({
-            x: px,
-            y: py,
-            angle: Math.atan2(prevY - py, prevX - px),
+            x: bossX,
+            y: bossY + cumDist,
+            angle: -Math.PI * 0.5,
+            scale: 1.0,
+          });
+        }
+        // Populate vertical downward trail offscreen bottom so segments enter cleanly behind the head
+        const totalLen = cumDist + 160;
+        for (let d = 0; d <= totalLen; d += 5) {
+          trail.push({
+            x: bossX,
+            y: bossY + d,
+            angle: -Math.PI * 0.5,
             scale: 1.0,
           });
         }
       }
       seedWormBody();
 
-      function setStateLabel(text) {
-        if (stateReadout) stateReadout.textContent = text;
+      function pushTrailSample(x, y, angle, scale, forceStep) {
+        const top = trail[0];
+        const dist = top ? Math.hypot(x - top.x, y - top.y) : 999;
+        if (forceStep || dist >= 4.5) {
+          trail.unshift({ x: x, y: y, angle: angle, scale: scale });
+          if (trail.length > 420) trail.pop();
+        }
+      }
+
+      function syncSegmentsFromTrail(t, allowSlither) {
+        if (segs.length === 0 || trail.length === 0) return;
+        segs[0].x = bossX;
+        segs[0].y = bossY;
+        segs[0].angle = bossAngle;
+        segs[0].scale = bossScale;
+
+        let targetArc = 0;
+        let tIdx = 0;
+        let walked = 0;
+
+        for (let i = 1; i < NUM_SEGMENTS; i++) {
+          targetArc += segLinkDist(i);
+          while (tIdx < trail.length - 2) {
+            const a = trail[tIdx];
+            const b = trail[tIdx + 1];
+            const rawLen = Math.hypot(b.x - a.x, b.y - a.y) || 0.0001;
+            // Treat underground burrow teleport edges (>48px gap) as short hidden links
+            // so above-ground tail segments organically keep slithering down into the entry hole!
+            const isTeleport = rawLen > 48;
+            const stepLen = isTeleport ? 10 : rawLen;
+            if (walked + stepLen >= targetArc) {
+              const frac = Math.max(0, Math.min(1, (targetArc - walked) / stepLen));
+              let sx = isTeleport ? b.x : a.x + (b.x - a.x) * frac;
+              let sy = isTeleport ? b.y : a.y + (b.y - a.y) * frac;
+              const sc = isTeleport ? 0 : a.scale + (b.scale - a.scale) * frac;
+              const ang = isTeleport ? b.angle : Math.atan2(segs[i - 1].y - sy, segs[i - 1].x - sx);
+              if (allowSlither && sc > 0.45) {
+                const wave = Math.sin(t * 4.2 - i * 0.48) * (2.6 + (i / NUM_SEGMENTS) * 5.2);
+                sx += -Math.sin(ang) * wave;
+                sy += Math.cos(ang) * wave;
+              }
+              segs[i].x = sx;
+              segs[i].y = sy;
+              segs[i].angle = ang;
+              segs[i].scale = sc;
+              break;
+            }
+            walked += stepLen;
+            tIdx++;
+          }
+          if (tIdx >= trail.length - 2) {
+            const last = trail[trail.length - 1];
+            segs[i].x = last.x;
+            segs[i].y = last.y;
+            segs[i].angle = last.angle;
+            segs[i].scale = last.scale;
+          }
+        }
       }
 
       function spawnSandWaterfall(x, y, count, speedMul, cyanChance) {
@@ -1267,28 +1535,28 @@ export function generateSandwormBossHtml(
         const c = String(cmd || '').toUpperCase();
         if (c === 'RESET') {
           isBossDead = false;
-          bossState = 'patrol';
           stateTimer = 0;
           gameTime = 0;
           currentPhase = null;
-          nextAttackTime = 2.6;
+          nextAttackTime = 4.2;
+          jawSlap = 0;
           telegraphs.length = 0;
           projectiles.length = 0;
-          fallingSlabs.length = 0;
           wormHoles.length = 0;
           sandParticles.length = 0;
+          clearAllMimics();
           canvas.classList.remove('ws-shattered');
           seedWormBody();
-          setStateLabel('COILED WATCH');
           window.WPBossStory.say(DATA.meta.introLine);
           return;
         }
         if (c === 'SAND_BURROW' || c === 'BURROW') {
+          bossScale = Math.max(0.4, bossScale);
           bossState = 'burrow_down';
           currentPattern = 'burrow';
           stateTimer = 0;
+          burrowTimer = 0;
           telegraphs.length = 0;
-          setStateLabel('SAND BURROW');
           window.WPBossAudio.playBurrow();
           window.WPBossStory.say('"Thou diggest toward ruin with thy blind blade."', 'warn');
         } else if (c === 'MAW_DEVOUR' || c === 'DEVOUR') {
@@ -1296,24 +1564,30 @@ export function generateSandwormBossHtml(
           bossState = 'devour_windup';
           currentPattern = 'devour';
           stateTimer = 0;
+          vacuumTimer = 0;
           telegraphs.length = 0;
-          const dx = targetX - bossX;
-          const dy = targetY - bossY;
-          dashTargetX = bossX + dx * 0.42;
-          dashTargetY = bossY + dy * 0.42;
-          const ang = Math.atan2(targetY - bossY, targetX - bossX);
+          const pPos = getPlayerPos();
+          const dx = pPos.x - bossX;
+          const dy = pPos.y - bossY;
+          const dist = Math.hypot(dx, dy) || 1;
+          const ux = dx / dist;
+          const uy = dy / dist;
+          // Offset target lock back/close by 20px so the maw & sucked icons pass straight through the player!
+          dashTargetX = pPos.x - ux * 20;
+          dashTargetY = pPos.y - uy * 20;
+          const ang = Math.atan2(dy, dx);
+          spawnTelegraphRipple(pPos.x, pPos.y, 'devour', 850);
           telegraphs.push({
             kind: 'cone',
             x: bossX,
             y: bossY,
             angle: ang,
-            spread: 0.54,
-            radius: Math.min(460, Math.max(width, height) * 0.44),
+            spread: 0.62,
+            radius: Math.min(480, Math.max(width, height) * 0.46),
             elapsed: 0,
-            duration: 1.8,
+            duration: 1.75,
             fired: false,
           });
-          setStateLabel('QUAD-JAW DEVOUR');
           window.WPBossAudio.playRoar();
           window.WPBossStory.say('"Darest thou pry loose the spire\\'s very spine?!"', 'danger');
         } else if (c === 'SHALE_VOLLEY' || c === 'GEAR_SPIT') {
@@ -1321,61 +1595,44 @@ export function generateSandwormBossHtml(
           bossState = 'gear_spit';
           currentPattern = 'gear_spit';
           stateTimer = 0;
+          devourThrottle = 0;
+          jawSlap = 0;
           telegraphs.length = 0;
-          jawSnap = 1.0;
-          setStateLabel('SHALE VOLLEY');
           window.WPBossStory.say('"Hear the stone groan beneath my armored rings."', 'warn');
-          queueShaleVolley(0.62);
         } else if (c === 'DUNE_COLLAPSE' || c === 'BLOCK_DROP') {
           bossScale = 1.0;
           bossState = 'block_drop';
           currentPattern = 'block_drop';
           stateTimer = 0;
+          devourThrottle = 0;
           telegraphs.length = 0;
-          setStateLabel('DUNE COLLAPSE');
           window.WPBossStory.say('"Rrah! Feel the trench quake at my wrath!"', 'danger');
           queueDuneSlabs(5);
         }
       }
 
-      function queueShaleVolley(delaySec) {
-        const count = 14 + Math.floor(currentSpeed * 6);
-        const angOffset = Math.random() * Math.PI * 2;
-        const originX = bossX + Math.cos(bossAngle) * 38;
-        const originY = bossY + Math.sin(bossAngle) * 38;
-        for (let i = 0; i < count; i++) {
-          const ang = angOffset + (i / count) * Math.PI * 2;
-          telegraphs.push({
-            kind: 'ray',
-            x: originX,
-            y: originY,
-            angle: ang,
-            length: Math.max(width, height) * 0.65,
-            elapsed: 0,
-            duration: delaySec,
-            fired: false,
-            onFire: function () {
-              const spd = 290 + currentSpeed * 120;
-              projectiles.push({
-                x: this.x,
-                y: this.y,
-                vx: Math.cos(this.angle) * spd,
-                vy: Math.sin(this.angle) * spd,
-                life: 2.8,
-                ang: this.angle,
-                cyan: i % 3 === 0,
-              });
-            },
-          });
+      function fireOriginalGearSpitBurst() {
+        const burstAmount = 22 + Math.floor(currentSpeed * 5);
+        const mouthX = bossX + Math.cos(bossAngle) * 40;
+        const mouthY = bossY + Math.sin(bossAngle) * 40;
+        window.WPBossAudio.playSlam();
+        window.WPBossAudio.playVolley();
+        shakeAmp = Math.max(shakeAmp, 12);
+        jawSnap = 1.0;
+        jawSlap = 1.0;
+        for (let i = 0; i < burstAmount; i++) {
+          const ang = (i / burstAmount) * Math.PI * 2 + (Math.random() - 0.5) * 0.24;
+          spawnMimic('gear_spit', mouthX, mouthY, ang);
         }
       }
 
       function queueDuneSlabs(count) {
+        const pPos = getPlayerPos();
         for (let i = 0; i < count; i++) {
-          const tx = i === 0 ? targetX : 120 + Math.random() * Math.max(200, width - 240);
-          const ty = i === 0 ? targetY : height * 0.28 + Math.random() * Math.max(160, height * 0.56);
-          const delay = 0.85 + i * 0.24;
-          const r = 52 + Math.random() * 18;
+          const tx = i === 0 ? pPos.x : 180 + Math.random() * Math.max(200, width - 360);
+          const ty = i === 0 ? pPos.y : height * 0.28 + Math.random() * Math.max(160, height * 0.56);
+          const delay = 0.55 + i * 0.22;
+          const r = 56 + Math.random() * 18;
           telegraphs.push({
             kind: 'crater',
             x: tx,
@@ -1385,15 +1642,8 @@ export function generateSandwormBossHtml(
             duration: delay,
             fired: false,
             onFire: function () {
-              fallingSlabs.push({
-                x: this.x,
-                y: this.y,
-                startY: -70,
-                radius: this.radius,
-                progress: 0,
-                duration: 0.22,
-                impacted: false,
-              });
+              // Drop ONLY the glowing 🔗 / 💾 icons from the top onto each crater target (zero ASCII slabs!)
+              spawnMimic('block_drop', this.x, -90, 0, { targetY: this.y });
             },
           });
         }
@@ -1425,9 +1675,14 @@ export function generateSandwormBossHtml(
             bossY,
             bossScale,
             jawOpen,
+            jawSlap,
+            devourThrottle,
+            dashTargetX,
+            dashTargetY,
             activeAsciiCells: activeCount,
             numTelegraphs: telegraphs.length,
-            numProjectiles: projectiles.length,
+            numMimics: mimics.length,
+            numWormHoles: wormHoles.length,
           };
         }
       };
@@ -1448,22 +1703,23 @@ export function generateSandwormBossHtml(
       const shatterObserver = new MutationObserver(function () {
         if (canvas.classList.contains('ws-shattered') && !isBossDead) {
           isBossDead = true;
+          clearAllMimics();
           window.WPBossAudio.playDefeat();
           window.WPBossStory.say(DATA.meta.defeatLine, 'success');
-          setStateLabel('UNCOILED');
         }
       });
       shatterObserver.observe(canvas, { attributes: true, attributeFilter: ['class'] });
 
       // ============================================================
-      // 4. SIMULATION UPDATE
+      // 5. SIMULATION UPDATE
       // ============================================================
       let prevTime = performance.now();
 
       function update(dt, t) {
+        const step60 = dt * 60;
         if (!userMovedPointer) {
           targetX = width * 0.5 + Math.cos(t * 0.52) * Math.min(280, width * 0.30);
-          targetY = height * 0.60 + Math.sin(t * 0.85) * Math.min(120, height * 0.18);
+          targetY = height * 0.58 + Math.sin(t * 0.85) * Math.min(120, height * 0.18);
         }
 
         const hpRatio = readHostHpRatio();
@@ -1498,8 +1754,29 @@ export function generateSandwormBossHtml(
         stateTimer += dt;
         shakeAmp *= Math.exp(-dt * 8);
         jawSnap *= Math.exp(-dt * 5);
+        jawSlap *= Math.exp(-dt * 8.5);
 
-        if (bossState === 'patrol' || bossState === 'gear_spit' || bossState === 'block_drop') {
+        let allowSlither = true;
+
+        if (bossState === 'emerging') {
+          // Enter dramatically straight up from the bottom edge like original Nidhogg!
+          const targetEnterY = height * 0.44;
+          const targetEnterX = width * 0.5;
+          bossAngle = -Math.PI * 0.5;
+          const pull = (targetEnterY - bossY) * (1 - Math.exp(-dt * 2.8));
+          const minStep = -Math.min(Math.abs(targetEnterY - bossY), 420 * dt);
+          bossY += Math.min(pull, minStep);
+          bossX += (targetEnterX - bossX) * (1 - Math.exp(-dt * 3.0));
+          jawOpen = 0.46 + Math.sin(t * 4.5) * 0.14;
+          allowSlither = false;
+          if (Math.random() < dt * 42) {
+            spawnSandWaterfall(bossX, Math.min(height - 16, bossY + 40), 3, 1.25, 0.24);
+          }
+          pushTrailSample(bossX, bossY, bossAngle, bossScale, false);
+          if (Math.abs(bossY - targetEnterY) < 42) {
+            bossState = 'patrol';
+          }
+        } else if (bossState === 'patrol' || bossState === 'gear_spit' || bossState === 'block_drop') {
           // Wide, sweeping figure-8 trench patrol so the serpentine body stays elegantly uncoiled
           patrolTargetX = width * 0.50 + Math.cos(t * 0.44) * Math.min(390, width * 0.34);
           patrolTargetY = height * 0.43 + Math.sin(t * 0.88) * Math.min(135, height * 0.21);
@@ -1508,167 +1785,257 @@ export function generateSandwormBossHtml(
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
           bossAngle += diff * Math.min(1, dt * 2.8);
-          const spd = 152 + currentSpeed * 54;
+          const spd = 165 + currentSpeed * 58;
           bossX += Math.cos(bossAngle) * spd * dt;
           bossY += Math.sin(bossAngle) * spd * dt;
-          const targetJaw = bossState === 'gear_spit' ? 0.82 : 0.34 + Math.sin(t * 2.4) * 0.14;
-          jawOpen += (targetJaw - jawOpen) * Math.min(1, dt * 5);
+
+          if (bossState === 'gear_spit') {
+            // Dramatic head mandible windup -> VIOLENT CLAP / SLAP SHUT right before each Shale Volley burst!
+            const prevThr = devourThrottle;
+            devourThrottle += step60;
+            const inWindup1 = devourThrottle < 22;
+            const inSlap1 = devourThrottle >= 22 && devourThrottle < 30;
+            const inWindup2 = devourThrottle >= 30 && devourThrottle < 54;
+            const inSlap2 = devourThrottle >= 54 && devourThrottle < 64;
+            if (inWindup1 || inWindup2) {
+              // Peel all 4 scissor mandibles wide open with converging orange-cyan charge sparks
+              jawOpen += (1.0 - jawOpen) * Math.min(1, dt * 15);
+              if (Math.random() < dt * 42) {
+                const spA = Math.random() * Math.PI * 2;
+                const spD = 62 + Math.random() * 48;
+                sandParticles.push({
+                  x: bossX + Math.cos(spA) * spD,
+                  y: bossY + Math.sin(spA) * spD,
+                  vx: -Math.cos(spA) * 260,
+                  vy: -Math.sin(spA) * 260,
+                  life: 0.24,
+                  maxLife: 0.24,
+                  glyph: Math.random() > 0.5 ? '*' : ':',
+                  ink: Math.random() > 0.45 ? 14 : 11,
+                });
+              }
+            } else if (inSlap1 || inSlap2) {
+              // Snap/slap mandibles tightly shut!
+              jawOpen += (0.02 - jawOpen) * Math.min(1, dt * 36);
+              jawSlap = Math.max(jawSlap, 0.85);
+            } else {
+              jawOpen += (0.42 - jawOpen) * Math.min(1, dt * 6);
+            }
+            if (devourThrottle >= 25 && prevThr < 25) {
+              fireOriginalGearSpitBurst();
+            }
+            if (devourThrottle >= 57 && prevThr < 57) {
+              fireOriginalGearSpitBurst();
+            }
+            if (devourThrottle >= 84) {
+              bossState = 'patrol';
+            }
+          } else {
+            const targetJaw = 0.34 + Math.sin(t * 2.4) * 0.14;
+            jawOpen += (targetJaw - jawOpen) * Math.min(1, dt * 5);
+            if (bossState === 'block_drop') {
+              devourThrottle += step60;
+              if (devourThrottle > 120) {
+                bossState = 'patrol';
+              }
+            }
+          }
 
           if (Math.random() < dt * 36) {
             spawnSandWaterfall(bossX + Math.cos(bossAngle) * 14, bossY + 34, 2, 0.95, 0.18);
           }
-          if (bossState === 'gear_spit') {
-            if (stateTimer > 1.2 && stateTimer - dt <= 1.2) {
-              window.WPBossAudio.playVolley();
-              jawSnap = 1.0;
-              queueShaleVolley(0.55);
-            }
-            if (stateTimer > 2.35) {
-              bossState = 'patrol';
-              setStateLabel('COILED WATCH');
-            }
-          } else if (bossState === 'block_drop' && stateTimer > 2.3) {
-            bossState = 'patrol';
-            setStateLabel('COILED WATCH');
-          }
+          pushTrailSample(bossX, bossY, bossAngle, bossScale, false);
         } else if (bossState === 'devour_windup') {
-          const ang = Math.atan2(dashTargetY - bossY, dashTargetX - bossX);
+          // Lunge aggressively to 20px-back locked player offset so the maw lands right on the player!
+          const pPos = getPlayerPos();
+          const ang = Math.atan2(pPos.y - bossY, pPos.x - bossX);
           let diff = ang - bossAngle;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          bossAngle += diff * Math.min(1, dt * 8);
-          bossX += (dashTargetX - bossX) * (1 - Math.exp(-dt * 4.5));
-          bossY += (dashTargetY - bossY) * (1 - Math.exp(-dt * 4.5));
-          jawOpen += (1.0 - jawOpen) * Math.min(1, dt * 7);
+          bossAngle += diff * Math.min(1, dt * 11);
+          bossX += (dashTargetX - bossX) * (1 - Math.exp(-dt * 7.5));
+          bossY += (dashTargetY - bossY) * (1 - Math.exp(-dt * 7.5));
+          jawOpen += (1.0 - jawOpen) * Math.min(1, dt * 8);
           if (telegraphs[0] && telegraphs[0].kind === 'cone') {
-            telegraphs[0].x = bossX + Math.cos(bossAngle) * 24;
-            telegraphs[0].y = bossY + Math.sin(bossAngle) * 24;
+            telegraphs[0].x = bossX + Math.cos(bossAngle) * 20;
+            telegraphs[0].y = bossY + Math.sin(bossAngle) * 20;
             telegraphs[0].angle = bossAngle;
           }
-          if (stateTimer >= 0.7) {
+          if (Math.random() < dt * 36) {
+            const pAng = bossAngle + (Math.random() - 0.5) * 1.4;
+            const dist = 200 + Math.random() * 240;
+            sandParticles.push({
+              x: bossX + Math.cos(pAng) * dist,
+              y: bossY + Math.sin(pAng) * dist,
+              vx: -Math.cos(pAng) * 420,
+              vy: -Math.sin(pAng) * 420,
+              life: 0.45,
+              maxLife: 0.45,
+              glyph: Math.random() > 0.5 ? '0' : '1',
+              ink: 11,
+            });
+          }
+          pushTrailSample(bossX, bossY, bossAngle, bossScale, false);
+          if (stateTimer >= 0.55) {
             bossState = 'devour_vacuum';
             stateTimer = 0;
-            shakeAmp = 5;
+            vacuumTimer = 0;
+            shakeAmp = 6;
           }
         } else if (bossState === 'devour_vacuum') {
-          jawOpen = 0.92 + Math.sin(t * 28) * 0.08;
-          shakeAmp = Math.max(shakeAmp, 3.2);
+          const prevVac = vacuumTimer;
+          vacuumTimer += step60;
+          jawOpen = 0.94 + Math.sin(t * 28) * 0.06;
+          shakeAmp = Math.max(shakeAmp, 4.0);
+          // Rapid-fire original Nidhogg 2x devour_burst (💀 / 🐛) icons sucked straight across the player into the maw!
+          if (Math.floor(vacuumTimer / 2.2) !== Math.floor(prevVac / 2.2) && vacuumTimer < 46) {
+            const mouthX = bossX + Math.cos(bossAngle) * 20;
+            const mouthY = bossY + Math.sin(bossAngle) * 20;
+            const suckAngle = bossAngle + (Math.random() - 0.5) * 2.1;
+            spawnMimic('devour_burst', mouthX, mouthY, suckAngle);
+          }
           for (let i = 0; i < 4; i++) {
-            const ang = bossAngle + (Math.random() - 0.5) * 1.1;
-            const dist = 180 + Math.random() * 260;
+            const ang = bossAngle + (Math.random() - 0.5) * 1.25;
+            const dist = 180 + Math.random() * 280;
             sandParticles.push({
               x: bossX + Math.cos(ang) * dist,
               y: bossY + Math.sin(ang) * dist,
-              vx: -Math.cos(ang) * 460,
-              vy: -Math.sin(ang) * 460,
+              vx: -Math.cos(ang) * 480,
+              vy: -Math.sin(ang) * 480,
               life: 0.44,
               maxLife: 0.44,
               glyph: Math.random() > 0.4 ? (Math.random() > 0.5 ? '0' : '1') : '~',
               ink: Math.random() > 0.45 ? 11 : 14,
             });
           }
-          if (stateTimer >= 1.25) {
+          if (vacuumTimer >= 64) {
             bossState = 'patrol';
-            setStateLabel('COILED WATCH');
             telegraphs.length = 0;
           }
         } else if (bossState === 'burrow_down') {
-          bossScale = Math.max(0, bossScale - dt * 1.5);
-          bossX += Math.cos(bossAngle) * 240 * dt;
-          bossY += Math.sin(bossAngle) * 240 * dt;
-          jawOpen = 0.1;
-          if (Math.random() < dt * 36) spawnSandWaterfall(bossX, bossY, 3, 1.3, 0.3);
+          // Original Nidhogg Sand Burrow dive: fast forward drill, shrinking into the entry hole while spraying 2x drill_sparks!
+          allowSlither = false;
+          bossScale = Math.max(0, bossScale - 0.022 * step60);
+          bossX += Math.cos(bossAngle) * 13.5 * step60;
+          bossY += Math.sin(bossAngle) * 13.5 * step60;
+          // Keep entry inside visible trench bounds
+          bossX = Math.max(90, Math.min(width - 90, bossX));
+          bossY = Math.max(90, Math.min(height - 90, bossY));
+          jawOpen = 0.08;
+          if (Math.random() < 0.55) {
+            spawnMimic('drill_sparks', bossX, bossY, bossAngle + Math.PI + (Math.random() - 0.5));
+          }
+          if (Math.random() < dt * 48) spawnSandWaterfall(bossX, bossY, 4, 1.4, 0.32);
+          pushTrailSample(bossX, bossY, bossAngle, bossScale, true);
+
           if (bossScale <= 0) {
+            bossScale = 0;
             bossState = 'burrow_hidden';
-            stateTimer = 0;
-            wormHoles.push({ x: bossX, y: bossY, radius: 2, maxRadius: 11, life: 4.5 });
+            burrowTimer = 0;
+            // Entry sinkhole right where the head dives underground
+            wormHoles.push({ x: bossX, y: bossY, radius: 2, maxRadius: 12.5, life: 5.2 });
+            // Pre-calculate eruption target under player (with 20px back-offset? Erupt straight under locked player!)
+            const pPos = getPlayerPos();
+            eruptTargetX = Math.max(110, Math.min(width - 110, pPos.x));
+            eruptTargetY = Math.max(110, Math.min(height - 110, pPos.y));
+            spawnTelegraphRipple(eruptTargetX, eruptTargetY, 'erupt', 1900);
             telegraphs.push({
               kind: 'crater',
-              x: targetX,
-              y: targetY,
-              radius: 140,
+              x: eruptTargetX,
+              y: eruptTargetY,
+              radius: 145,
               elapsed: 0,
-              duration: 1.4,
+              duration: 1.9,
               fired: false,
               erupt: true,
             });
-            dashTargetX = targetX;
-            dashTargetY = targetY;
           }
         } else if (bossState === 'burrow_hidden') {
-          bossAngle += dt * 10;
-          bossX = dashTargetX + Math.cos(bossAngle) * 22;
-          bossY = dashTargetY + Math.sin(bossAngle) * 22;
-          if (stateTimer >= 1.4) {
+          // Orbit invisibly at eruption point while continuously pushing scale=0 trail points,
+          // organically pulling EVERY remaining ASCII segment down into the old entry hole!
+          allowSlither = false;
+          burrowTimer += step60;
+          bossAngle += 0.30 * step60;
+          bossX = eruptTargetX + Math.cos(bossAngle) * 25;
+          bossY = eruptTargetY + Math.sin(bossAngle) * 25;
+          // Advance synthetic underground distance so the tail finishes slithering down into the entry hole cleanly
+          pushTrailSample(bossX, bossY, bossAngle, 0, true);
+
+          if (burrowTimer >= 114) { // ~1.9 seconds
             bossState = 'burrow_up';
             stateTimer = 0;
-            bossAngle = Math.atan2(targetY - bossY, targetX - bossX);
+            const pPos = getPlayerPos();
+            bossAngle = Math.atan2(pPos.y - bossY, pPos.x - bossX);
             jawOpen = 1.0;
             jawSnap = 1.0;
-            wormHoles.push({ x: bossX, y: bossY, radius: 3, maxRadius: 13, life: 5.0 });
-            shakeAmp = 20;
+            // Spawn exit hole for segments to crawl sequentially out of
+            wormHoles.push({ x: bossX, y: bossY, radius: 3, maxRadius: 14, life: 5.8 });
+            shakeAmp = 24;
             window.WPBossAudio.playErupt();
-            spawnSandWaterfall(bossX, bossY, 38, 1.9, 0.38);
-            for (let i = 0; i < 16; i++) {
-              const a = (i / 16) * Math.PI * 2;
-              const spd = 250 + Math.random() * 190;
-              projectiles.push({
-                x: bossX,
-                y: bossY,
-                vx: Math.cos(a) * spd,
-                vy: Math.sin(a) * spd,
-                life: 1.35,
-                ang: a,
-                cyan: i % 2 === 0,
-              });
+            spawnSandWaterfall(bossX, bossY, 44, 2.0, 0.42);
+            // Massive original Nidhogg eruption explosion of 25 huge 2x icons!
+            for (let i = 0; i < 25; i++) {
+              spawnMimic('burrow_erupt', bossX, bossY, (i / 25) * Math.PI * 2 + (Math.random() - 0.5) * 0.25);
             }
           }
         } else if (bossState === 'burrow_up') {
-          bossScale = Math.min(1, bossScale + dt * 2.3);
-          bossX += Math.cos(bossAngle) * 250 * dt;
-          bossY += Math.sin(bossAngle) * 250 * dt;
-          if (Math.random() < dt * 32) spawnSandWaterfall(bossX, bossY + 20, 3, 1.4, 0.25);
+          // Surge forward out of the exit hole, physically dragging all 28 ASCII segments out behind the head!
+          allowSlither = false;
+          bossScale = Math.min(1, bossScale + 0.048 * step60);
+          bossX += Math.cos(bossAngle) * 14.0 * step60;
+          bossY += Math.sin(bossAngle) * 14.0 * step60;
+          if (Math.random() < 0.55) {
+            spawnMimic('drill_sparks', bossX, bossY, bossAngle + (Math.random() - 0.5) * 2.8);
+          }
+          if (Math.random() < dt * 42) spawnSandWaterfall(bossX, bossY + 18, 3, 1.5, 0.28);
+          pushTrailSample(bossX, bossY, bossAngle, bossScale, true);
+
           if (bossScale >= 1) {
+            bossScale = 1.0;
             bossState = 'patrol';
-            setStateLabel('COILED WATCH');
           }
         }
 
-        // Articulated Distance-Constrained Serpentine IK Chain (never collapses into a ball!)
-        if (segs.length > 0) {
-          segs[0].x = bossX;
-          segs[0].y = bossY;
-          segs[0].angle = bossAngle;
-          segs[0].scale = bossScale;
-          for (let i = 1; i < segs.length; i++) {
-            const prev = segs[i - 1];
-            const cur = segs[i];
-            const link = segLinkDist(i);
-            const dx = cur.x - prev.x;
-            const dy = cur.y - prev.y;
-            const dist = Math.hypot(dx, dy) || 0.001;
-            const nx = dx / dist;
-            const ny = dy / dist;
-            // Subtle traveling lateral slither wave perpendicular to link
-            const wave = Math.sin(t * 4.2 - i * 0.48) * 1.6;
-            cur.x = prev.x + nx * link - ny * wave * dt * 14;
-            cur.y = prev.y + ny * link + nx * wave * dt * 14;
-            // Re-lock exact link distance after slither perturbation
-            const rdx = cur.x - prev.x;
-            const rdy = cur.y - prev.y;
-            const rdist = Math.hypot(rdx, rdy) || 0.001;
-            cur.x = prev.x + (rdx / rdist) * link;
-            cur.y = prev.y + (rdy / rdist) * link;
-            cur.angle = Math.atan2(prev.y - cur.y, prev.x - cur.x);
-            cur.scale += (prev.scale - cur.scale) * Math.min(1, dt * 7.5);
+        // Resample all 28 segments along the exact arc-length head trail
+        syncSegmentsFromTrail(t, allowSlither);
+
+        // Update all DOM .matrix-image mimic projectiles (matching original Nidhogg physics!)
+        for (let i = mimics.length - 1; i >= 0; i--) {
+          const m = mimics[i];
+          if (m.friction < 1.0) {
+            const drag = Math.pow(m.friction, step60);
+            m.vx *= drag;
+            m.vy *= drag;
+          }
+          m.x += m.vx * step60 * 0.65;
+          m.y += m.vy * step60 * 0.65;
+          m.rot += m.rotSpeed * step60;
+          if (m.type === 'block_drop' && !m.impacted && typeof m.targetY === 'number' && m.y >= m.targetY) {
+            m.impacted = true;
+            shakeAmp = Math.max(shakeAmp, 11);
+            window.WPBossAudio.playSlam();
+            spawnSandWaterfall(m.x, m.targetY, 18, 1.5, 0.35);
+            wormHoles.push({ x: m.x, y: m.targetY, radius: 4, maxRadius: 9, life: 2.2 });
+          }
+          m.el.style.transform =
+            'translate3d(' + (m.x - m.w / 2).toFixed(1) + 'px, ' + (m.y - m.h / 2).toFixed(1) +
+            'px, 0) scale(' + m.scale.toFixed(3) + ') rotate(' + m.rot.toFixed(3) + 'rad)';
+          m.life -= step60;
+          if (m.life <= 0 || (m.type === 'block_drop' && m.y > height + 240)) {
+            if (m.el.isConnected) m.el.remove();
+            mimics.splice(i, 1);
           }
         }
 
         for (let i = wormHoles.length - 1; i >= 0; i--) {
           const h = wormHoles[i];
-          h.radius = Math.min(h.maxRadius, h.radius + dt * 28);
+          if (h.life > 0.6) {
+            h.radius = Math.min(h.maxRadius, h.radius + dt * 32);
+          } else {
+            h.radius = Math.max(0, h.radius - dt * 26);
+          }
           h.life -= dt;
-          if (h.life <= 0) wormHoles.splice(i, 1);
+          if (h.life <= 0 || h.radius <= 0.2) wormHoles.splice(i, 1);
         }
 
         for (let i = sandParticles.length - 1; i >= 0; i--) {
@@ -1695,19 +2062,6 @@ export function generateSandwormBossHtml(
           p.y += p.vy * dt;
           p.life -= dt;
           if (p.life <= 0) projectiles.splice(i, 1);
-        }
-
-        for (let i = fallingSlabs.length - 1; i >= 0; i--) {
-          const sl = fallingSlabs[i];
-          sl.progress += dt / sl.duration;
-          if (sl.progress >= 1 && !sl.impacted) {
-            sl.impacted = true;
-            shakeAmp = Math.max(shakeAmp, 11);
-            window.WPBossAudio.playSlam();
-            spawnSandWaterfall(sl.x, sl.y, 18, 1.5, 0.35);
-            wormHoles.push({ x: sl.x, y: sl.y, radius: 4, maxRadius: 9, life: 2.2 });
-            fallingSlabs.splice(i, 1);
-          }
         }
       }
 
@@ -1881,7 +2235,7 @@ export function generateSandwormBossHtml(
         if (bossScale > 0.05) {
           const hc = pxToCol(bossX);
           const hr = pxToRow(bossY);
-          const mawRad = (5.4 + jawOpen * 3.0) * bossScale;
+          const mawRad = (3.4 + jawOpen * 5.0) * bossScale;
           const rxMaw = mawRad / aspect;
 
           // Inner Counter-Rotating Spiral Bore-Maw & Molten Spice-Fulgurite Throat
@@ -1917,12 +2271,14 @@ export function generateSandwormBossHtml(
             }
           }
 
-          // 4 Independently Hinged Long Scissor-Blade Splitting Armored Mandibles
+          // 4 Independently Hinged Long Scissor-Blade Splitting Armored Mandibles (Wide Open -> Violent Slap Shut!)
           for (let pIdx = 0; pIdx < 4; pIdx++) {
             const baseA = bossAngle + pIdx * (Math.PI * 0.5) + Math.PI * 0.25;
-            const flutter = Math.sin(t * 5.5 + pIdx * 1.57) * 0.08 + jawSnap * (pIdx % 2 === 0 ? 0.18 : -0.18);
-            const a = baseA + flutter;
-            const spreadDist = (4.4 + jawOpen * 4.4) * bossScale;
+            const flutter = Math.sin(t * 5.5 + pIdx * 1.57) * 0.08 * jawOpen;
+            const clampRot = (1 - jawOpen) * 0.28 * (pIdx % 2 === 0 ? 1 : -1);
+            const slapKick = jawSlap * 0.22 * (pIdx % 2 === 0 ? -1 : 1);
+            const a = baseA + flutter + clampRot + slapKick;
+            const spreadDist = (1.8 + jawOpen * 6.8) * bossScale;
             const pc = hc + (Math.cos(a) * spreadDist) / aspect;
             const pr = hr + Math.sin(a) * spreadDist;
             const pLen = 6.6 * bossScale;
@@ -1947,10 +2303,10 @@ export function generateSandwormBossHtml(
                 let ch, ink;
                 if (innerFang) {
                   ch = Math.abs(ca) > Math.abs(sa) ? (ca > 0 ? '<' : '>') : (sa > 0 ? '^' : 'v');
-                  ink = 8;
+                  ink = jawSlap > 0.35 ? 15 : 8;
                 } else if (rune) {
-                  ch = enraged ? '*' : '=';
-                  ink = enraged ? 14 : 11;
+                  ch = enraged || jawSlap > 0.35 ? '*' : '=';
+                  ink = jawSlap > 0.35 ? 15 : enraged ? 14 : 11;
                 } else if (edge) {
                   ch = pickContour(lx, ly, light);
                   ink = light > 0.58 ? 5 : 3;
@@ -1960,6 +2316,17 @@ export function generateSandwormBossHtml(
                 }
                 plotCell(gc, gr, ch, ink, 242 + (innerFang ? 6 : 0));
               }
+            }
+          }
+
+          // Mandible Clap Shock-Sparks right at the jaws' pinch point when slapping shut!
+          if (jawSlap > 0.25) {
+            const sparkRad = (2.8 + (1 - jawSlap) * 4.2) * bossScale;
+            for (let k = 0; k < 12; k++) {
+              const sa = (k / 12) * Math.PI * 2 + jawSlap * 1.4;
+              const sc = hc + (Math.cos(sa) * sparkRad) / aspect;
+              const sr = hr + Math.sin(sa) * sparkRad;
+              plotCell(sc, sr, k % 2 === 0 ? '*' : 'X', k % 3 === 0 ? 11 : 15, 258);
             }
           }
 
@@ -1995,19 +2362,6 @@ export function generateSandwormBossHtml(
           plotCell(pc, pr, headCh, inkHead, 160);
           plotCell(pc - Math.cos(p.ang) * 1.1 / aspect, pr - Math.sin(p.ang) * 1.1, '#', inkTail, 159);
           plotCell(pc - Math.cos(p.ang) * 2.2 / aspect, pr - Math.sin(p.ang) * 2.2, tailCh, p.cyan ? 9 : 4, 158);
-        }
-
-        // 7. Pure-ASCII Falling Sandstone Monolith Slabs
-        for (const sl of fallingSlabs) {
-          const yNow = sl.startY + (sl.y - sl.startY) * sl.progress * sl.progress;
-          const sc = pxToCol(sl.x);
-          const sr = pxToRow(yNow);
-          for (let dr = -2; dr <= 2; dr++) {
-            for (let dc = -4; dc <= 4; dc++) {
-              const border = Math.abs(dr) === 2 || Math.abs(dc) === 4;
-              plotCell(sc + dc, sr + dr, border ? (Math.abs(dr) === 2 ? '=' : '|') : '#', border ? 14 : 4, 162);
-            }
-          }
         }
 
         // Flush unified upright ASCII buffer in <= 16 ink-batched passes!

@@ -1629,11 +1629,22 @@ test('sandwormGenerator builds fast pure-ASCII Depthkeeper Nidhogg HTML, multi-o
   assert.ok(html.includes('MIMIC_CORE'));
   assert.ok(html.includes('ws-shattered'));
   assert.ok(html.includes('purgatory-boss-reset'));
+  assert.ok(html.includes("bossState = 'emerging'"), 'Must start emerging from bottom edge like original Nidhogg');
+  assert.ok(html.includes('data-ws-mimic'), 'Must spawn original Nidhogg .matrix-image DOM mimic projectiles');
+  assert.ok(html.includes('252 * scale'), 'Mimic projectile icons must be reduced by 30% (252 * scale)');
+  assert.ok(!html.includes('id="hud-top"') && !html.includes('id="boss-badge"') && !html.includes('id="state-readout"'), 'Must remove top HUD clutter so only the single clean dialogue line remains');
+  assert.ok(html.includes('white-space: nowrap'), 'Dialogue UI must stay on one clean line');
+  assert.ok(!html.includes('fallingSlabs'), 'Dune Collapse must drop only icons with no ASCII falling slabs');
+  assert.ok(html.includes('jawSlap') && html.includes('inSlap1'), 'Shale Volley must animate head mandibles slapping shut before firing');
+  assert.ok(html.includes('pPos.x - ux * 20') && html.includes('pPos.y - uy * 20'), 'MAW_DEVOUR lock must offset back/close by 20px from player');
   assert.ok(
     html.includes('SAND_BURROW') &&
       html.includes('MAW_DEVOUR') &&
       html.includes('SHALE_VOLLEY') &&
-      html.includes('DUNE_COLLAPSE')
+      html.includes('DUNE_COLLAPSE') &&
+      html.includes('burrow_erupt') &&
+      html.includes('drill_sparks') &&
+      html.includes('devour_burst')
   );
   assert.ok(html.includes("I bind the needle's root."));
   assert.ok(html.includes('My grip slackeneth'));
