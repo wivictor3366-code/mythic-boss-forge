@@ -97,7 +97,26 @@ type BossCommand =
   | 'ROOT_BURST'
   | 'PETAL_STORM'
   | 'VINE_WALL'
+  | 'GRID_LOCK'
+  | 'HORIZON_SLASH'
+  | 'DIAGONAL_CROSS'
+  | 'PRISON_BOX'
+  | 'LASER_BEAM'
+  | 'ORBITAL_STRIKE'
   | 'RESET';
+
+const LATTICE_OVERSEER_TRIGGERS: Array<{
+  cmd: BossCommand;
+  label: string;
+  icon: typeof Swords;
+}> = [
+  { cmd: 'GRID_LOCK', label: 'Grid Lock', icon: Layers },
+  { cmd: 'HORIZON_SLASH', label: 'Horizon Slash', icon: Wind },
+  { cmd: 'DIAGONAL_CROSS', label: 'Diagonal Cross', icon: Swords },
+  { cmd: 'PRISON_BOX', label: 'Prison Box', icon: Sparkles },
+  { cmd: 'LASER_BEAM', label: 'Laser Beam', icon: Zap },
+  { cmd: 'ORBITAL_STRIKE', label: 'Orbital Strike', icon: Flame },
+];
 
 const CALYX_OF_BONE_TRIGGERS: Array<{
   cmd: BossCommand;
@@ -253,7 +272,7 @@ export function BossArenaView({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [lastTriggered, setLastTriggered] = useState<BossCommand | null>(null);
   const [showVisualsPanel, setShowVisualsPanel] = useState(true);
-  const [specialBoss, setSpecialBoss] = useState<'none' | 'chimera' | 'web-bloom' | 'void-seraph' | 'black-blade' | 'sandworm' | 'deep-current' | 'calyx-of-bone'>('calyx-of-bone');
+  const [specialBoss, setSpecialBoss] = useState<'none' | 'chimera' | 'web-bloom' | 'void-seraph' | 'black-blade' | 'sandworm' | 'deep-current' | 'calyx-of-bone' | 'lattice-overseer'>('lattice-overseer');
   const viewChimera = specialBoss === 'chimera';
   const viewWebBloom = specialBoss === 'web-bloom';
   const viewVoidSeraph = specialBoss === 'void-seraph';
@@ -261,48 +280,53 @@ export function BossArenaView({
   const viewSandworm = specialBoss === 'sandworm';
   const viewDeepCurrent = specialBoss === 'deep-current';
   const viewCalyxOfBone = specialBoss === 'calyx-of-bone';
+  const viewLatticeOverseer = specialBoss === 'lattice-overseer';
 
   const isPhoenix = creature === 'phoenix';
   const isKraken = creature === 'kraken';
   const isHydra = creature === 'hydra';
-  const attackTriggers = viewCalyxOfBone
-    ? CALYX_OF_BONE_TRIGGERS
-    : viewDeepCurrent
-      ? DEEP_CURRENT_TRIGGERS
-      : viewSandworm
-        ? SANDWORM_TRIGGERS
-        : viewBlackBlade
-          ? MALIKETH_TRIGGERS
-          : viewVoidSeraph
-            ? VOID_SERAPH_TRIGGERS
-            : viewWebBloom
-              ? WEB_BLOOM_TRIGGERS
-              : viewChimera
-                ? CHIMERA_TRIGGERS
-                : isPhoenix
-                  ? PHOENIX_TRIGGERS
-                  : isKraken
-                    ? KRAKEN_TRIGGERS
-                    : isHydra
-                      ? HYDRA_TRIGGERS
-                      : GRIFFIN_TRIGGERS;
-  const bakedFrameCount = viewCalyxOfBone
-    ? 82
-    : viewDeepCurrent
-      ? 86
-      : viewSandworm
-        ? 48
-        : viewBlackBlade
-          ? 84
-          : viewVoidSeraph
-            ? 68
-            : viewWebBloom
-              ? 78
-              : viewChimera
-                ? 56
-                : isPhoenix || isKraken || isHydra
-                  ? 64
-                  : 62;
+  const attackTriggers = viewLatticeOverseer
+    ? LATTICE_OVERSEER_TRIGGERS
+    : viewCalyxOfBone
+      ? CALYX_OF_BONE_TRIGGERS
+      : viewDeepCurrent
+        ? DEEP_CURRENT_TRIGGERS
+        : viewSandworm
+          ? SANDWORM_TRIGGERS
+          : viewBlackBlade
+            ? MALIKETH_TRIGGERS
+            : viewVoidSeraph
+              ? VOID_SERAPH_TRIGGERS
+              : viewWebBloom
+                ? WEB_BLOOM_TRIGGERS
+                : viewChimera
+                  ? CHIMERA_TRIGGERS
+                  : isPhoenix
+                    ? PHOENIX_TRIGGERS
+                    : isKraken
+                      ? KRAKEN_TRIGGERS
+                      : isHydra
+                        ? HYDRA_TRIGGERS
+                        : GRIFFIN_TRIGGERS;
+  const bakedFrameCount = viewLatticeOverseer
+    ? 48
+    : viewCalyxOfBone
+      ? 82
+      : viewDeepCurrent
+        ? 86
+        : viewSandworm
+          ? 48
+          : viewBlackBlade
+            ? 84
+            : viewVoidSeraph
+              ? 68
+              : viewWebBloom
+                ? 78
+                : viewChimera
+                  ? 56
+                  : isPhoenix || isKraken || isHydra
+                    ? 64
+                    : 62;
   const fileSizeKb = Math.round(new Blob([bossHtml]).size / 1024);
 
   const sendCommand = (cmd: BossCommand) => {
@@ -333,62 +357,68 @@ export function BossArenaView({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h1 className="font-display text-sm font-semibold text-[#F1F3F5]">
-                {viewCalyxOfBone
-                  ? 'Calyx of Bone — Reliquary Overgrown'
-                  : viewDeepCurrent
-                    ? 'Deep Current — Limnic Leviathan'
-                    : viewSandworm
-                      ? 'Depthkeeper — Glass-Trench Nidhogg'
-                    : viewBlackBlade
-                      ? 'Maliketh — The Black Blade'
-                      : viewVoidSeraph
-                        ? 'Void Seraph — Choir of Severed Threads'
-                        : viewWebBloom
-                          ? 'Web Bloom — Entanglement Guard'
-                          : viewChimera
-                            ? '5-Phase Shapeshifting Chimera Encounter'
-                            : 'Standalone Boss Encounter File'}
+                {viewLatticeOverseer
+                  ? 'Apiary of Ash — Lattice Overseer'
+                  : viewCalyxOfBone
+                    ? 'Calyx of Bone — Reliquary Overgrown'
+                    : viewDeepCurrent
+                      ? 'Deep Current — Limnic Leviathan'
+                      : viewSandworm
+                        ? 'Depthkeeper — Glass-Trench Nidhogg'
+                      : viewBlackBlade
+                        ? 'Maliketh — The Black Blade'
+                        : viewVoidSeraph
+                          ? 'Void Seraph — Choir of Severed Threads'
+                          : viewWebBloom
+                            ? 'Web Bloom — Entanglement Guard'
+                            : viewChimera
+                              ? '5-Phase Shapeshifting Chimera Encounter'
+                              : 'Standalone Boss Encounter File'}
               </h1>
               <span className="font-mono text-xs tabular-nums text-[#8E99AB]">
-                {viewCalyxOfBone
-                  ? '82 rigged ASCII frames · 188×76 grid · Skeleton-Bone + Optimized asciiFlowers Mashup · 5 Banks · 48f .txt'
-                  : viewDeepCurrent
-                    ? '86 rigged ASCII frames · 192×74 grid · -20% sleek scale · 2× Curvisive Whiplash · Delayed-lag Ribbon Fins · 5-Phase Escalation · 48f .txt'
-                    : viewSandworm
-                      ? '156×66 live ASCII matrix · 4 splitting mandibles · 6 anchor cables · 28 spiny segments · 48f .txt'
-                    : viewBlackBlade
-                      ? '84 rigged ASCII frames · 192×68 grid · 11 skeletal bones · Giant Black Blade + Running Idle + Mane & Roar · 48f .txt'
-                      : viewVoidSeraph
-                        ? '68 rigged bit-faithful ASCII frames · 216×64 widescreen 16:9 grid · 16-ink Manga & Electric-Violet palette · 48f .txt'
-                        : viewWebBloom
-                          ? '78 sculpted 3D ASCII frames · 124×70 grid · 16-ink Cyber-Rose & Mantis palette · 48f .txt'
-                          : viewChimera
-                            ? '56 baked frames · 4 merged bosses · 192-particle ASCII morph · -20% icon speed'
-                            : `${bakedFrameCount} baked frames · ${fileSizeKb} KB · ${textSetName} · ${theme.name}`}
+                {viewLatticeOverseer
+                  ? '48 rigged ASCII frames · 188×74 grid · 3 Live Tracking ASCII Eyes · Exact Vector Telegraphs · Emoji Icons Preserved · 48f .txt'
+                  : viewCalyxOfBone
+                    ? '82 rigged ASCII frames · 188×76 grid · Skeleton-Bone + Optimized asciiFlowers Mashup · 5 Banks · 48f .txt'
+                    : viewDeepCurrent
+                      ? '86 rigged ASCII frames · 192×74 grid · -20% sleek scale · 2× Curvisive Whiplash · Delayed-lag Ribbon Fins · 5-Phase Escalation · 48f .txt'
+                      : viewSandworm
+                        ? '156×66 live ASCII matrix · 4 splitting mandibles · 6 anchor cables · 28 spiny segments · 48f .txt'
+                      : viewBlackBlade
+                        ? '84 rigged ASCII frames · 192×68 grid · 11 skeletal bones · Giant Black Blade + Running Idle + Mane & Roar · 48f .txt'
+                        : viewVoidSeraph
+                          ? '68 rigged bit-faithful ASCII frames · 216×64 widescreen 16:9 grid · 16-ink Manga & Electric-Violet palette · 48f .txt'
+                          : viewWebBloom
+                            ? '78 sculpted 3D ASCII frames · 124×70 grid · 16-ink Cyber-Rose & Mantis palette · 48f .txt'
+                            : viewChimera
+                              ? '56 baked frames · 4 merged bosses · 192-particle ASCII morph · -20% icon speed'
+                              : `${bakedFrameCount} baked frames · ${fileSizeKb} KB · ${textSetName} · ${theme.name}`}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-[#8E99AB]">
-              {viewCalyxOfBone
-                ? 'Reworked Calyx of Bone fusing bleached ossuary anatomy (cracked skull, hinged mandible, vertebral spine, open ribcage & 5 femur-claw roots) with optimized chernobayv/asciiFlowers curled-tepal lilies, stamens & bone florets across Spore Cloud, Vine Slash, Root Burst, slower expanding-orbit Petal Storm, and Kraken-style stretched Briar Bump Wall.'
-                : viewDeepCurrent
-                  ? 'Reworked Limnic Leviathan sculpted in ultra-detailed 16-ink bioluminescent ASCII at 20% smaller scale: 9-ray delayed-lag dorsal ribbon sail, 5-ray manta pectoral wing, twin-scythe tail fluke, 2× curvisive full-body rotating Tail Whip Splash with hydro-ribbon trail & heavy screenshakes, 100% mouth/body spawns, and slow-to-frenzied 5-phase escalation.'
-                  : viewSandworm
-                    ? 'Original pure-ASCII Depthkeeper Leviathan rasterized live character-by-character: 4 hinged splitting armored jaws, 3 counter-rotating spiral bore-tooth rings, molten spice-fulgurite throat, 6 undulating glass-cyan anchor cables, 28 spiny claw-ribbed segments, forked scorpion-anchor tail, and locked-telegraph Sand Burrow, Maw Devour, Shale Volley, and Dune Collapse attacks.'
-                  : viewBlackBlade
-                    ? 'Maliketh-inspired Black Blade encounter rigged across 11 skeletal layers from the pixel-art sprite: predatory 4-leg quadruped running idle, streaming silver mane & cape waves, hinged-jaw growling roar, and delayed-gratification giant Black Blade cleaves with golden dodge glints.'
-                    : viewVoidSeraph
-                      ? 'Full-screen stationary living-wallpaper manga Seraph with 9-layer rigged animations and 4 choreographed attacks: Sacred Geometry instant triangles/crescents, Itano Circus homing needle ribbons, Seraphic Rose bullet-dance formations + eye prism fan, and Organic Ink blooms + double-helix waltz.'
-                      : viewWebBloom
-                        ? 'Upgraded 3D sculpted ASCII Cyber-Rose Mantis with 4-tier ruffled petals, faceted eyes, twin serrated plasma scythes, 6 articulated legs, gossamer web architecture, and full Purgatory HP sync.'
-                        : viewChimera
-                          ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), true ASCII character-blended 2-boss fusions with double attacks (P3–P4), and rotating 4-quadrant ASCII fusion (P5).'
-                          : isPhoenix
-                            ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a live-tracking Ember Sentinel flamethrower, curved Talon Cleave dash, Revive Supernova, and HP-bound phase timeline.'
-                            : isKraken
-                              ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
-                              : isHydra
-                                ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with staggered tri-head serpentine snaps, scissoring jade venom streams, multiplying Mire Split pods, and HP-bound phases.'
-                                : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and HP-bound phase timeline.'}
+              {viewLatticeOverseer
+                ? 'Evolved high-detail 3D-shaded ASCII Apiary of Ash keeping its iconic crossed halos, wax-honeycomb solar core, crimson streaming ring, 3 live player-tracking ASCII eyes, chattering mandibles, 6-feathered mechanical wings & clawed cables—with 100% vector-locked telegraphs matching every spawned fiery-gold emoji projectile across all 6 classic patterns.'
+                : viewCalyxOfBone
+                  ? 'Reworked Calyx of Bone fusing bleached ossuary anatomy (cracked skull, hinged mandible, vertebral spine, open ribcage & 5 femur-claw roots) with optimized chernobayv/asciiFlowers curled-tepal lilies, stamens & bone florets across Spore Cloud, Vine Slash, Root Burst, slower expanding-orbit Petal Storm, and Kraken-style stretched Briar Bump Wall.'
+                  : viewDeepCurrent
+                    ? 'Reworked Limnic Leviathan sculpted in ultra-detailed 16-ink bioluminescent ASCII at 20% smaller scale: 9-ray delayed-lag dorsal ribbon sail, 5-ray manta pectoral wing, twin-scythe tail fluke, 2× curvisive full-body rotating Tail Whip Splash with hydro-ribbon trail & heavy screenshakes, 100% mouth/body spawns, and slow-to-frenzied 5-phase escalation.'
+                    : viewSandworm
+                      ? 'Original pure-ASCII Depthkeeper Leviathan rasterized live character-by-character: 4 hinged splitting armored jaws, 3 counter-rotating spiral bore-tooth rings, molten spice-fulgurite throat, 6 undulating glass-cyan anchor cables, 28 spiny claw-ribbed segments, forked scorpion-anchor tail, and locked-telegraph Sand Burrow, Maw Devour, Shale Volley, and Dune Collapse attacks.'
+                    : viewBlackBlade
+                      ? 'Maliketh-inspired Black Blade encounter rigged across 11 skeletal layers from the pixel-art sprite: predatory 4-leg quadruped running idle, streaming silver mane & cape waves, hinged-jaw growling roar, and delayed-gratification giant Black Blade cleaves with golden dodge glints.'
+                      : viewVoidSeraph
+                        ? 'Full-screen stationary living-wallpaper manga Seraph with 9-layer rigged animations and 4 choreographed attacks: Sacred Geometry instant triangles/crescents, Itano Circus homing needle ribbons, Seraphic Rose bullet-dance formations + eye prism fan, and Organic Ink blooms + double-helix waltz.'
+                        : viewWebBloom
+                          ? 'Upgraded 3D sculpted ASCII Cyber-Rose Mantis with 4-tier ruffled petals, faceted eyes, twin serrated plasma scythes, 6 articulated legs, gossamer web architecture, and full Purgatory HP sync.'
+                          : viewChimera
+                            ? 'Merges Griffin, Hydra, Kraken & Solar Phoenix into 5 escalating phases: twin rosters (P1–P2), true ASCII character-blended 2-boss fusions with double attacks (P3–P4), and rotating 4-quadrant ASCII fusion (P5).'
+                            : isPhoenix
+                              ? '2× mobile-adaptive HTML arena pairing your rebuilt Solar Phoenix with a live-tracking Ember Sentinel flamethrower, curved Talon Cleave dash, Revive Supernova, and HP-bound phase timeline.'
+                              : isKraken
+                                ? '2× mobile-adaptive HTML arena where the Kraken’s own rigged frame tentacles detach and whiplash directly to the player’s position—zero extra attached tentacles.'
+                                : isHydra
+                                  ? '2× mobile-adaptive HTML arena pairing your rebuilt 3-headed Hydra with staggered tri-head serpentine snaps, scissoring jade venom streams, multiplying Mire Split pods, and HP-bound phases.'
+                                  : '2× mobile-adaptive HTML arena using your rebuilt idle wing cycle, all 4 articulated limb attacks, vector-matched lane telegraphs, and HP-bound phase timeline.'}
             </p>
           </div>
 
@@ -405,21 +435,23 @@ export function BossArenaView({
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {viewCalyxOfBone
-                  ? 'Calyx Guide'
-                  : viewDeepCurrent
-                    ? 'Leviathan Guide'
-                    : viewSandworm
-                      ? 'Sandworm Guide'
-                    : viewBlackBlade
-                      ? 'Blade Guide'
-                      : viewVoidSeraph
-                        ? 'Seraph Guide'
-                        : viewWebBloom
-                          ? 'Bloom Guide'
-                          : viewChimera
-                            ? 'Phase Guide'
-                            : 'Final HTML Visuals'}
+                {viewLatticeOverseer
+                  ? 'Lattice Guide'
+                  : viewCalyxOfBone
+                    ? 'Calyx Guide'
+                    : viewDeepCurrent
+                      ? 'Leviathan Guide'
+                      : viewSandworm
+                        ? 'Sandworm Guide'
+                      : viewBlackBlade
+                        ? 'Blade Guide'
+                        : viewVoidSeraph
+                          ? 'Seraph Guide'
+                          : viewWebBloom
+                            ? 'Bloom Guide'
+                            : viewChimera
+                              ? 'Phase Guide'
+                              : 'Final HTML Visuals'}
               </span>
             </button>
 
@@ -435,41 +467,45 @@ export function BossArenaView({
             <button
               type="button"
               onClick={
-                viewCalyxOfBone
-                  ? () => handleDownloadStaticFile('/Calyx_of_Bone.html', 'Calyx_of_Bone.html')
-                  : viewDeepCurrent
-                    ? () => handleDownloadStaticFile('/Deep_Current.html', 'Deep_Current.html')
-                    : viewSandworm
-                      ? () => handleDownloadStaticFile('/Depthkeeper_Sandworm.html', 'Depthkeeper_Sandworm.html')
-                    : viewBlackBlade
-                      ? () => handleDownloadStaticFile('/Black_Blade.html', 'Black_Blade.html')
-                      : viewVoidSeraph
-                        ? () => handleDownloadStaticFile('/Void_Seraph.html', 'Void_Seraph.html')
-                        : viewWebBloom
-                          ? () => handleDownloadStaticFile('/Web_Bloom.html', 'Web_Bloom.html')
-                          : viewChimera
-                            ? () => handleDownloadStaticFile('/Chimera_Overlord.html', 'Chimera_Overlord.html')
-                            : onDownloadBossHtml
+                viewLatticeOverseer
+                  ? () => handleDownloadStaticFile('/Lattice_Overseer.html', 'Lattice_Overseer.html')
+                  : viewCalyxOfBone
+                    ? () => handleDownloadStaticFile('/Calyx_of_Bone.html', 'Calyx_of_Bone.html')
+                    : viewDeepCurrent
+                      ? () => handleDownloadStaticFile('/Deep_Current.html', 'Deep_Current.html')
+                      : viewSandworm
+                        ? () => handleDownloadStaticFile('/Depthkeeper_Sandworm.html', 'Depthkeeper_Sandworm.html')
+                      : viewBlackBlade
+                        ? () => handleDownloadStaticFile('/Black_Blade.html', 'Black_Blade.html')
+                        : viewVoidSeraph
+                          ? () => handleDownloadStaticFile('/Void_Seraph.html', 'Void_Seraph.html')
+                          : viewWebBloom
+                            ? () => handleDownloadStaticFile('/Web_Bloom.html', 'Web_Bloom.html')
+                            : viewChimera
+                              ? () => handleDownloadStaticFile('/Chimera_Overlord.html', 'Chimera_Overlord.html')
+                              : onDownloadBossHtml
               }
               className="inline-flex items-center gap-2 rounded-md bg-[#E5A93B] px-3.5 py-1.5 text-xs font-semibold text-[#0E1014] transition-colors hover:bg-[#EEB954] whitespace-nowrap shrink-0"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {viewCalyxOfBone
-                  ? 'Download Calyx of Bone .html'
-                  : viewDeepCurrent
-                    ? 'Download Deep Current .html'
-                    : viewSandworm
-                      ? 'Download Sandworm .html'
-                    : viewBlackBlade
-                      ? 'Download Black Blade .html'
-                      : viewVoidSeraph
-                        ? 'Download Void Seraph .html'
-                        : viewWebBloom
-                          ? 'Download Web Bloom .html'
-                          : viewChimera
-                            ? 'Download Chimera .html'
-                            : 'Download Boss .html'}
+                {viewLatticeOverseer
+                  ? 'Download Lattice Overseer .html'
+                  : viewCalyxOfBone
+                    ? 'Download Calyx of Bone .html'
+                    : viewDeepCurrent
+                      ? 'Download Deep Current .html'
+                      : viewSandworm
+                        ? 'Download Sandworm .html'
+                      : viewBlackBlade
+                        ? 'Download Black Blade .html'
+                        : viewVoidSeraph
+                          ? 'Download Void Seraph .html'
+                          : viewWebBloom
+                            ? 'Download Web Bloom .html'
+                            : viewChimera
+                              ? 'Download Chimera .html'
+                              : 'Download Boss .html'}
               </span>
             </button>
           </div>
@@ -618,6 +654,22 @@ export function BossArenaView({
             <Sparkles className="h-3 w-3" aria-hidden="true" />
             <span>Calyx of Bone</span>
           </button>
+          <button
+            type="button"
+            aria-pressed={viewLatticeOverseer}
+            onClick={() => {
+              setSpecialBoss('lattice-overseer');
+              setLastTriggered(null);
+            }}
+            className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              viewLatticeOverseer
+                ? 'bg-[#FF9900]/22 text-[#FFCC55] border border-[#FF4422]/45'
+                : 'text-[#C9D1DF] hover:text-[#FFCC55]'
+            }`}
+          >
+            <Zap className="h-3 w-3" aria-hidden="true" />
+            <span>Lattice Overseer</span>
+          </button>
         </div>
       </div>
 
@@ -700,7 +752,15 @@ export function BossArenaView({
       {/* Main Split: Live Sandboxed Preview + Final HTML Visual Customizer */}
       <div className="flex flex-col lg:flex-row">
         <div className="relative h-[520px] min-w-0 flex-1 bg-[#04070A] lg:h-[640px]">
-          {viewCalyxOfBone ? (
+          {viewLatticeOverseer ? (
+            <iframe
+              key={`lattice-overseer-${reloadNonce}`}
+              ref={iframeRef}
+              title="Live Standalone Apiary of Ash Lattice Overseer Encounter Preview"
+              src="/Lattice_Overseer.html"
+              className="h-full w-full border-0 block"
+            />
+          ) : viewCalyxOfBone ? (
             <iframe
               key={`calyx-of-bone-${reloadNonce}`}
               ref={iframeRef}
@@ -766,6 +826,42 @@ export function BossArenaView({
             />
           )}
         </div>
+
+        {showVisualsPanel && viewLatticeOverseer && (
+          <aside
+            aria-label="Apiary of Ash Lattice Overseer rigged artwork guide"
+            className="w-full border-t border-white/8 bg-[#101319] p-3.5 space-y-3 lg:w-[320px] lg:shrink-0 lg:border-t-0 lg:border-l lg:h-[640px] lg:overflow-y-auto"
+          >
+            <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[#F1F3F5]">
+              Evolved Apiary of Ash (188×74)
+            </h2>
+            <p className="text-xs leading-relaxed text-[#9AA5B8]">
+              Preserves the exact iconic silhouette of Lattice Overseer—twin crossed tilted halos, wax-honeycomb solar core, crimson streaming ring, chattering crab mandibles, 6-feathered mechanical wings, and 6 clawed circuit cables—evolved into 48 rigged 3D-shaded pure-ASCII frames with 3 live player-tracking ASCII eyes.
+            </p>
+            <div className="space-y-2 text-xs">
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#FFCC55]">100% Vector-Locked Telegraphs</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  Every telegraph lane, origin, angle, radius, and spawn-node reticle matches the exact spawned fiery-gold emoji projectile vectors—fixing the Diagonal Cross pivot bug and Laser Beam patrol-drift offset while keeping all 6 classic emoji patterns intact.
+                </p>
+              </div>
+              <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
+                <div className="font-semibold text-[#FF6B4A]">6 Classic Emoji Patterns Preserved</div>
+                <p className="mt-1 text-[#9AA5B8]">
+                  Grid Lock cross-lanes, Horizon Slash opposing waves, centered ±45° Diagonal Cross, contracting Prison Box, core-locked Laser Beam streams, and radial Orbital Strike—all firing the exact fiery-gold grid-artifact emoji sprites.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDownloadStaticFile('/assets/aistudio/lattice_overseer_48f.txt', 'lattice_overseer_48f.txt')}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-white/12 bg-[#181C24] px-3 py-2 text-xs font-medium text-[#D5DCE6] transition-colors hover:bg-[#222733]"
+              >
+                <Download className="h-3.5 w-3.5 text-[#FFCC55]" aria-hidden="true" />
+                <span>Download 48-Frame ASCII .txt</span>
+              </button>
+            </div>
+          </aside>
+        )}
 
         {showVisualsPanel && viewCalyxOfBone && (
           <aside
