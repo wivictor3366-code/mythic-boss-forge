@@ -96,6 +96,7 @@ type BossCommand =
   | 'VINE_SLASH'
   | 'ROOT_BURST'
   | 'PETAL_STORM'
+  | 'VINE_WALL'
   | 'RESET';
 
 const CALYX_OF_BONE_TRIGGERS: Array<{
@@ -107,6 +108,7 @@ const CALYX_OF_BONE_TRIGGERS: Array<{
   { cmd: 'VINE_SLASH', label: 'Vine Slash', icon: Wind },
   { cmd: 'ROOT_BURST', label: 'Root Burst', icon: Zap },
   { cmd: 'PETAL_STORM', label: 'Petal Storm', icon: Flame },
+  { cmd: 'VINE_WALL', label: 'Briar Wall', icon: Layers },
 ];
 
 const DEEP_CURRENT_TRIGGERS: Array<{
@@ -367,7 +369,7 @@ export function BossArenaView({
             </div>
             <p className="mt-0.5 text-xs text-[#8E99AB]">
               {viewCalyxOfBone
-                ? 'Reworked Calyx of Bone fusing bleached ossuary anatomy (cracked skull, hinged mandible, vertebral spine, open ribcage & 5 femur-claw roots) with optimized chernobayv/asciiFlowers curled-tepal lilies, stamens, lance leaves & baby’s-breath bone florets across Spore Cloud, Vine Slash, Root Burst, and Petal Storm.'
+                ? 'Reworked Calyx of Bone fusing bleached ossuary anatomy (cracked skull, hinged mandible, vertebral spine, open ribcage & 5 femur-claw roots) with optimized chernobayv/asciiFlowers curled-tepal lilies, stamens & bone florets across Spore Cloud, Vine Slash, Root Burst, slower expanding-orbit Petal Storm, and Kraken-style stretched Briar Bump Wall.'
                 : viewDeepCurrent
                   ? 'Reworked Limnic Leviathan sculpted in ultra-detailed 16-ink bioluminescent ASCII at 20% smaller scale: 9-ray delayed-lag dorsal ribbon sail, 5-ray manta pectoral wing, twin-scythe tail fluke, 2× curvisive full-body rotating Tail Whip Splash with hydro-ribbon trail & heavy screenshakes, 100% mouth/body spawns, and slow-to-frenzied 5-phase escalation.'
                   : viewSandworm
@@ -784,9 +786,9 @@ export function BossArenaView({
                 </p>
               </div>
               <div className="rounded-md border border-white/8 bg-[#14171E] p-2.5">
-                <div className="font-semibold text-[#33FF66]">4 Reworked Thorn Garden Patterns</div>
+                <div className="font-semibold text-[#33FF66]">5 Reworked Thorn Garden Patterns</div>
                 <p className="mt-1 text-[#9AA5B8]">
-                  Homing Spore Cloud from the unhinged skull maw, delayed-glint Briar-Bone Vine Slash with curved ribbon arcs, locked-circle Femur Root Burst eruptions with screenshake, and spinning full-bloom Petal Storm spirals.
+                  Homing Spore Cloud from the unhinged skull maw, delayed-glint Briar-Bone Vine Slash, locked-circle Femur Root Burst, 20%-slower Petal Storm whose orbit range expands on every cast, and Kraken-style Briar Wall roots that stretch out as bump walls, hold while firing Spore Cloud, then retract and strike again.
                 </p>
               </div>
               <button

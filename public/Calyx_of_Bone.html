@@ -520,21 +520,50 @@
           o.beginPath(); o.arc(0, 0, 2.6, 0, Math.PI * 2); o.fill();
           o.restore();
         }, 64, 64);
+
+        // 6: Attached Briar-Root Bump Wall Segment Node (data-ws-mimic + data-ws-bump-wall)
+        spriteCache.vineWallNode = makeSprite(function (o, s) {
+          const c = s / 2;
+          o.save(); o.translate(c, c);
+          // Outer bioluminescent emerald barrier halo
+          const g = o.createRadialGradient(0, 0, 4, 0, 0, 26);
+          g.addColorStop(0, 'rgba(51, 255, 102, 0.78)');
+          g.addColorStop(0.58, 'rgba(31, 97, 50, 0.45)');
+          g.addColorStop(1, 'rgba(19, 53, 29, 0)');
+          o.fillStyle = g;
+          o.beginPath(); o.arc(0, 0, 26, 0, Math.PI * 2); o.fill();
+          // Braided thorny vine core
+          o.fillStyle = '#1f6132';
+          o.beginPath(); o.arc(0, 0, 14, 0, Math.PI * 2); o.fill();
+          o.strokeStyle = '#33ff66';
+          o.lineWidth = 2.4;
+          o.stroke();
+          // Twin bleached bone-thorn spurs
+          o.fillStyle = '#f7f2e6';
+          o.beginPath();
+          o.moveTo(-4, -12); o.lineTo(0, -24); o.lineTo(4, -12);
+          o.moveTo(-4, 12); o.lineTo(0, 24); o.lineTo(4, 12);
+          o.fill();
+          // Crimson blossom knot center
+          o.fillStyle = '#ff3d8e';
+          o.beginPath(); o.arc(0, 0, 5.2, 0, Math.PI * 2); o.fill();
+          o.restore();
+        }, 56, 56);
       })();
 
       // Exact lore phases from Thorn_Garden_213afdab.html (5 calm-to-frenzied pacing tiers)
       const LORE_PHASES = [
         { time: 0,   name: 'Phase 1 · Dormant Reliquary',   text: '"We choked the rusted valves to steal the noon."',          pattern: 'spore_cloud', cooldown: 3.1, density: 0.72, speed: 0.85 },
         { time: 30,  name: 'Phase 1 · Briars Waking',       text: '"Even weeds hunger beneath a forged sky."',                 pattern: 'vine_slash',  cooldown: 2.9, density: 0.78, speed: 0.90 },
-        { time: 60,  name: 'Phase 2 · Root Binding',        text: '"My vines bind tighter than sworn iron."',                  pattern: 'root_burst',  cooldown: 2.6, density: 0.88, speed: 0.96 },
+        { time: 60,  name: 'Phase 2 · Root Binding',        text: '"My vines bind tighter than sworn iron."',                  pattern: 'vine_wall',   cooldown: 2.8, density: 0.88, speed: 0.96 },
         { time: 90,  name: 'Phase 2 · Pale Blossom',        text: '"Smell the sweet rot upon my pale blossom?"',               pattern: 'petal_storm', cooldown: 2.4, density: 0.95, speed: 1.02 },
-        { time: 120, name: 'Phase 3 · Reliquary Overgrown', text: '"Tarry a breath, and take root among the pipes."',          pattern: 'spore_cloud', cooldown: 2.1, density: 1.06, speed: 1.08 },
+        { time: 120, name: 'Phase 3 · Reliquary Overgrown', text: '"Tarry a breath, and take root among the pipes."',          pattern: 'root_burst',  cooldown: 2.1, density: 1.06, speed: 1.08 },
         { time: 150, name: 'Phase 3 · Spire Thorns',        text: '"Prick thy heel upon the spire\'s garden!"',               pattern: 'vine_slash',  cooldown: 1.9, density: 1.15, speed: 1.14 },
         { time: 180, name: 'Phase 4 · Severed Stem',        text: '"Khh! Thou severest my drinking stem!"',                    pattern: 'root_burst',  cooldown: 1.7, density: 1.24, speed: 1.20 },
-        { time: 210, name: 'Phase 4 · Briar Tempest',       text: '"Hngh—lash him back from the reliquary!"',                  pattern: 'petal_storm', cooldown: 1.5, density: 1.32, speed: 1.26 },
+        { time: 210, name: 'Phase 4 · Briar Tempest',       text: '"Hngh—lash him back from the reliquary!"',                  pattern: 'vine_wall',   cooldown: 1.8, density: 1.32, speed: 1.26 },
         { time: 240, name: 'Phase 4 · Bitter Sap',          text: '"Agh! Bitter sap weepeth from the bark!"',                  pattern: 'spore_cloud', cooldown: 1.35, density: 1.40, speed: 1.30 },
-        { time: 270, name: 'Phase 5 · Harvest of Ash',      text: '"Darest thou harvest what the ash spared?"',                pattern: 'vine_slash',  cooldown: 1.2, density: 1.48, speed: 1.35 },
-        { time: 300, name: 'Phase 5 · Slackened Tangle',    text: '"Tch… my tangle slackeneth in the wind."',                  pattern: 'root_burst',  cooldown: 1.1, density: 1.55, speed: 1.40 },
+        { time: 270, name: 'Phase 5 · Harvest of Ash',      text: '"Darest thou harvest what the ash spared?"',                pattern: 'petal_storm', cooldown: 1.25, density: 1.48, speed: 1.35 },
+        { time: 300, name: 'Phase 5 · Slackened Tangle',    text: '"Tch… my tangle slackeneth in the wind."',                  pattern: 'vine_wall',   cooldown: 1.3, density: 1.55, speed: 1.40 },
         { time: 330, name: 'Phase 5 · Grey Pollen',         text: '"Hrk… pollen scattereth like grey dust…"',                  pattern: 'petal_storm', cooldown: 0.95, density: 1.65, speed: 1.45 },
         { time: 360, name: 'Phase 5 · Cold Brass',          text: '"My roots loosen from the cold brass…"',                    pattern: 'root_burst',  cooldown: 0.90, density: 1.72, speed: 1.50 },
         { time: 390, name: 'Phase 5 · Dry Heat',            text: '"Alas… no bloom outliveth the dry heat…"',                  pattern: 'spore_cloud', cooldown: 0.82, density: 1.80, speed: 1.55 },
@@ -560,7 +589,7 @@
       let timelineStarted = false;
       let prePhaseActive = true;
       let isBossDead = false;
-      let bossState = 'idle'; // idle | spore_cloud | vine_slash | root_burst | petal_storm
+      let bossState = 'idle'; // idle | spore_cloud | vine_slash | root_burst | petal_storm | vine_wall
       let animBank = 'idle';
       let animIdx = 0;
       let stateTimer = 0;
@@ -574,6 +603,35 @@
       let lastSpawnOrigin = 'none';
       let spawnedFromBodyCount = 0;
       let offBodySpawnCount = 0;
+
+      // Petal Storm tuning: 20% slower speed + expanding orbit range every attack
+      const PETAL_SPEED_MULT = 0.80;
+      let petalOrbitTier = 0;
+      let petalOrbitRangeScale = 1.0;
+
+      // =========================================================================
+      // NOTE FOR OTHER AGENTS — BUMP WALL MECHANIC (VINE_WALL / BRIAR ROOT WALL)
+      // Like Kraken tentacles, the vine arms target the player with attached ws
+      // attack segments, stretch out, HOLD stretched for a long duration while
+      // Calyx fires Spore Cloud, then retract the roots and repeat a second time.
+      // Each stretched vine/root arm acts as a physical BUMP WALL for the player:
+      // - Attached DOM segments carry:
+      //     data-ws-mimic="true"
+      //     data-ws-bump-wall="true"
+      //     data-ws-wall-role="bump-wall"
+      //     data-ws-wall-id="vine-wall-L" | "vine-wall-R"
+      //     data-ws-wall-state="extending" | "holding" | "retracting"
+      // - Live bump-wall line segments are published every frame on:
+      //     window.__CALYX_BUMP_WALLS = [{ id, role: 'bump-wall', active, state, x1, y1, x2, y2, thickness }]
+      // =========================================================================
+      const VINE_WALL_SEGMENTS = 9;
+      const VINE_WALL_HOLD_STEPS = 150; // ~2.5s long stretched hold while firing Spore Cloud
+      let vineWallCycle = 0;
+      let vineWallPhase = 'idle'; // idle | windup | extending | holding | retracting
+      let vineWallPhaseTimer = 0;
+      let vineWallSporeWave = 0;
+      const vineWallArms = [];
+      window.__CALYX_BUMP_WALLS = [];
 
       const mimics = [];
       const telegraphs = [];
@@ -699,6 +757,14 @@
           el: img,
           kind: kind,
           isOrbit: false,
+          isPetalOrbit: Boolean(opts.isPetalOrbit),
+          orbitCx: opts.orbitCx || ox,
+          orbitCy: opts.orbitCy || oy,
+          orbitR: opts.orbitR || 0,
+          maxOrbitR: opts.maxOrbitR || 0,
+          orbitRadialSpeed: opts.orbitRadialSpeed || 0,
+          orbitAng: opts.orbitAng || 0,
+          orbitAngSpeed: opts.orbitAngSpeed || 0,
           x: ox,
           y: oy,
           vx: vx,
@@ -733,8 +799,155 @@
         shockRings.push({ x: x, y: y, r: 16, maxR: maxR, color: color, alpha: 0.92 });
       }
 
+      function clearVineWallArms() {
+        for (let i = 0; i < vineWallArms.length; i++) {
+          const arm = vineWallArms[i];
+          for (let j = 0; j < arm.segEls.length; j++) {
+            if (arm.segEls[j] && arm.segEls[j].isConnected) arm.segEls[j].remove();
+          }
+        }
+        vineWallArms.length = 0;
+        vineWallPhase = 'idle';
+        vineWallPhaseTimer = 0;
+        vineWallSporeWave = 0;
+        window.__CALYX_BUMP_WALLS = [];
+      }
+
+      function createVineWallSegmentEl(wallId) {
+        const img = document.createElement('img');
+        img.src = spriteCache.vineWallNode;
+        img.className = 'matrix-image calyx-bump-wall-seg';
+        img.setAttribute('data-ws-mimic', 'true');
+        img.setAttribute('data-ws-bump-wall', 'true');
+        img.setAttribute('data-ws-wall-role', 'bump-wall');
+        img.setAttribute('data-ws-wall-id', wallId);
+        img.setAttribute('data-ws-wall-state', 'extending');
+        const sz = Math.round(36 * layout.arenaScale);
+        img.style.width = sz + 'px';
+        img.style.height = sz + 'px';
+        img.style.zIndex = '22';
+        img.style.opacity = '0.94';
+        document.body.appendChild(img);
+        return img;
+      }
+
+      function armVineWallCycle(cycleIdx) {
+        clearVineWallArms();
+        const player = getPlayerPos();
+        const vL = getVineLPos();
+        const vR = getVineRPos();
+        const reach = Math.min(vw, vh) * 0.62;
+
+        // Primary arm targets directly through player; secondary arm flanks at a framing wall angle
+        const playerOnRight = player.x >= bossX;
+        const primarySide = playerOnRight ? 1 : -1;
+        const primaryAnchor = primarySide > 0 ? vR : vL;
+        const flankAnchor = primarySide > 0 ? vL : vR;
+
+        const angToPlayer = Math.atan2(player.y - primaryAnchor.y, player.x - primaryAnchor.x);
+        const flankAngle = Math.atan2(player.y - flankAnchor.y, player.x - flankAnchor.x) + (cycleIdx % 2 === 0 ? -0.58 : 0.58) * primarySide;
+
+        const buildTarget = function (anchor, ang) {
+          return {
+            tx: clamp(anchor.x + Math.cos(ang) * reach, 34, vw - 34),
+            ty: clamp(anchor.y + Math.sin(ang) * reach, 34, vh - 34)
+          };
+        };
+
+        const pTgt = buildTarget(primaryAnchor, angToPlayer);
+        const fTgt = buildTarget(flankAnchor, flankAngle);
+
+        const specs = [
+          { id: primarySide > 0 ? 'vine-wall-R' : 'vine-wall-L', side: primarySide, anchorFn: primarySide > 0 ? getVineRPos : getVineLPos, tx: pTgt.tx, ty: pTgt.ty },
+          { id: primarySide > 0 ? 'vine-wall-L' : 'vine-wall-R', side: -primarySide, anchorFn: primarySide > 0 ? getVineLPos : getVineRPos, tx: fTgt.tx, ty: fTgt.ty }
+        ];
+
+        for (let i = 0; i < specs.length; i++) {
+          const sp = specs[i];
+          const a0 = sp.anchorFn();
+          vineWallArms.push({
+            id: sp.id,
+            side: sp.side,
+            anchorFn: sp.anchorFn,
+            x1: a0.x,
+            y1: a0.y,
+            tx: sp.tx,
+            ty: sp.ty,
+            curX: a0.x,
+            curY: a0.y,
+            extT: 0,
+            thickness: Math.round(34 * layout.arenaScale),
+            segEls: []
+          });
+        }
+        vineWallPhase = 'windup';
+        vineWallPhaseTimer = 0;
+        vineWallSporeWave = 0;
+        animBank = 'vinewhip';
+        animIdx = 0;
+        playSfx('glint');
+      }
+
+      function syncVineWallSegments(stateLabel) {
+        const wallsSummary = [];
+        for (let i = 0; i < vineWallArms.length; i++) {
+          const arm = vineWallArms[i];
+          const anchor = arm.anchorFn();
+          arm.x1 = anchor.x;
+          arm.y1 = anchor.y;
+          const easeExt = clamp(arm.extT, 0, 1);
+          arm.curX = arm.x1 + (arm.tx - arm.x1) * easeExt;
+          arm.curY = arm.y1 + (arm.ty - arm.y1) * easeExt;
+
+          const active = easeExt > 0.08 && (stateLabel === 'extending' || stateLabel === 'holding' || stateLabel === 'retracting');
+          const desiredSegs = active ? Math.max(1, Math.round(VINE_WALL_SEGMENTS * easeExt)) : 0;
+
+          while (arm.segEls.length < desiredSegs) {
+            arm.segEls.push(createVineWallSegmentEl(arm.id));
+            recordOrigin(arm.side < 0 ? 'vineL' : 'vineR', true);
+          }
+          while (arm.segEls.length > desiredSegs) {
+            const popped = arm.segEls.pop();
+            if (popped && popped.isConnected) popped.remove();
+          }
+
+          const dx = arm.curX - arm.x1;
+          const dy = arm.curY - arm.y1;
+          const ang = Math.atan2(dy, dx);
+          const len = Math.max(1, Math.hypot(dx, dy));
+          const perpX = -dy / len;
+          const perpY = dx / len;
+          const sz = Math.round(36 * layout.arenaScale);
+
+          for (let j = 0; j < arm.segEls.length; j++) {
+            const u = (j + 1) / (arm.segEls.length + 0.35);
+            const wave = Math.sin(gameTime * 4.5 + u * 8 + i * 2) * (stateLabel === 'holding' ? 6 : 12) * Math.sin(u * Math.PI);
+            const sx = arm.x1 + dx * u + perpX * wave;
+            const sy = arm.y1 + dy * u + perpY * wave;
+            const el = arm.segEls[j];
+            el.setAttribute('data-ws-wall-state', stateLabel);
+            el.style.transform =
+              'translate3d(' + (sx - sz * 0.5).toFixed(1) + 'px,' + (sy - sz * 0.5).toFixed(1) + 'px,0) rotate(' + ang.toFixed(3) + 'rad)';
+          }
+
+          wallsSummary.push({
+            id: arm.id,
+            role: 'bump-wall',
+            active: active,
+            state: stateLabel,
+            x1: Math.round(arm.x1),
+            y1: Math.round(arm.y1),
+            x2: Math.round(arm.curX),
+            y2: Math.round(arm.curY),
+            thickness: arm.thickness
+          });
+        }
+        window.__CALYX_BUMP_WALLS = wallsSummary;
+      }
+
       function triggerPattern(pat) {
         if (isBossDead) return;
+        clearVineWallArms();
         bossState = pat;
         stateTimer = 0;
         stateStage = 0;
@@ -749,8 +962,21 @@
           animBank = 'rootslam';
           setNarrative('"Prick thy heel upon the spire\'s garden!"', 'danger');
         } else if (pat === 'petal_storm') {
+          petalOrbitTier++;
+          petalOrbitRangeScale = Number(Math.min(2.6, 1 + (petalOrbitTier - 1) * 0.24).toFixed(3));
+          // Also expand ambient orbiting bone-leaf ring outward on each petal attack!
+          const maxOrbitCap = Math.min(vw, vh) * 0.44;
+          for (let i = 0; i < mimics.length; i++) {
+            if (mimics[i].isOrbit) {
+              mimics[i].orbitDist = Math.min(maxOrbitCap, mimics[i].orbitDist * 1.14);
+            }
+          }
           animBank = 'petalstorm';
           setNarrative('"Hrk… pollen scattereth like grey dust…"', 'danger');
+        } else if (pat === 'vine_wall') {
+          vineWallCycle = 0;
+          armVineWallCycle(0);
+          setNarrative('"My vines bind tighter than sworn iron."', 'danger');
         }
       }
 
@@ -880,36 +1106,132 @@
             animIdx = 0;
           }
         } else if (bossState === 'petal_storm') {
-          // Spinning full-bloom asciiFlowers rose calyx -> curved spiral razor bone-petals!
-          if (stateStage < 7 && stateTimer >= 10 + stateStage * 7) {
+          // 20% slower expanding-orbit Petal Storm: every attack expands orbit radius further!
+          if (stateStage < 7 && stateTimer >= 12 + stateStage * 9) {
             if (stateStage === 0) {
               playSfx('petal');
               flashAmt = Math.max(flashAmt, 0.30);
+              const c0 = getCrownPos();
+              addShockRing(c0.x, c0.y, (130 * petalOrbitRangeScale) * layout.arenaScale, '#ff6eb4');
             }
             const cPos = getCrownPos();
             const arms = Math.min(6, Math.max(3, Math.round(3.4 * ph.density)));
-            const baseRot = stateStage * 0.44;
+            const baseRot = stateStage * 0.46;
+            const startR = (42 + stateStage * 12) * petalOrbitRangeScale * layout.arenaScale;
+            const radialSpd = 2.05 * PETAL_SPEED_MULT * ph.speed * (0.85 + 0.18 * petalOrbitRangeScale) * layout.arenaScale;
+            const angSpd = 0.036 * PETAL_SPEED_MULT * (stateStage % 2 === 0 ? 1 : -1);
+            const maxR = Math.max(vw, vh) * Math.min(0.92, 0.38 + petalOrbitTier * 0.14);
             for (let a = 0; a < arms; a++) {
               const ang = baseRot + (a / arms) * Math.PI * 2;
-              const spd = 4.6 * ph.speed * layout.arenaScale;
-              spawnProjectile('petal_storm', cPos.x, cPos.y, Math.cos(ang) * spd, Math.sin(ang) * spd, {
-                spiralTurn: 0.028 * (stateStage % 2 === 0 ? 1 : -1),
-                spin: 0.18,
-                life: 215
+              const sx = cPos.x + Math.cos(ang) * startR;
+              const sy = cPos.y + Math.sin(ang) * startR;
+              spawnProjectile('petal_storm', sx, sy, Math.cos(ang) * radialSpd, Math.sin(ang) * radialSpd, {
+                isPetalOrbit: true,
+                orbitCx: cPos.x,
+                orbitCy: cPos.y,
+                orbitR: startR,
+                maxOrbitR: maxR,
+                orbitRadialSpeed: radialSpd,
+                orbitAng: ang,
+                orbitAngSpeed: angSpd,
+                spin: 0.14,
+                life: Math.round(245 * (0.88 + 0.18 * petalOrbitRangeScale))
               });
               recordOrigin('crown', true);
             }
             stateStage++;
           }
-          if (stateTimer >= 72) {
+          if (stateTimer >= 86) {
             bossState = 'idle';
             animBank = 'idle';
             animIdx = 0;
+          }
+        } else if (bossState === 'vine_wall') {
+          // Kraken-style Stretched Briar-Root Bump Wall -> LONG HOLD + Spore Cloud -> Retract -> Repeat (2 Cycles!)
+          vineWallPhaseTimer += step;
+          if (vineWallPhase === 'windup') {
+            syncVineWallSegments('windup');
+            if (vineWallPhaseTimer >= 24) {
+              vineWallPhase = 'extending';
+              vineWallPhaseTimer = 0;
+              playSfx('whip');
+            }
+          } else if (vineWallPhase === 'extending') {
+            const p = clamp(vineWallPhaseTimer / 22, 0, 1);
+            const eased = 1 - Math.pow(1 - p, 3);
+            for (let i = 0; i < vineWallArms.length; i++) vineWallArms[i].extT = eased;
+            syncVineWallSegments('extending');
+            if (p >= 1) {
+              vineWallPhase = 'holding';
+              vineWallPhaseTimer = 0;
+              vineWallSporeWave = 0;
+              animBank = 'spore';
+              animIdx = 0;
+              playSfx('slam');
+              screenShake = Math.max(screenShake, 15);
+              peakScreenShake = Math.max(peakScreenShake, screenShake);
+              flashAmt = Math.max(flashAmt, 0.30);
+              for (let i = 0; i < vineWallArms.length; i++) {
+                addShockRing(vineWallArms[i].tx, vineWallArms[i].ty, 96 * layout.arenaScale, '#33ff66');
+              }
+              setNarrative('"Tarry a breath, and take root among the pipes."', 'danger');
+            }
+          } else if (vineWallPhase === 'holding') {
+            // Keep both briar-root bump walls stretched for a long time while firing Spore Cloud!
+            for (let i = 0; i < vineWallArms.length; i++) vineWallArms[i].extT = 1;
+            syncVineWallSegments('holding');
+
+            if (vineWallSporeWave < 3 && vineWallPhaseTimer >= 18 + vineWallSporeWave * 44) {
+              playSfx('spore');
+              const mPos = getMouthPos();
+              addShockRing(mPos.x, mPos.y, 130 * layout.arenaScale, '#33ff66');
+              const count = Math.max(3, Math.round(4 * ph.density));
+              const baseAng = Math.atan2(player.y - mPos.y, player.x - mPos.x);
+              for (let k = 0; k < count; k++) {
+                const spread = (k - (count - 1) / 2) * 0.44 + (vineWallSporeWave - 1) * 0.14;
+                const spd = (3.2 + (k % 2) * 0.9) * ph.speed * layout.arenaScale;
+                spawnProjectile('spore_cloud', mPos.x, mPos.y, Math.cos(baseAng + spread) * spd, Math.sin(baseAng + spread) * spd, {
+                  friction: 0.985,
+                  homing: 175,
+                  spin: 0.05,
+                  life: 260
+                });
+                recordOrigin('mouth', true);
+              }
+              vineWallSporeWave++;
+            }
+
+            if (vineWallPhaseTimer >= VINE_WALL_HOLD_STEPS) {
+              vineWallPhase = 'retracting';
+              vineWallPhaseTimer = 0;
+              animBank = 'vinewhip';
+              animIdx = 8;
+              playSfx('whip');
+            }
+          } else if (vineWallPhase === 'retracting') {
+            const p = clamp(vineWallPhaseTimer / 32, 0, 1);
+            const eased = 1 - p * p;
+            for (let i = 0; i < vineWallArms.length; i++) vineWallArms[i].extT = eased;
+            syncVineWallSegments('retracting');
+            if (p >= 1) {
+              clearVineWallArms();
+              if (vineWallCycle === 0) {
+                // Repeat a second time re-targeting the player's new position!
+                vineWallCycle = 1;
+                armVineWallCycle(1);
+                setNarrative('"My vines bind tighter than sworn iron."', 'danger');
+              } else {
+                bossState = 'idle';
+                animBank = 'idle';
+                animIdx = 0;
+              }
+            }
           }
         }
       }
 
       function clearAllEntities() {
+        clearVineWallArms();
         for (let i = 0; i < mimics.length; i++) {
           if (mimics[i].el && mimics[i].el.isConnected) mimics[i].el.remove();
         }
@@ -931,6 +1253,9 @@
         animIdx = 0;
         stateTimer = 0;
         stateStage = 0;
+        petalOrbitTier = 0;
+        petalOrbitRangeScale = 1.0;
+        vineWallCycle = 0;
         nextAttackTime = 2.0;
         screenShake = 0;
         flashAmt = 0;
@@ -1036,6 +1361,97 @@
           fxCtx.stroke();
           fxCtx.restore();
           if (r.life <= 0) whipRibbons.splice(i, 1);
+        }
+
+        // Kraken-Style Stretched Briar-Root Bump Walls (Pure ASCII Ribbon + Corridor Telegraph)
+        if (vineWallArms.length > 0) {
+          fxCtx.save();
+          for (let i = 0; i < vineWallArms.length; i++) {
+            const arm = vineWallArms[i];
+            if (vineWallPhase === 'windup') {
+              // Locked corridor lane telegraph showing exact bump-wall placement before extension
+              const p = clamp(vineWallPhaseTimer / 24, 0, 1);
+              fxCtx.save();
+              fxCtx.strokeStyle = 'rgba(51, 255, 102, ' + (0.35 + p * 0.55).toFixed(3) + ')';
+              fxCtx.lineWidth = arm.thickness * 0.65;
+              fxCtx.setLineDash([14, 10]);
+              fxCtx.beginPath();
+              fxCtx.moveTo(arm.x1, arm.y1);
+              fxCtx.lineTo(arm.tx, arm.ty);
+              fxCtx.stroke();
+              fxCtx.setLineDash([]);
+              fxCtx.strokeStyle = 'rgba(255, 110, 180, 0.92)';
+              fxCtx.lineWidth = 3;
+              fxCtx.beginPath();
+              fxCtx.moveTo(arm.x1, arm.y1);
+              fxCtx.lineTo(arm.x1 + (arm.tx - arm.x1) * p, arm.y1 + (arm.ty - arm.y1) * p);
+              fxCtx.stroke();
+              fxCtx.restore();
+            } else if (arm.extT > 0.04) {
+              const dx = arm.curX - arm.x1;
+              const dy = arm.curY - arm.y1;
+              const len = Math.max(10, Math.hypot(dx, dy));
+              const ang = Math.atan2(dy, dx);
+              const perpX = -dy / len;
+              const perpY = dx / len;
+
+              // Outer glowing bump-wall barrier aura
+              fxCtx.strokeStyle = vineWallPhase === 'holding' ? 'rgba(51, 255, 102, 0.24)' : 'rgba(255, 110, 180, 0.26)';
+              fxCtx.lineWidth = arm.thickness * 1.05;
+              fxCtx.lineCap = 'round';
+              fxCtx.beginPath();
+              fxCtx.moveTo(arm.x1, arm.y1);
+              fxCtx.lineTo(arm.curX, arm.curY);
+              fxCtx.stroke();
+
+              // Core braided thorny emerald-bone vine spine
+              fxCtx.strokeStyle = '#1f6132';
+              fxCtx.lineWidth = Math.max(8, arm.thickness * 0.42);
+              fxCtx.beginPath();
+              fxCtx.moveTo(arm.x1, arm.y1);
+              fxCtx.lineTo(arm.curX, arm.curY);
+              fxCtx.stroke();
+
+              // Pure ASCII thorny vine + bone-rib glyphs along the stretched bump wall
+              const glyphStep = Math.max(12, Math.round(13 * layout.arenaScale));
+              const count = Math.max(4, Math.floor(len / glyphStep));
+              fxCtx.font = '700 ' + Math.round(12 * layout.arenaScale) + 'px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+              fxCtx.textAlign = 'center';
+              fxCtx.textBaseline = 'middle';
+              const asciiVineChars = ['=', '#', '~', '=', '%', '#', '='];
+              for (let k = 0; k <= count; k++) {
+                const u = k / count;
+                const swayAmt = Math.sin(gameTime * 4.5 + u * 8 + i * 2) * (vineWallPhase === 'holding' ? 5 : 10) * Math.sin(u * Math.PI);
+                const gx = arm.x1 + dx * u + perpX * swayAmt;
+                const gy = arm.y1 + dy * u + perpY * swayAmt;
+                fxCtx.fillStyle = k % 3 === 0 ? '#f7f2e6' : k % 2 === 0 ? '#33ff66' : '#ff6eb4';
+                fxCtx.fillText(asciiVineChars[k % asciiVineChars.length], gx, gy);
+                if (k > 0 && k < count && k % 2 === 0) {
+                  const sgn = k % 4 === 0 ? 1 : -1;
+                  fxCtx.fillStyle = '#d9d0be';
+                  fxCtx.fillText('^', gx + perpX * sgn * 11, gy + perpY * sgn * 11);
+                }
+              }
+
+              // Barbed ivory bone-scythe anchor pinned at the tip of the stretched wall
+              fxCtx.save();
+              fxCtx.translate(arm.curX, arm.curY);
+              fxCtx.rotate(ang);
+              fxCtx.fillStyle = '#f7f2e6';
+              fxCtx.beginPath();
+              fxCtx.moveTo(18, 0);
+              fxCtx.lineTo(-10, -13);
+              fxCtx.lineTo(-4, 0);
+              fxCtx.lineTo(-10, 13);
+              fxCtx.closePath();
+              fxCtx.fill();
+              fxCtx.strokeStyle = '#ff3d8e';
+              fxCtx.lineWidth = 2;
+              fxCtx.stroke();
+              fxCtx.restore();
+            }
+          }
+          fxCtx.restore();
         }
 
         // Expanding bioluminescent shock rings
@@ -1173,41 +1589,52 @@
 
           m.age += step;
           m.scale += (m.targetScale - m.scale) * Math.min(1, 0.22 * step);
-          if (m.friction !== 1) {
-            const f = Math.pow(m.friction, step);
-            m.vx *= f; m.vy *= f;
-          }
-          if (m.gravity) m.vy += m.gravity * step;
 
-          if (m.homing > 0 && m.age > 12) {
-            m.homing -= step;
-            const a = Math.atan2(playerNow.y - m.y, playerNow.x - m.x);
-            m.vx += Math.cos(a) * 0.18 * step;
-            m.vy += Math.sin(a) * 0.18 * step;
-            const maxS = 6.8 * layout.arenaScale;
-            const mag = Math.hypot(m.vx, m.vy);
-            if (mag > maxS) { m.vx = (m.vx / mag) * maxS; m.vy = (m.vy / mag) * maxS; }
-          }
+          if (m.isPetalOrbit) {
+            // 20% slower expanding spiral orbit around the Calyx crown
+            m.orbitR = Math.min(m.maxOrbitR, m.orbitR + m.orbitRadialSpeed * step);
+            const radiusDamp = Math.max(0.45, Math.min(1.15, 130 / Math.max(60, m.orbitR)));
+            m.orbitAng += m.orbitAngSpeed * radiusDamp * step;
+            m.x = m.orbitCx + Math.cos(m.orbitAng) * m.orbitR;
+            m.y = m.orbitCy + Math.sin(m.orbitAng) * m.orbitR * 0.86;
+            m.angle = m.orbitAng + Math.PI * 0.5;
+          } else {
+            if (m.friction !== 1) {
+              const f = Math.pow(m.friction, step);
+              m.vx *= f; m.vy *= f;
+            }
+            if (m.gravity) m.vy += m.gravity * step;
 
-          if (m.spiralTurn) {
-            const rot = m.spiralTurn * step;
-            const cs = Math.cos(rot), sn = Math.sin(rot);
-            const nvx = m.vx * cs - m.vy * sn;
-            const nvy = m.vx * sn + m.vy * cs;
-            m.vx = nvx; m.vy = nvy;
-          }
+            if (m.homing > 0 && m.age > 12) {
+              m.homing -= step;
+              const a = Math.atan2(playerNow.y - m.y, playerNow.x - m.x);
+              m.vx += Math.cos(a) * 0.18 * step;
+              m.vy += Math.sin(a) * 0.18 * step;
+              const maxS = 6.8 * layout.arenaScale;
+              const mag = Math.hypot(m.vx, m.vy);
+              if (mag > maxS) { m.vx = (m.vx / mag) * maxS; m.vy = (m.vy / mag) * maxS; }
+            }
 
-          m.x += m.vx * step;
-          m.y += m.vy * step;
-          if (m.spin) m.angle += m.spin * step;
-          else m.angle = Math.atan2(m.vy, m.vx) + (m.kind === 'root_burst' ? Math.PI * 0.5 : 0);
+            if (m.spiralTurn) {
+              const rot = m.spiralTurn * step;
+              const cs = Math.cos(rot), sn = Math.sin(rot);
+              const nvx = m.vx * cs - m.vy * sn;
+              const nvy = m.vx * sn + m.vy * cs;
+              m.vx = nvx; m.vy = nvy;
+            }
+
+            m.x += m.vx * step;
+            m.y += m.vy * step;
+            if (m.spin) m.angle += m.spin * step;
+            else m.angle = Math.atan2(m.vy, m.vx) + (m.kind === 'root_burst' ? Math.PI * 0.5 : 0);
+          }
 
           if (m.life < 24) m.el.style.opacity = Math.max(0, m.life / 24).toFixed(3);
           m.el.style.transform =
             'translate3d(' + (m.x - m.w * 0.5).toFixed(1) + 'px,' + (m.y - m.h * 0.5).toFixed(1) + 'px,0) scale(' + m.scale.toFixed(3) + ') rotate(' + m.angle.toFixed(3) + 'rad)';
 
           m.life -= step;
-          if (m.life <= 0 || m.x < -180 || m.x > vw + 180 || m.y < -180 || m.y > vh + 180) {
+          if (m.life <= 0 || m.x < -220 || m.x > vw + 220 || m.y < -220 || m.y > vh + 220) {
             if (m.el && m.el.isConnected) m.el.remove();
             mimics.splice(i, 1);
           }
@@ -1225,6 +1652,7 @@
         else if (msg.cmd === 'VINE_SLASH') { if (isBossDead) resetEncounter(); triggerPattern('vine_slash'); }
         else if (msg.cmd === 'ROOT_BURST') { if (isBossDead) resetEncounter(); triggerPattern('root_burst'); }
         else if (msg.cmd === 'PETAL_STORM') { if (isBossDead) resetEncounter(); triggerPattern('petal_storm'); }
+        else if (msg.cmd === 'VINE_WALL') { if (isBossDead) resetEncounter(); triggerPattern('vine_wall'); }
       });
 
       window.__bossArenaDebug = {
@@ -1237,6 +1665,8 @@
         },
         getState: function () {
           const ph = getActivePhase();
+          let bumpSegCount = 0;
+          for (let i = 0; i < vineWallArms.length; i++) bumpSegCount += vineWallArms[i].segEls.length;
           return {
             bossState: bossState,
             animBank: animBank,
@@ -1252,6 +1682,14 @@
             telegraphCount: telegraphs.length,
             whipRibbonCount: whipRibbons.length,
             shockRingCount: shockRings.length,
+            petalSpeedMult: PETAL_SPEED_MULT,
+            petalOrbitTier: petalOrbitTier,
+            petalOrbitRangeScale: petalOrbitRangeScale,
+            vineWallPhase: vineWallPhase,
+            vineWallCycle: vineWallCycle,
+            bumpWallCount: window.__CALYX_BUMP_WALLS.length,
+            bumpWallSegCount: bumpSegCount,
+            bumpWalls: window.__CALYX_BUMP_WALLS,
             screenShake: Number(screenShake.toFixed(2)),
             peakScreenShake: Number(peakScreenShake.toFixed(2)),
             lastSpawnOrigin: lastSpawnOrigin,

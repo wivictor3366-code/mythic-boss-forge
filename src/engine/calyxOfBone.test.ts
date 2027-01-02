@@ -124,4 +124,18 @@ test('baked Calyx_of_Bone.html contains 5 banks, Thorn Garden lore, and valid JS
     checked++;
   }
   assert.ok(checked >= 3, `expected >= 3 executable scripts, got ${checked}`);
+
+  // Petal Storm: 20% slower speed multiplier + expanding orbit range per cast
+  assert.ok(html.includes('PETAL_SPEED_MULT = 0.80'), 'petal storm must run 20% slower (0.80)');
+  assert.ok(html.includes('petalOrbitTier') && html.includes('petalOrbitRangeScale'), 'petal storm orbit range expands per cast');
+
+  // Kraken-style Vine Bump Wall + explicit bump wall notes for other agents
+  assert.ok(html.includes('NOTE FOR OTHER AGENTS — BUMP WALL MECHANIC'), 'explicit bump wall agent note present');
+  assert.ok(html.includes('data-ws-bump-wall'), 'bump wall DOM attribute present');
+  assert.ok(html.includes('data-ws-wall-role'), 'bump wall role attribute present');
+  assert.ok(html.includes('window.__CALYX_BUMP_WALLS'), 'global bump wall geometry hook present');
+  assert.ok(html.includes('VINE_WALL_HOLD_STEPS = 150'), 'long stretched hold duration present');
+  assert.ok(html.includes("msg.cmd === 'VINE_WALL'"), 'Studio bridge handles VINE_WALL');
+  assert.ok(html.includes('vineWallCycle === 0'), '2-cycle stretch -> spore -> retract -> repeat present');
 });
+
