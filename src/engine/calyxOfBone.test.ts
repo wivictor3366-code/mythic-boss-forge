@@ -130,6 +130,10 @@ test('baked Calyx_of_Bone.html contains 5 banks, Thorn Garden lore, and valid JS
   assert.ok(html.includes('petalOrbitTier') && html.includes('petalOrbitRangeScale'), 'petal storm orbit range expands per cast');
 
   // Kraken-style Vine Bump Wall + explicit bump wall notes for other agents
+  assert.equal(data.banks.armlessSpore.length, 12, 'armlessSpore bank baked so stretched arms replace stub arms cleanly');
+  assert.ok(Array.isArray(data.banks.idle[0].shoulderL) && Array.isArray(data.banks.idle[0].shoulderR), 'shoulder anchors exported');
+  assert.ok(html.includes('id="vine-arms-canvas"'), 'dedicated live rigged ASCII vine-arms canvas present');
+  assert.ok(html.includes('computeRiggedVineArmCurve') && html.includes('renderLiveRiggedVineArms'), 'exact drawBriarWhip rigged arm rasterizer wired');
   assert.ok(html.includes('NOTE FOR OTHER AGENTS — BUMP WALL MECHANIC'), 'explicit bump wall agent note present');
   assert.ok(html.includes('data-ws-bump-wall'), 'bump wall DOM attribute present');
   assert.ok(html.includes('data-ws-wall-role'), 'bump wall role attribute present');

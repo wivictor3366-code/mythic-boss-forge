@@ -38,6 +38,8 @@ export interface CalyxPose {
   rootShock: number;
   /** ASCII swirling razor petal vortex around crown (0..1) */
   petalVortex: number;
+  /** When true, omits baked foreground briar-bone arms so live stretched rigged arms replace them seamlessly */
+  hideBriarArms?: boolean;
 }
 
 export interface CompactCalyxFrame {
@@ -49,6 +51,10 @@ export interface CompactCalyxFrame {
   mouth: [number, number];
   /** Normalized crown floral center [nx, ny] */
   crown: [number, number];
+  /** Normalized left briar arm shoulder root [nx, ny] */
+  shoulderL: [number, number];
+  /** Normalized right briar arm shoulder root [nx, ny] */
+  shoulderR: [number, number];
   /** Normalized left briar whip tip [nx, ny] */
   vineL: [number, number];
   /** Normalized right briar whip tip [nx, ny] */
@@ -66,6 +72,8 @@ export interface CalyxRenderedGrid {
   paletteCodes: Uint8Array;
   mouth: [number, number];
   crown: [number, number];
+  shoulderL: [number, number];
+  shoulderR: [number, number];
   vineL: [number, number];
   vineR: [number, number];
   roots: [number, number];
@@ -81,6 +89,7 @@ export interface CalyxBanks {
   vinewhip: CompactCalyxFrame[];
   rootslam: CompactCalyxFrame[];
   petalstorm: CompactCalyxFrame[];
+  armlessSpore: CompactCalyxFrame[];
 }
 
 export const CALYX_COLS = 188;
@@ -1257,10 +1266,12 @@ export function renderCalyxFrame(pose: CalyxPose): CalyxRenderedGrid {
   // =========================================================================
   // 7. TWIN FOREGROUND ARTICULATED BRIAR-BONE WHIP VINES (Delayed-Gratification Lag)
   // =========================================================================
+  const shoulderLPos: [number, number] = [spinePts[4][0] - 0.16, spinePts[4][1] + 0.02];
+  const shoulderRPos: [number, number] = [spinePts[4][0] + 0.16, spinePts[4][1] + 0.02];
+
   const drawBriarWhip = (side: -1 | 1): [number, number] => {
-    const shoulder = spinePts[4];
-    const bx = shoulder[0] + side * 0.16;
-    const by = shoulder[1] + 0.02;
+    const bx = side < 0 ? shoulderLPos[0] : shoulderRPos[0];
+    const by = side < 0 ? shoulderLPos[1] : shoulderRPos[1];
 
     const swing = pose.whipSwing;
     const lag = pose.whipLag;
@@ -1284,16 +1295,19 @@ export function renderCalyxFrame(pose: CalyxPose): CalyxRenderedGrid {
       tipX,
       tipY,
     ];
-    ras.drawBezierStem(pts, 0.032, 0.011, 8.6, 'vine', 14, 6);
-    // Razor curved ivory bone-scythe blade at each whip tip!
     const tipAng = bezAng(pts[0], pts[1], pts[2], pts[3], pts[4], pts[5], pts[6], pts[7], 1);
     const scytheX = clamp(tipX + Math.cos(tipAng + side * 0.32) * 0.115, -1.18, 1.18);
     const scytheY = clamp(tipY + Math.sin(tipAng + side * 0.32) * 0.115, -0.76, 0.75);
-    ras.fillCapsule(tipX, tipY, scytheX, scytheY, 0.022, 0.005, 8.85, 'bone', 0.25);
 
-    // Dodge glint star during coiled anticipation
-    if (pose.tremble > 0.35) {
-      ras.fillDisk(scytheX, scytheY, 0.032 * pose.tremble, 9.2, 15, 13, '@', '*');
+    if (!pose.hideBriarArms) {
+      ras.drawBezierStem(pts, 0.032, 0.011, 8.6, 'vine', 14, 6);
+      // Razor curved ivory bone-scythe blade at each whip tip!
+      ras.fillCapsule(tipX, tipY, scytheX, scytheY, 0.022, 0.005, 8.85, 'bone', 0.25);
+
+      // Dodge glint star during coiled anticipation
+      if (pose.tremble > 0.35) {
+        ras.fillDisk(scytheX, scytheY, 0.032 * pose.tremble, 9.2, 15, 13, '@', '*');
+      }
     }
     return [scytheX, scytheY];
   };
@@ -1385,6 +1399,8 @@ export function renderCalyxFrame(pose: CalyxPose): CalyxRenderedGrid {
     paletteCodes: ras.inkBuf,
     mouth: worldToNorm(mouthWX, mouthWY),
     crown: worldToNorm(crownX, crownY),
+    shoulderL: worldToNorm(shoulderLPos[0], shoulderLPos[1]),
+    shoulderR: worldToNorm(shoulderRPos[0], shoulderRPos[1]),
     vineL: worldToNorm(vineLX, vineLY),
     vineR: worldToNorm(vineRX, vineRY),
     roots: worldToNorm(rootAnchorX, 0.72),
@@ -1427,6 +1443,8 @@ function compactFrame(grid: CalyxRenderedGrid): CompactCalyxFrame {
     r: rows,
     mouth: grid.mouth,
     crown: grid.crown,
+    shoulderL: grid.shoulderL,
+    shoulderR: grid.shoulderR,
     vineL: grid.vineL,
     vineR: grid.vineR,
     roots: grid.roots,
@@ -1625,6 +1643,7 @@ export function buildAllCalyxBanks(): CalyxBanks {
     vinewhip: bake(18, poseForVineWhip, false),
     rootslam: bake(16, poseForRootSlam, false),
     petalstorm: bake(16, poseForPetalStorm, true),
+    armlessSpore: bake(12, (p) => ({ ...poseForSpore(p), hideBriarArms: true }), true),
   };
 }
 
@@ -1656,11 +1675,12 @@ export function generateCalyxOfBoneTxt48(frameCount = 48): string {
 
 /**
  * Generates the standalone playable `Calyx_of_Bone.html` encounter file:
- * - Instant-loading baked 16-ink Skeleton-Bone-Flower ASCII canvas (82 frames, 5 banks)
+ * - Instant-loading baked 16-ink Skeleton-Bone-Flower ASCII canvas (94 frames, 6 banks incl. armlessSpore)
  * - Seamless elliptical bioluminescent aura (pink/emerald, zero rectangular clipping)
  * - Pure canvas-baked botanical-bone projectile sprites (zero raw emojis, zero external 404s)
- * - All 4 iconic Thorn Garden attacks reworked with delayed gratification, locked telegraphs,
- *   whip ribbon trails, seismic screenshakes, and 5-phase slow-to-frenzied escalation
+ * - All 5 reworked Thorn Garden attacks with delayed gratification, locked telegraphs,
+ *   whip ribbon trails, seismic screenshakes, slower expanding-orbit Petal Storm,
+ *   and live rigged ASCII stretched Briar-Bone Vine Bump Walls
  * - Exact Thorn Garden lore quotes, orbiting bone-leaves that release on engagement,
  *   WPBossTime (with setPaused), Purgatory window.game/MIMIC_CORE/ws-shattered sync,
  *   BOSS_ARENA_CMD Studio bridge, and __bossArenaDebug.
@@ -1672,6 +1692,8 @@ export function generateCalyxOfBoneBossHtml(): string {
     rows: CALYX_ROWS,
     inks: CALYX_INKS,
     banks,
+    worldSpanX: WORLD_SPAN_X,
+    worldSpanY: WORLD_SPAN_Y,
     monoW: MONO_WIDTH_RATIO,
     monoH: MONO_LINE_HEIGHT_RATIO,
   });
@@ -1717,6 +1739,15 @@ export function generateCalyxOfBoneBossHtml(): string {
       pointer-events: auto;
       background: transparent;
       will-change: transform, left, top;
+    }
+
+    #vine-arms-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 14;
+      pointer-events: none;
     }
 
     #flash-overlay {
@@ -1806,6 +1837,7 @@ export function generateCalyxOfBoneBossHtml(): string {
 <body>
   <canvas id="arena-fx"></canvas>
   <canvas id="boss-canvas" data-ws-mimic-boss="true"></canvas>
+  <canvas id="vine-arms-canvas"></canvas>
   <div id="flash-overlay"></div>
   <div class="vignette"></div>
 
@@ -1905,12 +1937,18 @@ export function generateCalyxOfBoneBossHtml(): string {
       const ctx = canvas.getContext('2d');
       const fxCanvas = document.getElementById('arena-fx');
       const fxCtx = fxCanvas.getContext('2d');
+      const vineCanvas = document.getElementById('vine-arms-canvas');
+      const vineCtx = vineCanvas.getContext('2d');
       const narrEl = document.getElementById('narrative');
       const progBar = document.getElementById('progress-bar-fill');
 
       const COLS = DATA.cols;
       const ROWS = DATA.rows;
       const INKS = DATA.inks;
+      const WORLD_SPAN_X = DATA.worldSpanX || 2.54;
+      const WORLD_SPAN_Y = DATA.worldSpanY || 1.72;
+      const FLOWERS_RAMP = ' .:-=+*cxoaX#%&@';
+      const BONE_RAMP = ' .,:;-~=+*oO0HNM#@';
       const CELL_W = 5.4;
       const CELL_H = 9.4;
       const BASE_W = Math.ceil(COLS * CELL_W);
@@ -1922,6 +1960,8 @@ export function generateCalyxOfBoneBossHtml(): string {
       let vh = window.innerHeight;
       let bossX = vw * 0.5;
       let bossY = vh * 0.54;
+      let curShakeX = 0;
+      let curShakeY = 0;
       let mouseX = vw * 0.5;
       let mouseY = vh * 0.34;
 
@@ -1932,6 +1972,8 @@ export function generateCalyxOfBoneBossHtml(): string {
         vh = window.innerHeight;
         fxCanvas.width = vw;
         fxCanvas.height = vh;
+        vineCanvas.width = vw;
+        vineCanvas.height = vh;
         const maxW = vw * 0.64;
         const maxH = vh * 0.78;
         const scale = Math.min(maxW / BASE_W, maxH / BASE_H, 1.05);
@@ -2201,34 +2243,10 @@ export function generateCalyxOfBoneBossHtml(): string {
           o.restore();
         }, 64, 64);
 
-        // 6: Attached Briar-Root Bump Wall Segment Node (data-ws-mimic + data-ws-bump-wall)
+        // 6: Attached Briar-Root Bump Wall Hitbox Node (transparent so the live rigged ASCII arm art shines cleanly!)
         spriteCache.vineWallNode = makeSprite(function (o, s) {
-          const c = s / 2;
-          o.save(); o.translate(c, c);
-          // Outer bioluminescent emerald barrier halo
-          const g = o.createRadialGradient(0, 0, 4, 0, 0, 26);
-          g.addColorStop(0, 'rgba(51, 255, 102, 0.78)');
-          g.addColorStop(0.58, 'rgba(31, 97, 50, 0.45)');
-          g.addColorStop(1, 'rgba(19, 53, 29, 0)');
-          o.fillStyle = g;
-          o.beginPath(); o.arc(0, 0, 26, 0, Math.PI * 2); o.fill();
-          // Braided thorny vine core
-          o.fillStyle = '#1f6132';
-          o.beginPath(); o.arc(0, 0, 14, 0, Math.PI * 2); o.fill();
-          o.strokeStyle = '#33ff66';
-          o.lineWidth = 2.4;
-          o.stroke();
-          // Twin bleached bone-thorn spurs
-          o.fillStyle = '#f7f2e6';
-          o.beginPath();
-          o.moveTo(-4, -12); o.lineTo(0, -24); o.lineTo(4, -12);
-          o.moveTo(-4, 12); o.lineTo(0, 24); o.lineTo(4, 12);
-          o.fill();
-          // Crimson blossom knot center
-          o.fillStyle = '#ff3d8e';
-          o.beginPath(); o.arc(0, 0, 5.2, 0, Math.PI * 2); o.fill();
-          o.restore();
-        }, 56, 56);
+          o.clearRect(0, 0, s, s);
+        }, 36, 36);
       })();
 
       // Exact lore phases from Thorn_Garden_213afdab.html (5 calm-to-frenzied pacing tiers)
@@ -2351,6 +2369,8 @@ export function generateCalyxOfBoneBossHtml(): string {
 
       function getMouthPos() { return getAnchorWorld(getCurrentEntry().frame.mouth); }
       function getCrownPos() { return getAnchorWorld(getCurrentEntry().frame.crown); }
+      function getShoulderLPos() { return getAnchorWorld(getCurrentEntry().frame.shoulderL); }
+      function getShoulderRPos() { return getAnchorWorld(getCurrentEntry().frame.shoulderR); }
       function getVineLPos() { return getAnchorWorld(getCurrentEntry().frame.vineL); }
       function getVineRPos() { return getAnchorWorld(getCurrentEntry().frame.vineR); }
       function getRootsPos() { return getAnchorWorld(getCurrentEntry().frame.roots); }
@@ -2491,6 +2511,300 @@ export function generateCalyxOfBoneBossHtml(): string {
         vineWallPhaseTimer = 0;
         vineWallSporeWave = 0;
         window.__CALYX_BUMP_WALLS = [];
+        if (vineCtx) vineCtx.clearRect(0, 0, vw, vh);
+      }
+
+      // Exact math helpers matching calyxOfBoneGenerator.ts drawBriarWhip / drawBezierStem / fillCapsule!
+      function lerpNum(a, b, t) { return a + (b - a) * t; }
+      function smoothstepNum(e0, e1, x) {
+        const t = clamp((x - e0) / Math.max(1e-6, e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+      function bezPtLive(p0x, p0y, p1x, p1y, p2x, p2y, p3x, p3y, t) {
+        const u = 1 - t;
+        const uu = u * u;
+        const tt = t * t;
+        return [
+          uu * u * p0x + 3 * uu * t * p1x + 3 * u * tt * p2x + tt * t * p3x,
+          uu * u * p0y + 3 * uu * t * p1y + 3 * u * tt * p2y + tt * t * p3y
+        ];
+      }
+      function bezAngLive(p0x, p0y, p1x, p1y, p2x, p2y, p3x, p3y, t) {
+        const u = 1 - t;
+        const dx = 3 * u * u * (p1x - p0x) + 6 * u * t * (p2x - p1x) + 3 * t * t * (p3x - p2x);
+        const dy = 3 * u * u * (p1y - p0y) + 6 * u * t * (p2y - p1y) + 3 * t * t * (p3y - p2y);
+        return Math.atan2(dy, dx);
+      }
+      function shimmerIdxLive(col, row, flick, val, rampLen) {
+        let h = Math.imul((col + 256) * 374761393 + (row + 256) * 668265263, 1274126177);
+        h = (h ^ (h >>> 13)) >>> 0;
+        const jitter = ((h % 100) / 100 - 0.5) * 0.06 * Math.sin(flick + col * 0.35 + row * 0.5);
+        return clamp(Math.round((val + jitter) * (rampLen - 1)), 1, rampLen - 1);
+      }
+      function bossWorldToScreen(wx, wy) {
+        const left = bossX + curShakeX - layout.dispW * 0.5;
+        const top = bossY + curShakeY - layout.dispH * 0.5;
+        return {
+          x: left + (wx / WORLD_SPAN_X + 0.5) * layout.dispW,
+          y: top + (wy / WORLD_SPAN_Y + 0.5) * layout.dispH
+        };
+      }
+      function screenToBossWorld(sx, sy) {
+        const left = bossX + curShakeX - layout.dispW * 0.5;
+        const top = bossY + curShakeY - layout.dispH * 0.5;
+        return {
+          wx: ((sx - left) / Math.max(1, layout.dispW) - 0.5) * WORLD_SPAN_X,
+          wy: ((sy - top) / Math.max(1, layout.dispH) - 0.5) * WORLD_SPAN_Y
+        };
+      }
+      function normToBossWorld(normPt) {
+        return {
+          wx: (normPt[0] - 0.5) * WORLD_SPAN_X,
+          wy: (normPt[1] - 0.5) * WORLD_SPAN_Y
+        };
+      }
+
+      /**
+       * Computes the exact live cubic Bezier of one of Calyx's ACTUAL briar-bone arms
+       * from its shoulder root (shoulderL / shoulderR) out to its current stretched reach!
+       * Uses the exact geometry & control-point math of drawBriarWhip().
+       */
+      function computeRiggedVineArmCurve(arm) {
+        const frame = getCurrentEntry().frame;
+        const shoulderNorm = arm.side < 0 ? frame.shoulderL : frame.shoulderR;
+        const shW = normToBossWorld(shoulderNorm);
+        const bx = shW.wx;
+        const by = shW.wy;
+        const side = arm.side;
+
+        // 1) Coiled/resting curve using the exact drawBriarWhip formula
+        let coilAmt = 0;
+        let tremble = 0;
+        if (vineWallPhase === 'windup') {
+          const p = clamp(vineWallPhaseTimer / 24, 0, 1);
+          coilAmt = smoothstepNum(0, 1, p);
+          tremble = smoothstepNum(0.32, 1, p);
+        } else if (vineWallPhase === 'extending') {
+          coilAmt = Math.max(0, 1 - arm.extT * 2.5);
+        }
+        const swing = -0.92 * coilAmt;
+        const lag = -0.72 * coilAmt;
+        const restExt = 0.62 + Math.abs(swing) * 0.34;
+        const restAng = side > 0 ? 0.18 - swing * 0.82 : Math.PI - 0.18 + swing * 0.82;
+
+        const rP1x = bx + Math.cos(restAng + side * 0.35) * (restExt * 0.42);
+        const rP1y = by + Math.sin(restAng + side * 0.35) * (restExt * 0.42) - 0.08 * Math.abs(swing);
+        const rP2x = bx + Math.cos(restAng - side * 0.42 * (1 + lag * 0.5)) * (restExt * 0.78);
+        const rP2y = by + Math.sin(restAng - side * 0.42 * (1 + lag * 0.5)) * (restExt * 0.78) + lag * 0.16;
+        const rTipX = bx + Math.cos(restAng + side * lag * 0.48) * restExt;
+        const rTipY = by + Math.sin(restAng + side * lag * 0.48) * restExt + lag * 0.12;
+
+        // 2) Fully stretched reaching curve toward player target (arm.tx, arm.ty) in boss world coords
+        const tgtW = screenToBossWorld(arm.tx, arm.ty);
+        const extT = clamp(arm.extT, 0, 1);
+        const tipX = lerpNum(rTipX, tgtW.wx, extT);
+        const tipY = lerpNum(rTipY, tgtW.wy, extT);
+
+        const dx = tipX - bx;
+        const dy = tipY - by;
+        const reachLen = Math.max(0.2, Math.hypot(dx, dy));
+        const reachAng = Math.atan2(dy, dx);
+        const perpX = -Math.sin(reachAng);
+        const perpY = Math.cos(reachAng);
+
+        // Organic briar S-curve + living botanical breathing sway along stretched length
+        const bowScale = Math.min(0.26, reachLen * 0.12);
+        const holdBreath = Math.sin(gameTime * 3.1 + side * 1.5) * (vineWallPhase === 'holding' ? 0.055 : 0.11);
+        const sP1x = bx + dx * 0.34 + perpX * (side * bowScale * 0.92 + holdBreath);
+        const sP1y = by + dy * 0.34 + perpY * (side * bowScale * 0.92 + holdBreath);
+        const sP2x = bx + dx * 0.72 + perpX * (-side * bowScale * 0.78 - holdBreath * 0.85);
+        const sP2y = by + dy * 0.72 + perpY * (-side * bowScale * 0.78 - holdBreath * 0.85);
+
+        const p1x = lerpNum(rP1x, sP1x, smoothstepNum(0, 0.45, extT));
+        const p1y = lerpNum(rP1y, sP1y, smoothstepNum(0, 0.45, extT));
+        const p2x = lerpNum(rP2x, sP2x, smoothstepNum(0, 0.55, extT));
+        const p2y = lerpNum(rP2y, sP2y, smoothstepNum(0, 0.55, extT));
+
+        const pts = [bx, by, p1x, p1y, p2x, p2y, tipX, tipY];
+        const tipAng = bezAngLive(pts[0], pts[1], pts[2], pts[3], pts[4], pts[5], pts[6], pts[7], 1);
+        const scytheLen = 0.145;
+        const scytheX = tipX + Math.cos(tipAng + side * 0.32) * scytheLen;
+        const scytheY = tipY + Math.sin(tipAng + side * 0.32) * scytheLen;
+
+        return {
+          pts: pts,
+          bx: bx, by: by,
+          tipX: tipX, tipY: tipY,
+          scytheX: scytheX, scytheY: scytheY,
+          reachLen: reachLen,
+          tremble: tremble
+        };
+      }
+
+      /**
+       * Renders both live stretched actual briar-bone vine arms onto #vine-arms-canvas
+       * using the EXACT ASCII rasterizer (fillCapsule, drawBezierStem, thorns, ivory bone-scythe)
+       * on the exact same cell grid & 16-ink palette as #boss-canvas!
+       */
+      function renderLiveRiggedVineArms() {
+        if (!vineCtx) return;
+        vineCtx.clearRect(0, 0, vw, vh);
+        if (vineWallArms.length === 0) return;
+
+        const cw = layout.dispW / COLS;
+        const ch = layout.dispH / ROWS;
+        const originX = bossX + curShakeX - layout.dispW * 0.5;
+        const originY = bossY + curShakeY - layout.dispH * 0.5;
+        const minCol = Math.floor(-originX / cw) - 1;
+        const maxCol = Math.ceil((vw - originX) / cw) + 1;
+        const minRow = Math.floor(-originY / ch) - 1;
+        const maxRow = Math.ceil((vh - originY) / ch) + 1;
+        const flick = gameTime * 2.4;
+
+        // Sparse Z-buffered cell map for just the 2 stretched arms (~1,200-1,800 cells total!)
+        const cells = new Map();
+        function plotCell(col, row, z, charStr, ink) {
+          if (col < minCol || col > maxCol || row < minRow || row > maxRow) return;
+          const key = (row + 2048) * 8192 + (col + 2048);
+          const prev = cells.get(key);
+          if (!prev || z >= prev.z) {
+            cells.set(key, { col: col, row: row, z: z, ch: charStr, ink: ink });
+          }
+        }
+
+        function fillCapsuleLive(ax, ay, bx, by, r0, r1, zBase, material, extraBias) {
+          extraBias = extraBias || 0;
+          const rMax = Math.max(r0, r1) + 0.018;
+          const c0 = Math.max(minCol, Math.floor(((Math.min(ax, bx) - rMax) / WORLD_SPAN_X + 0.5) * COLS - 0.5));
+          const c1 = Math.min(maxCol, Math.ceil(((Math.max(ax, bx) + rMax) / WORLD_SPAN_X + 0.5) * COLS - 0.5));
+          const row0 = Math.max(minRow, Math.floor(((Math.min(ay, by) - rMax) / WORLD_SPAN_Y + 0.5) * ROWS - 0.5));
+          const row1 = Math.min(maxRow, Math.ceil(((Math.max(ay, by) + rMax) / WORLD_SPAN_Y + 0.5) * ROWS - 0.5));
+
+          const bax = bx - ax;
+          const bay = by - ay;
+          const dot = bax * bax + bay * bay;
+          const len = Math.sqrt(dot) || 1;
+          const ang = ((Math.atan2(bay, bax) % Math.PI) + Math.PI) % Math.PI;
+          const dirCh = ang < 0.28 || ang > Math.PI - 0.28 ? '=' : ang < 1.15 ? '\\\\' : ang < 1.98 ? '|' : '/';
+
+          for (let row = row0; row <= row1; row++) {
+            const wy = ((row + 0.5) / ROWS - 0.5) * WORLD_SPAN_Y;
+            const pay = wy - ay;
+            for (let col = c0; col <= c1; col++) {
+              const wx = ((col + 0.5) / COLS - 0.5) * WORLD_SPAN_X;
+              const pax = wx - ax;
+              const t = dot > 1e-8 ? clamp((pax * bax + pay * bay) / dot, 0, 1) : 0;
+              const dx = pax - bax * t;
+              const dy = pay - bay * t;
+              const rad = r0 + (r1 - r0) * t;
+              const dist = Math.hypot(dx, dy);
+              if (dist > rad) continue;
+
+              const normR = dist / Math.max(1e-5, rad);
+              const nx = dx / Math.max(1e-5, rad);
+              const ny = dy / Math.max(1e-5, rad);
+              const nz = Math.sqrt(Math.max(0.04, 1 - normR * normR));
+              const light = clamp(0.32 + nz * 0.56 - nx * 0.24 - ny * 0.28 + extraBias, 0, 1);
+              const z = zBase + nz * 0.14;
+
+              let ink = 6;
+              let chStr = '#';
+              if (material === 'bone') {
+                const isOutline = normR > 0.78;
+                const striation = Math.sin(t * len * 42 + normR * 5) * 0.08;
+                const sh = clamp(light + striation, 0, 1);
+                if (isOutline) { ink = sh > 0.55 ? 7 : 5; chStr = dirCh; }
+                else if (sh > 0.78) { ink = 8; chStr = BONE_RAMP[clamp(Math.round(sh * (BONE_RAMP.length - 1)), 12, BONE_RAMP.length - 1)]; }
+                else if (sh > 0.50) { ink = 7; chStr = BONE_RAMP[clamp(Math.round(sh * (BONE_RAMP.length - 1)), 8, 15)]; }
+                else if (sh > 0.28) { ink = 6; chStr = BONE_RAMP[clamp(Math.round(sh * (BONE_RAMP.length - 1)), 4, 11)]; }
+                else { ink = 5; chStr = ':'; }
+              } else if (material === 'vine') {
+                const isOutline = normR > 0.75;
+                const rib = Math.sin(t * 28 + normR * 4) > 0.55;
+                if (isOutline) { ink = light > 0.52 ? 2 : 0; chStr = dirCh; }
+                else if (light > 0.72 || rib) { ink = light > 0.82 ? 3 : 2; chStr = FLOWERS_RAMP[shimmerIdxLive(col, row, flick, light, FLOWERS_RAMP.length)]; }
+                else if (light > 0.38) { ink = 1; chStr = FLOWERS_RAMP[shimmerIdxLive(col, row, flick, light * 0.85, FLOWERS_RAMP.length)]; }
+                else { ink = 0; chStr = ':'; }
+              } else if (material === 'thorn') {
+                ink = t > 0.62 ? 8 : t > 0.32 ? 3 : 2;
+                chStr = t > 0.72 ? '^' : dirCh;
+              }
+              plotCell(col, row, z, chStr, ink);
+            }
+          }
+        }
+
+        function fillDiskLive(cx, cy, r, zBase, coreInk, rimInk, coreCh, rimCh) {
+          const c0 = Math.max(minCol, Math.floor(((cx - r) / WORLD_SPAN_X + 0.5) * COLS - 0.5));
+          const c1 = Math.min(maxCol, Math.ceil(((cx + r) / WORLD_SPAN_X + 0.5) * COLS - 0.5));
+          const row0 = Math.max(minRow, Math.floor(((cy - r) / WORLD_SPAN_Y + 0.5) * ROWS - 0.5));
+          const row1 = Math.min(maxRow, Math.ceil(((cy + r) / WORLD_SPAN_Y + 0.5) * ROWS - 0.5));
+          for (let row = row0; row <= row1; row++) {
+            const wy = ((row + 0.5) / ROWS - 0.5) * WORLD_SPAN_Y;
+            for (let col = c0; col <= c1; col++) {
+              const wx = ((col + 0.5) / COLS - 0.5) * WORLD_SPAN_X;
+              const d = Math.hypot(wx - cx, wy - cy);
+              if (d > r) continue;
+              const nr = d / Math.max(1e-5, r);
+              plotCell(col, row, zBase + (1 - nr) * 0.1, nr < 0.58 ? coreCh : rimCh, nr < 0.58 ? coreInk : rimInk);
+            }
+          }
+        }
+
+        for (let a = 0; a < vineWallArms.length; a++) {
+          const arm = vineWallArms[a];
+          const curve = arm.curve || computeRiggedVineArmCurve(arm);
+          const pts = curve.pts;
+          const lenRatio = Math.max(1, curve.reachLen / 0.62);
+          const steps = Math.min(44, Math.max(14, Math.round(14 * lenRatio)));
+          const thornCount = Math.min(20, Math.max(6, Math.round(6 * lenRatio)));
+          const thornEvery = Math.max(1, Math.floor(steps / thornCount));
+
+          // Exact drawBezierStem(pts, 0.042, 0.020, 8.6, 'vine', steps, thornCount) scaled to read solidly as a bump wall
+          let prev = bezPtLive(pts[0], pts[1], pts[2], pts[3], pts[4], pts[5], pts[6], pts[7], 0);
+          for (let i = 1; i <= steps; i++) {
+            const t0 = (i - 1) / steps;
+            const t1 = i / steps;
+            const next = bezPtLive(pts[0], pts[1], pts[2], pts[3], pts[4], pts[5], pts[6], pts[7], t1);
+            fillCapsuleLive(prev[0], prev[1], next[0], next[1], lerpNum(0.042, 0.020, t0), lerpNum(0.042, 0.020, t1), 8.6, 'vine', 0);
+            if (i % thornEvery === 0 && i < steps) {
+              const ang = bezAngLive(pts[0], pts[1], pts[2], pts[3], pts[4], pts[5], pts[6], pts[7], t1);
+              const sgn = i % 2 === 0 ? 1 : -1;
+              const tAng = ang + sgn * 1.15;
+              const tLen = 0.056 + 0.018 * (1 - t1);
+              fillCapsuleLive(next[0], next[1], next[0] + Math.cos(tAng) * tLen, next[1] + Math.sin(tAng) * tLen, 0.013, 0.004, 8.66, 'thorn', 0);
+            }
+            prev = next;
+          }
+
+          // Exact curved ivory bone-scythe blade at each reaching arm tip!
+          fillCapsuleLive(curve.tipX, curve.tipY, curve.scytheX, curve.scytheY, 0.028, 0.007, 8.85, 'bone', 0.25);
+
+          // Exact dodge glint star during coiled anticipation
+          if (curve.tremble > 0.35) {
+            fillDiskLive(curve.scytheX, curve.scytheY, 0.032 * curve.tremble, 9.2, 15, 13, '@', '*');
+          }
+        }
+
+        // Batch flush all cells by ink color (max 16 fillStyle switches!)
+        const buckets = new Array(16);
+        for (let k = 0; k < 16; k++) buckets[k] = [];
+        cells.forEach(function (cell) {
+          buckets[cell.ink & 15].push(cell);
+        });
+
+        vineCtx.font = 'bold ' + ch.toFixed(1) + 'px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        vineCtx.textBaseline = 'top';
+        vineCtx.textAlign = 'left';
+        for (let k = 0; k < 16; k++) {
+          const list = buckets[k];
+          if (list.length === 0) continue;
+          vineCtx.fillStyle = INKS[k];
+          for (let i = 0; i < list.length; i++) {
+            const c = list[i];
+            vineCtx.fillText(c.ch, originX + c.col * cw, originY + c.row * ch);
+          }
+        }
       }
 
       function createVineWallSegmentEl(wallId) {
@@ -2502,11 +2816,11 @@ export function generateCalyxOfBoneBossHtml(): string {
         img.setAttribute('data-ws-wall-role', 'bump-wall');
         img.setAttribute('data-ws-wall-id', wallId);
         img.setAttribute('data-ws-wall-state', 'extending');
-        const sz = Math.round(36 * layout.arenaScale);
+        const sz = Math.round(34 * layout.arenaScale);
         img.style.width = sz + 'px';
         img.style.height = sz + 'px';
         img.style.zIndex = '22';
-        img.style.opacity = '0.94';
+        img.style.opacity = '1';
         document.body.appendChild(img);
         return img;
       }
@@ -2514,23 +2828,23 @@ export function generateCalyxOfBoneBossHtml(): string {
       function armVineWallCycle(cycleIdx) {
         clearVineWallArms();
         const player = getPlayerPos();
-        const vL = getVineLPos();
-        const vR = getVineRPos();
-        const reach = Math.min(vw, vh) * 0.62;
+        const sL = getShoulderLPos();
+        const sR = getShoulderRPos();
+        const reach = Math.min(vw, vh) * 0.66;
 
-        // Primary arm targets directly through player; secondary arm flanks at a framing wall angle
+        // Primary arm targets directly through player from its true shoulder; secondary arm flanks at a framing wall angle
         const playerOnRight = player.x >= bossX;
         const primarySide = playerOnRight ? 1 : -1;
-        const primaryAnchor = primarySide > 0 ? vR : vL;
-        const flankAnchor = primarySide > 0 ? vL : vR;
+        const primaryAnchor = primarySide > 0 ? sR : sL;
+        const flankAnchor = primarySide > 0 ? sL : sR;
 
         const angToPlayer = Math.atan2(player.y - primaryAnchor.y, player.x - primaryAnchor.x);
-        const flankAngle = Math.atan2(player.y - flankAnchor.y, player.x - flankAnchor.x) + (cycleIdx % 2 === 0 ? -0.58 : 0.58) * primarySide;
+        const flankAngle = Math.atan2(player.y - flankAnchor.y, player.x - flankAnchor.x) + (cycleIdx % 2 === 0 ? -0.78 : 0.78) * primarySide;
 
         const buildTarget = function (anchor, ang) {
           return {
-            tx: clamp(anchor.x + Math.cos(ang) * reach, 34, vw - 34),
-            ty: clamp(anchor.y + Math.sin(ang) * reach, 34, vh - 34)
+            tx: clamp(anchor.x + Math.cos(ang) * reach, 44, vw - 44),
+            ty: clamp(anchor.y + Math.sin(ang) * reach, 44, vh - 44)
           };
         };
 
@@ -2538,8 +2852,8 @@ export function generateCalyxOfBoneBossHtml(): string {
         const fTgt = buildTarget(flankAnchor, flankAngle);
 
         const specs = [
-          { id: primarySide > 0 ? 'vine-wall-R' : 'vine-wall-L', side: primarySide, anchorFn: primarySide > 0 ? getVineRPos : getVineLPos, tx: pTgt.tx, ty: pTgt.ty },
-          { id: primarySide > 0 ? 'vine-wall-L' : 'vine-wall-R', side: -primarySide, anchorFn: primarySide > 0 ? getVineLPos : getVineRPos, tx: fTgt.tx, ty: fTgt.ty }
+          { id: primarySide > 0 ? 'vine-wall-R' : 'vine-wall-L', side: primarySide, anchorFn: primarySide > 0 ? getShoulderRPos : getShoulderLPos, tx: pTgt.tx, ty: pTgt.ty },
+          { id: primarySide > 0 ? 'vine-wall-L' : 'vine-wall-R', side: -primarySide, anchorFn: primarySide > 0 ? getShoulderLPos : getShoulderRPos, tx: fTgt.tx, ty: fTgt.ty }
         ];
 
         for (let i = 0; i < specs.length; i++) {
@@ -2557,13 +2871,14 @@ export function generateCalyxOfBoneBossHtml(): string {
             curY: a0.y,
             extT: 0,
             thickness: Math.round(34 * layout.arenaScale),
+            curve: null,
             segEls: []
           });
         }
         vineWallPhase = 'windup';
         vineWallPhaseTimer = 0;
         vineWallSporeWave = 0;
-        animBank = 'vinewhip';
+        animBank = 'armlessSpore';
         animIdx = 0;
         playSfx('glint');
       }
@@ -2572,42 +2887,42 @@ export function generateCalyxOfBoneBossHtml(): string {
         const wallsSummary = [];
         for (let i = 0; i < vineWallArms.length; i++) {
           const arm = vineWallArms[i];
-          const anchor = arm.anchorFn();
-          arm.x1 = anchor.x;
-          arm.y1 = anchor.y;
-          const easeExt = clamp(arm.extT, 0, 1);
-          arm.curX = arm.x1 + (arm.tx - arm.x1) * easeExt;
-          arm.curY = arm.y1 + (arm.ty - arm.y1) * easeExt;
+          const curve = computeRiggedVineArmCurve(arm);
+          arm.curve = curve;
+          const baseScr = bossWorldToScreen(curve.bx, curve.by);
+          const tipScr = bossWorldToScreen(curve.scytheX, curve.scytheY);
+          arm.x1 = baseScr.x;
+          arm.y1 = baseScr.y;
+          arm.curX = tipScr.x;
+          arm.curY = tipScr.y;
 
+          const easeExt = clamp(arm.extT, 0, 1);
           const active = easeExt > 0.08 && (stateLabel === 'extending' || stateLabel === 'holding' || stateLabel === 'retracting');
           const desiredSegs = active ? Math.max(1, Math.round(VINE_WALL_SEGMENTS * easeExt)) : 0;
 
           while (arm.segEls.length < desiredSegs) {
             arm.segEls.push(createVineWallSegmentEl(arm.id));
-            recordOrigin(arm.side < 0 ? 'vineL' : 'vineR', true);
+            recordOrigin(arm.side < 0 ? 'shoulderL' : 'shoulderR', true);
           }
           while (arm.segEls.length > desiredSegs) {
             const popped = arm.segEls.pop();
             if (popped && popped.isConnected) popped.remove();
           }
 
-          const dx = arm.curX - arm.x1;
-          const dy = arm.curY - arm.y1;
-          const ang = Math.atan2(dy, dx);
-          const len = Math.max(1, Math.hypot(dx, dy));
-          const perpX = -dy / len;
-          const perpY = dx / len;
-          const sz = Math.round(36 * layout.arenaScale);
+          const sz = Math.round(34 * layout.arenaScale);
+          const pts = curve.pts;
+          const polyPoints = [];
 
           for (let j = 0; j < arm.segEls.length; j++) {
-            const u = (j + 1) / (arm.segEls.length + 0.35);
-            const wave = Math.sin(gameTime * 4.5 + u * 8 + i * 2) * (stateLabel === 'holding' ? 6 : 12) * Math.sin(u * Math.PI);
-            const sx = arm.x1 + dx * u + perpX * wave;
-            const sy = arm.y1 + dy * u + perpY * wave;
+            const u = (j + 1) / (arm.segEls.length + 0.25);
+            const bp = bezPtLive(pts[0], pts[1], pts[2], pts[3], pts[4], pts[5], pts[6], pts[7], u);
+            const scr = bossWorldToScreen(bp[0], bp[1]);
+            const segAng = bezAngLive(pts[0], pts[1], pts[2], pts[3], pts[4], pts[5], pts[6], pts[7], u);
             const el = arm.segEls[j];
             el.setAttribute('data-ws-wall-state', stateLabel);
             el.style.transform =
-              'translate3d(' + (sx - sz * 0.5).toFixed(1) + 'px,' + (sy - sz * 0.5).toFixed(1) + 'px,0) rotate(' + ang.toFixed(3) + 'rad)';
+              'translate3d(' + (scr.x - sz * 0.5).toFixed(1) + 'px,' + (scr.y - sz * 0.5).toFixed(1) + 'px,0) rotate(' + segAng.toFixed(3) + 'rad)';
+            polyPoints.push({ x: Math.round(scr.x), y: Math.round(scr.y) });
           }
 
           wallsSummary.push({
@@ -2619,7 +2934,8 @@ export function generateCalyxOfBoneBossHtml(): string {
             y1: Math.round(arm.y1),
             x2: Math.round(arm.curX),
             y2: Math.round(arm.curY),
-            thickness: arm.thickness
+            thickness: arm.thickness,
+            points: polyPoints
           });
         }
         window.__CALYX_BUMP_WALLS = wallsSummary;
@@ -2845,7 +3161,7 @@ export function generateCalyxOfBoneBossHtml(): string {
               vineWallPhase = 'holding';
               vineWallPhaseTimer = 0;
               vineWallSporeWave = 0;
-              animBank = 'spore';
+              animBank = 'armlessSpore';
               animIdx = 0;
               playSfx('slam');
               screenShake = Math.max(screenShake, 15);
@@ -2857,7 +3173,7 @@ export function generateCalyxOfBoneBossHtml(): string {
               setNarrative('"Tarry a breath, and take root among the pipes."', 'danger');
             }
           } else if (vineWallPhase === 'holding') {
-            // Keep both briar-root bump walls stretched for a long time while firing Spore Cloud!
+            // Keep both stretched rigged briar-bone vine arms extended for a long time while firing Spore Cloud!
             for (let i = 0; i < vineWallArms.length; i++) vineWallArms[i].extT = 1;
             syncVineWallSegments('holding');
 
@@ -2884,8 +3200,7 @@ export function generateCalyxOfBoneBossHtml(): string {
             if (vineWallPhaseTimer >= VINE_WALL_HOLD_STEPS) {
               vineWallPhase = 'retracting';
               vineWallPhaseTimer = 0;
-              animBank = 'vinewhip';
-              animIdx = 8;
+              animBank = 'armlessSpore';
               playSfx('whip');
             }
           } else if (vineWallPhase === 'retracting') {
@@ -3043,93 +3358,26 @@ export function generateCalyxOfBoneBossHtml(): string {
           if (r.life <= 0) whipRibbons.splice(i, 1);
         }
 
-        // Kraken-Style Stretched Briar-Root Bump Walls (Pure ASCII Ribbon + Corridor Telegraph)
-        if (vineWallArms.length > 0) {
+        // Subtle corridor aim telegraph during windup (the actual stretched rigged ASCII arms render above #boss-canvas on #vine-arms-canvas!)
+        if (vineWallArms.length > 0 && vineWallPhase === 'windup') {
           fxCtx.save();
+          const p = clamp(vineWallPhaseTimer / 24, 0, 1);
           for (let i = 0; i < vineWallArms.length; i++) {
             const arm = vineWallArms[i];
-            if (vineWallPhase === 'windup') {
-              // Locked corridor lane telegraph showing exact bump-wall placement before extension
-              const p = clamp(vineWallPhaseTimer / 24, 0, 1);
-              fxCtx.save();
-              fxCtx.strokeStyle = 'rgba(51, 255, 102, ' + (0.35 + p * 0.55).toFixed(3) + ')';
-              fxCtx.lineWidth = arm.thickness * 0.65;
-              fxCtx.setLineDash([14, 10]);
-              fxCtx.beginPath();
-              fxCtx.moveTo(arm.x1, arm.y1);
-              fxCtx.lineTo(arm.tx, arm.ty);
-              fxCtx.stroke();
-              fxCtx.setLineDash([]);
-              fxCtx.strokeStyle = 'rgba(255, 110, 180, 0.92)';
-              fxCtx.lineWidth = 3;
-              fxCtx.beginPath();
-              fxCtx.moveTo(arm.x1, arm.y1);
-              fxCtx.lineTo(arm.x1 + (arm.tx - arm.x1) * p, arm.y1 + (arm.ty - arm.y1) * p);
-              fxCtx.stroke();
-              fxCtx.restore();
-            } else if (arm.extT > 0.04) {
-              const dx = arm.curX - arm.x1;
-              const dy = arm.curY - arm.y1;
-              const len = Math.max(10, Math.hypot(dx, dy));
-              const ang = Math.atan2(dy, dx);
-              const perpX = -dy / len;
-              const perpY = dx / len;
-
-              // Outer glowing bump-wall barrier aura
-              fxCtx.strokeStyle = vineWallPhase === 'holding' ? 'rgba(51, 255, 102, 0.24)' : 'rgba(255, 110, 180, 0.26)';
-              fxCtx.lineWidth = arm.thickness * 1.05;
-              fxCtx.lineCap = 'round';
-              fxCtx.beginPath();
-              fxCtx.moveTo(arm.x1, arm.y1);
-              fxCtx.lineTo(arm.curX, arm.curY);
-              fxCtx.stroke();
-
-              // Core braided thorny emerald-bone vine spine
-              fxCtx.strokeStyle = '#1f6132';
-              fxCtx.lineWidth = Math.max(8, arm.thickness * 0.42);
-              fxCtx.beginPath();
-              fxCtx.moveTo(arm.x1, arm.y1);
-              fxCtx.lineTo(arm.curX, arm.curY);
-              fxCtx.stroke();
-
-              // Pure ASCII thorny vine + bone-rib glyphs along the stretched bump wall
-              const glyphStep = Math.max(12, Math.round(13 * layout.arenaScale));
-              const count = Math.max(4, Math.floor(len / glyphStep));
-              fxCtx.font = '700 ' + Math.round(12 * layout.arenaScale) + 'px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-              fxCtx.textAlign = 'center';
-              fxCtx.textBaseline = 'middle';
-              const asciiVineChars = ['=', '#', '~', '=', '%', '#', '='];
-              for (let k = 0; k <= count; k++) {
-                const u = k / count;
-                const swayAmt = Math.sin(gameTime * 4.5 + u * 8 + i * 2) * (vineWallPhase === 'holding' ? 5 : 10) * Math.sin(u * Math.PI);
-                const gx = arm.x1 + dx * u + perpX * swayAmt;
-                const gy = arm.y1 + dy * u + perpY * swayAmt;
-                fxCtx.fillStyle = k % 3 === 0 ? '#f7f2e6' : k % 2 === 0 ? '#33ff66' : '#ff6eb4';
-                fxCtx.fillText(asciiVineChars[k % asciiVineChars.length], gx, gy);
-                if (k > 0 && k < count && k % 2 === 0) {
-                  const sgn = k % 4 === 0 ? 1 : -1;
-                  fxCtx.fillStyle = '#d9d0be';
-                  fxCtx.fillText('^', gx + perpX * sgn * 11, gy + perpY * sgn * 11);
-                }
-              }
-
-              // Barbed ivory bone-scythe anchor pinned at the tip of the stretched wall
-              fxCtx.save();
-              fxCtx.translate(arm.curX, arm.curY);
-              fxCtx.rotate(ang);
-              fxCtx.fillStyle = '#f7f2e6';
-              fxCtx.beginPath();
-              fxCtx.moveTo(18, 0);
-              fxCtx.lineTo(-10, -13);
-              fxCtx.lineTo(-4, 0);
-              fxCtx.lineTo(-10, 13);
-              fxCtx.closePath();
-              fxCtx.fill();
-              fxCtx.strokeStyle = '#ff3d8e';
-              fxCtx.lineWidth = 2;
-              fxCtx.stroke();
-              fxCtx.restore();
-            }
+            fxCtx.strokeStyle = 'rgba(51, 255, 102, ' + (0.24 + p * 0.42).toFixed(3) + ')';
+            fxCtx.lineWidth = Math.max(10, arm.thickness * 0.45);
+            fxCtx.setLineDash([12, 10]);
+            fxCtx.beginPath();
+            fxCtx.moveTo(arm.x1, arm.y1);
+            fxCtx.lineTo(arm.tx, arm.ty);
+            fxCtx.stroke();
+            fxCtx.setLineDash([]);
+            fxCtx.strokeStyle = 'rgba(255, 110, 180, 0.85)';
+            fxCtx.lineWidth = 2.5;
+            fxCtx.beginPath();
+            fxCtx.moveTo(arm.x1, arm.y1);
+            fxCtx.lineTo(arm.x1 + (arm.tx - arm.x1) * p, arm.y1 + (arm.ty - arm.y1) * p);
+            fxCtx.stroke();
           }
           fxCtx.restore();
         }
@@ -3196,7 +3444,7 @@ export function generateCalyxOfBoneBossHtml(): string {
         const bankList = DATA.banks[animBank] || DATA.banks.idle;
         const bankSpeed = animBank === 'idle' ? 0.24 : animBank === 'vinewhip' ? 0.34 : 0.28;
         animIdx += bankSpeed * step;
-        if (animBank === 'idle' || animBank === 'petalstorm') {
+        if (animBank === 'idle' || animBank === 'petalstorm' || animBank === 'armlessSpore') {
           animIdx = animIdx % bankList.length;
         } else if (animIdx >= bankList.length) {
           animIdx = bankList.length - 1;
@@ -3236,12 +3484,17 @@ export function generateCalyxOfBoneBossHtml(): string {
         } else {
           screenShake = 0;
         }
+        curShakeX = sx;
+        curShakeY = sy;
         canvas.style.left = (bossX + sx).toFixed(1) + 'px';
         canvas.style.top = (bossY + sy).toFixed(1) + 'px';
         canvas.setAttribute('data-ws-bx', String(Math.round(bossX)));
         canvas.setAttribute('data-ws-by', String(Math.round(bossY)));
         canvas.setAttribute('data-ws-bw', String(Math.round(layout.dispW * 0.78)));
         canvas.setAttribute('data-ws-bh', String(Math.round(layout.dispH * 0.84)));
+
+        // Render live rigged stretched briar-bone vine arms above #boss-canvas (glued to shoulders + screenshake!)
+        renderLiveRiggedVineArms();
 
         if (flashAmt > 0.005) {
           flashAmt *= Math.pow(0.85, step);
